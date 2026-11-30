@@ -41,7 +41,8 @@ async function price(db,row,input){
  const claim=await db.prepare("SELECT * FROM v2_black_libri_claims WHERE order_id=? AND status='attached' AND client_request_id=?").bind(row.id,'v3:'+row.request_key).first();
  if(old.blackLibri&&!claim)fail('Surpresa original precisa de conferência.');
  const couponCode=input.couponCode===undefined?(old.couponComparison?.code||old.coupon?.code||''):input.couponCode;
- const manualDiscountCents=row.source==='manual_whatsapp'?(input.manualDiscountCents??old.manualDiscountCents??0):0;
+ // price() is called exclusively by authenticated admin revision preview/create.
+ const manualDiscountCents=input.manualDiscountCents??old.manualDiscountCents??0;
  const q=await quoteV3Cart(db,{items:input.items,eventType:row.event_type,paymentMethod:row.payment_method,couponCode},{includeSnapshots:true,requireSale:true,customerId:row.customer_id,attachedBlackClaim:claim,excludeCouponOrderId:row.id,manualDiscountCents});
  if(claim&&q.blackLibri?.claimId!==claim.id)fail('A surpresa original precisa permanecer neste pedido.');
  const capacity={eventDate:row.event_date,pointsUnits:q.pointsUnits,productionDays:q.productionDays,excludeOrderId:row.id};
@@ -54,7 +55,7 @@ export async function previewV3Revision(db,code,input){
  const pending=await pendingV3Revision(db,row.id),direct=pending?.kind==='manual'&&row.source==='manual_whatsapp';
  let options=p.options;
  if(direct){const w=input.deliveryWindow||pending.deliveryWindow;validateV3ManualDeliveryWindow({...p.capacity,...w});if(!(await planV2AllocationForWindow(db,{...p.capacity,...w})).fits)fail('A agenda não comporta essa alteração.');options=[w,...options.filter(x=>x.start!==w.start||x.end!==w.end)];}
- return {direct,options,productionDays:p.quote.productionDays,totalCents:p.quote.totalCents,pointsUnits:p.quote.pointsUnits,items:p.quote.items.map(l=>({name:l.productName,variant:l.variantName,totalCents:l.totalCents})),blackLibri:p.quote.blackLibri};
+ return {direct,options,productionDays:p.quote.productionDays,totalCents:p.quote.totalCents,discountCents:p.quote.discountCents,manualDiscountAppliedCents:p.quote.manualDiscountAppliedCents||0,pointsUnits:p.quote.pointsUnits,items:p.quote.items.map(l=>({name:l.productName,variant:l.variantName,totalCents:l.totalCents})),blackLibri:p.quote.blackLibri};
 }
 export async function createV3Revision(env,code,input={}){
  if(input.confirmed!==true||! /^[a-f0-9]{36}$/.test(input.requestKey||'')||typeof input.reason!=='string'||input.reason.trim().length<5||input.reason.length>500)fail('Confirme e descreva a alteração.',422);

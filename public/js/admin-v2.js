@@ -26,7 +26,7 @@ import {
 
 import {
   renderManualOrder,
-} from './admin-v2-manual.js?v=134';
+} from './admin-v2-manual.js?v=108-v134';
 
 import {
   openOrder,

@@ -140,7 +140,7 @@ export async function quoteV3Cart(db, cart={}, {includeSnapshots=false,requireSa
       line.comboCode='';line.comboName='';
       line.couponDiscountCents=useCoupon?(coupon.allocations[line.family]||0):0;
       line.blackLibriDiscountCents=useBlack&&line===invite?black.availableDiscountCents:0;
-      const manualAllocation=useManual?Math.floor(manualRemaining*line.grossCents/grossRemaining):0;
+      const manualAllocation=useManual&&grossRemaining>0?Math.floor(manualRemaining*line.grossCents/grossRemaining):0;
       if(useManual){manualRemaining-=manualAllocation;grossRemaining-=line.grossCents;}
       line.discountCents=useManual?manualAllocation:useBlack?line.blackLibriDiscountCents:useCoupon?line.couponDiscountCents:combined;
       if(useManual)line.manualDiscountCents=manualAllocation;

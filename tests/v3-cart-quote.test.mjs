@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../src/index.js';
-import {database} from './helpers.mjs';
+import {database,day} from './helpers.mjs';
+import {previewV3ManualOrder,createV3ManualOrder,getV3ManualCheckout,getV3RevisionEditor,previewV3Revision,createV3Revision} from '../src/lib/v3-order-revisions.js';
 import {quoteV3Cart} from '../src/lib/v3-cart-quote.js';
 import {priceWithCardProcessingFee} from '../src/lib/v2-payment-pricing.js';
 import {updateAtelieDraft} from '../src/lib/v3-atelie-catalog.js';
@@ -111,4 +112,22 @@ test('Desconto negociado é autorizado pelo servidor, não pelo carrinho públic
  const low=await quoteV3Cart(db,combo,{manualDiscountCents:500});assert.equal(low.totalCents,18430);
  const high=await quoteV3Cart(db,combo,{manualDiscountCents:1500});assert.equal(high.totalCents,17900);assert.equal(high.discountCents,1500);
  assert.equal(high.items.reduce((n,l)=>n+l.totalCents,0),high.totalCents);
+});
+
+test('Desconto negociado persiste no mesmo pedido manual após edição e adicionais',async()=>{
+ const db=database(),env={DB:db,LIBRI_V3_CHECKOUT_ENABLED:'true'};
+ const input={customer:{name:'Cliente teste',whatsapp:'5561999123456',email:''},event:{type:'birthday',honoreeName:'Festa',date:day(65)},items:[invitation],paymentMethod:'pix',depositPercent:100,reason:'Desconto negociado no WhatsApp',manualDiscountCents:500};
+ const p=await previewV3ManualOrder(db,input);assert.equal(p.totalCents,3000);
+ const order=await createV3ManualOrder(env,{...input,deliveryWindow:p.options[0],expectedTotalCents:p.totalCents,requestKey:'123456789012345678901234567890123456',confirmed:true});
+ const token=order.customerAreaPath.split('/').pop();
+ const editor=await getV3RevisionEditor(db,order.orderCode);assert.equal(editor.manualDiscountCents,500);
+ const revision={items:editor.items,deliveryWindow:editor.deliveryWindow,manualDiscountCents:700,reason:'Desconto renegociado no WhatsApp',expectedRevisionId:editor.revisionId,expectedRevisionVersion:editor.revisionVersion,expectedOriginalTotalCents:editor.originalTotalCents,depositPercent:100};
+ const changed=await previewV3Revision(db,order.orderCode,revision);assert.equal(changed.totalCents,2800);
+ await createV3Revision(env,order.orderCode,{...revision,expectedTotalCents:changed.totalCents,requestKey:'223456789012345678901234567890123456',confirmed:true});
+ const c=await getV3ManualCheckout(env,token,'catalog');assert.equal(c.quote.totalCents,2800);
+ const addon=c.addons.find(x=>x.code==='save_static');assert.ok(addon);
+ const next=await getV3ManualCheckout(env,token,'quote',{revisionVersion:c.revisionVersion,addonCodes:[addon.code],manualDiscountCents:999999});
+ assert.equal(next.quote.totalCents,2800+addon.priceCents);assert.equal(next.quote.discountCents,700);
+ assert.equal(db.sqlite.prepare('SELECT COUNT(*) n FROM v2_orders').get().n,1);
+ assert.equal(db.sqlite.prepare('SELECT COUNT(*) n FROM v2_payments').get().n,0);
 });

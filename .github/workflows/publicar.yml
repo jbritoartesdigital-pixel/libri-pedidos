@@ -1,4 +1,4 @@
-# Release V134: desconto fixo autorizado no pedido manual; sem migrations ou ativação de catálogo.
+# Release V134: desconto fixo autorizado no pedido manual; sem migrations ou ativação de catálogo; validação de persistência.
 # Release V133: seleção visual no pedido manual, sem mutações D1/catálogo, gates preservados.
 name: Publicar Portal de Pedidos
 # Release PWA 26/11: manutenção pontual, sem mutação D1, com todos os gates.

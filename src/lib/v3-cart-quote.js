@@ -55,9 +55,10 @@ function validateItems(items) {
   });
 }
 
-export async function quoteV3Cart(db, cart={}, {includeSnapshots=false,requireSale=false,customerId=null,attachedBlackClaim=null,excludeCouponOrderId=null}={}) {
+export async function quoteV3Cart(db, cart={}, {includeSnapshots=false,requireSale=false,customerId=null,attachedBlackClaim=null,excludeCouponOrderId=null,manualDiscountCents=0}={}) {
   if(!cart||typeof cart!=='object'||Array.isArray(cart))
     throw new V3CartValidationError('Carrinho inválido.');
+  if(!Number.isSafeInteger(manualDiscountCents)||manualDiscountCents<0)throw new V3CartValidationError('Desconto manual inválido.');
   const items=validateItems(cart.items);
   const couponCode=normalizeV3Coupon(cart.couponCode);
   if(cart.comboCode)
@@ -121,20 +122,28 @@ export async function quoteV3Cart(db, cart={}, {includeSnapshots=false,requireSa
   const discount=calculateV3CombinedDiscount(quotes,campaign||undefined);
   const coupon=await quoteV3Coupon(db,couponCode,quotes,eventType,new Date(),customerId,excludeCouponOrderId);
   const bestExisting=discount.selectedDiscount==='combined'?discount.combinedDiscountCents:quotes.reduce((n,l)=>n+l.discountCents,0);
-  const useBlack=!!black&&black.availableDiscountCents>Math.max(bestExisting,coupon?.discountCents||0);
-  const useCoupon=!useBlack&&!!coupon&&coupon.discountCents>bestExisting;
+  const gross=quotes.reduce((n,l)=>n+l.grossCents,0);
+  if(manualDiscountCents>0&&manualDiscountCents>=gross)throw new V3CartValidationError('O desconto manual precisa ser menor que o valor do pedido.');
+  const useManual=manualDiscountCents>0&&manualDiscountCents>=Math.max(bestExisting,coupon?.discountCents||0,black?.availableDiscountCents||0);
+  const useBlack=!useManual&&!!black&&black.availableDiscountCents>Math.max(bestExisting,coupon?.discountCents||0);
+  const useCoupon=!useManual&&!useBlack&&!!coupon&&coupon.discountCents>bestExisting;
+  if(useManual){discount.selectedDiscount='manual';discount.percent=0;discount.combinedDiscountCents=0;discount.allocations={};}
+  let manualRemaining=manualDiscountCents, grossRemaining=gross;
   if(useBlack){discount.selectedDiscount='black_libri';discount.percent=0;discount.combinedDiscountCents=0;discount.allocations={};}
   if(useCoupon){discount.selectedDiscount='coupon';discount.percent=0;discount.combinedDiscountCents=0;discount.allocations={};}
   for(const line of quotes){
     const originalCombo=line.discountCents;
     const combined=discount.allocations[line.family]||0;
     line.combinedDiscountCents=combined;
-    if(useBlack||useCoupon||discount.selectedDiscount==='combined'){
+    if(useManual||useBlack||useCoupon||discount.selectedDiscount==='combined'){
       line.availableComboCode=line.comboCode;
       line.comboCode='';line.comboName='';
       line.couponDiscountCents=useCoupon?(coupon.allocations[line.family]||0):0;
       line.blackLibriDiscountCents=useBlack&&line===invite?black.availableDiscountCents:0;
-      line.discountCents=useBlack?line.blackLibriDiscountCents:useCoupon?line.couponDiscountCents:combined;
+      const manualAllocation=useManual?Math.floor(manualRemaining*line.grossCents/grossRemaining):0;
+      if(useManual){manualRemaining-=manualAllocation;grossRemaining-=line.grossCents;}
+      line.discountCents=useManual?manualAllocation:useBlack?line.blackLibriDiscountCents:useCoupon?line.couponDiscountCents:combined;
+      if(useManual)line.manualDiscountCents=manualAllocation;
       line.subtotalCents=line.grossCents-line.discountCents;
       line.totalCents=line.subtotalCents;
       if(line.commercialSnapshot){
@@ -143,6 +152,7 @@ export async function quoteV3Cart(db, cart={}, {includeSnapshots=false,requireSa
         snapshot.combo=null;snapshot.comboDiscountCents=0;
         snapshot.combinedDiscountCents=combined;
         snapshot.coupon=useCoupon?{id:coupon.id,code:coupon.code}:null;snapshot.couponDiscountCents=line.couponDiscountCents;snapshot.blackLibriDiscountCents=line.blackLibriDiscountCents;
+        if(useManual)snapshot.manualDiscountCents=manualAllocation;
         snapshot.subtotalCents=line.subtotalCents;
         snapshot.baseTotalCents=line.totalCents;snapshot.totalCents=line.totalCents;
         snapshot.payment={...snapshot.payment,depositCents:line.totalCents,balanceCents:0};
@@ -181,6 +191,7 @@ export async function quoteV3Cart(db, cart={}, {includeSnapshots=false,requireSa
     pointsUnits:sum('pointsUnits'),
     productionDays:Math.max(...quotes.map(x=>x.productionDays)),
     discountCents:sum('discountCents'),
+    ...(manualDiscountCents?{manualDiscountCents,manualDiscountAppliedCents:useManual?manualDiscountCents:0}:{}),
     combinedDiscountCents:discount.combinedDiscountCents,
     combinedDiscountPercent:discount.percent,
     selectedDiscount:discount.selectedDiscount,

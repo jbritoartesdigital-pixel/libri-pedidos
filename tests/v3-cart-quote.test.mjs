@@ -98,3 +98,17 @@ test('V3 rejects cart-wide discounts, ineligible combos and Ateliê combos',asyn
   await assert.rejects(quoteV3Cart(db,{...base,items:[{...invitation,comboCode:'missing_combo'}]}),/Combo não encontrado/);
   await assert.rejects(quoteV3Cart(db,{...base,items:[{productCode:'atelie_essencia',variantCode:'atelie_essencia_default',addonCodes:[],comboCode:'cart_test'}]}),/Descontos combinados/);
 });
+
+test('Desconto negociado é autorizado pelo servidor, não pelo carrinho público, e não acumula',async()=>{
+ const db=database({beforeApprovedAtelie:true});
+ const cart={...base,items:[invitation]};
+ const q=await quoteV3Cart(db,cart,{includeSnapshots:true,manualDiscountCents:500});
+ assert.equal(q.totalCents,3000);assert.equal(q.manualDiscountAppliedCents,500);assert.equal(q.items[0].commercialSnapshot.totalCents,3000);
+ assert.equal((await quoteV3Cart(db,{...cart,manualDiscountCents:500})).totalCents,3500);
+ await assert.rejects(quoteV3Cart(db,cart,{manualDiscountCents:3500}),/menor que o valor/);
+ await enableAtelie(db);
+ const combo={...cart,items:[invitation,{productCode:'atelie_essencia',variantCode:'atelie_essencia_default',addonCodes:[]}]};
+ const low=await quoteV3Cart(db,combo,{manualDiscountCents:500});assert.equal(low.totalCents,18430);
+ const high=await quoteV3Cart(db,combo,{manualDiscountCents:1500});assert.equal(high.totalCents,17900);assert.equal(high.discountCents,1500);
+ assert.equal(high.items.reduce((n,l)=>n+l.totalCents,0),high.totalCents);
+});

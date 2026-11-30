@@ -66,7 +66,9 @@ const manualEnv={DB:manualDb,LIBRI_V3_CHECKOUT_ENABLED:'true',LIBRI_V3_BLACK_LIB
 await saveBlackLibriCampaign(manualEnv,{adminEnabled:true,complianceConfirmed:true,authorizationReference:'TESTE-INTERNO',adminNote:'Dados sintéticos',validFrom:'2020-01-01',validUntil:'2030-12-31'});
 manualDb.sqlite.exec("UPDATE v2_black_libri_prizes SET enabled=CASE WHEN code='save_static' THEN 1 ELSE 0 END");
 const manualInput={customer:{name:'Cliente manual',whatsapp:'+351 912345678',email:''},event:{type:'birthday',honoreeName:'Vicente teste',date:day(65)},items:[{productCode:'interactive_essential',variantCode:'interactive_essential_default',addonCodes:[]}],paymentMethod:'pix',depositPercent:50,reason:'Entrada autorizada pelo atendimento'};
-const manualPreview=await previewV3ManualOrder(manualDb,manualInput);
+manualInput.manualDiscountCents=500;
+ const manualPreview=await previewV3ManualOrder(manualDb,manualInput);
+ assert.equal(manualPreview.manualDiscountAppliedCents,500);
 const manualFixture=await createV3ManualOrder(manualEnv,{...manualInput,deliveryWindow:manualPreview.options[0],expectedTotalCents:manualPreview.totalCents,requestKey:randomToken(),confirmed:true});
 manualFixture.publicToken=manualFixture.customerAreaPath.split('/').pop();
 let manualMP,manualFetch;
@@ -436,6 +438,7 @@ try{
  assert.equal(await optionsButton.locator('.studio-manual-checkbox').getAttribute('data-checked'),'false');
  assert.equal(await optionsButton.locator('.studio-manual-chevron').count(),1);
  const totalBeforeOptions=await manualPage.locator('.manual-total b').innerText();
+ assert.match(await manualPage.locator('.manual-total').innerText(),/Desconto/);
  const scrollHeightBefore=await manualPage.locator('.manual-scroll').evaluate(el=>el.scrollHeight);
  await optionsButton.locator('.studio-manual-checkbox').click();await manualPage.locator('dialog.studio-manual-dialog[open]').waitFor();
  assert.equal(await manualPage.locator('.manual-scroll').evaluate(el=>el.scrollHeight),scrollHeightBefore);

@@ -11,7 +11,7 @@ import {
 
 import {
   startCustomerArea,
-} from './client-v2-area.js?v=20261124-v119&detail=132';
+} from './client-v2-area.js?v=20261130-v133';
 
 import {mountStorePrivacy} from './store-privacy.js';
 async function bootstrap() {

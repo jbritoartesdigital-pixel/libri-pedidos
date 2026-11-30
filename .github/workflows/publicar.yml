@@ -1,3 +1,4 @@
+# Release V134: manter prefixo de compatibilidade do cache V119 nos assets do cliente.
 # Release V134: desconto fixo autorizado no pedido manual; sem migrations ou ativação de catálogo; validação de persistência.
 # Release V133: seleção visual no pedido manual, sem mutações D1/catálogo, gates preservados.
 name: Publicar Portal de Pedidos

@@ -585,7 +585,7 @@ test('new service is created only after verified payment, preserves original ser
  assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS n FROM v3_order_services WHERE order_id=?').get(order.orderId).n,3);
 });
 
-import {changeV3AdminDeposit,recordV3AdminBalance,cancelV3UnpaidOrder,originalV3FinancialState} from '../src/lib/v3-admin-payment-policy.js';
+import {changeV3AdminDeposit,recordV3AdminBalance,recordV3AdminPix,cancelV3UnpaidOrder,originalV3FinancialState} from '../src/lib/v3-admin-payment-policy.js';
 test('administrator alone can authorize 50 percent after closing the earlier full Pix charge; balance is recorded once',async t=>{
  const {db,input}=await setup(),mp=providerMock(t),order=await createV3OrderRecords(db,input);
  const env={DB:db,MERCADO_PAGO_ACCESS_TOKEN:'TEST-token',LIBRI_V3_ADMIN_PAYMENT_ENABLED:'true'};
@@ -1242,3 +1242,33 @@ test('V131 starts with incomplete briefing and absent materials without recordin
 });
 
  test('V132 Drive entrega identidade sem R2 e bloqueia upload de vídeo',async t=>{const {db,order}=await paid(t),token=order.publicToken,family='identidade_visual';db.sqlite.prepare("UPDATE v3_order_services SET production_status='in_production' WHERE order_id=? AND family=?").run(order.orderId,family);const form=new FormData();form.append('file',new Blob(['video'],{type:'video/mp4'}),'final.mp4');form.append('version','0');await assert.rejects(stageV3FinalFile(new Request('https://test/final',{method:'POST',body:form}),{DB:db,FILES:{}},token,family),/Google Drive/);const result=await deliverV3Service({DB:db},token,family,{version:0,confirmed:true,externalUrl:'https://drive.google.com/file/d/test/view'});assert.equal(result.delivered,true);assert.equal(result.externalUrl,'https://drive.google.com/file/d/test/view');assert.equal(result.files.length,0);});
+
+test('Pix integral registrado no Admin encerra cobrança anterior e libera briefing sem nova cobrança',async t=>{
+ const {db,input}=await setup(),mp=providerMock(t),order=await createV3OrderRecords(db,input);
+ const env={DB:db,MERCADO_PAGO_ACCESS_TOKEN:'TEST-token'};
+ const first=await prepareV3Payment(new Request('https://test/internal-v3'),env,order.orderId);
+ const paidDate=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ const payload={confirmed:true,requestKey:'a'.repeat(36),amountCents:first.totalCents,paidDate,paymentType:'full_payment'};
+ await recordV3AdminPix(env,order.orderCode,payload);
+ assert.equal((await recordV3AdminPix(env,order.orderCode,payload)).alreadyRecorded,true);
+ const brief=await getV3ModularBriefing(db,order.publicToken);
+ assert.equal(brief.locked,false);assert.equal(brief.payment.fullyPaid,true);assert.equal(brief.payment.remainingCents,0);
+ assert.equal((await reconcileV3Payment(env,order.orderId)).alreadyPaid,true);
+ assert.equal((await prepareV3Payment(new Request('https://test/internal-v3'),env,order.orderId,{renew:true})).alreadyPaid,true);
+ assert.equal(mp.posts,1);
+ assert.equal(db.sqlite.prepare("SELECT COUNT(*) n FROM v2_payments WHERE order_id=? AND provider='direct_pix'").get(order.orderId).n,1);
+});
+test('Pix de entrada manual libera módulos e permite registrar o saldo sem aceite inventado',async t=>{
+ const {db}=await setup(),mp=providerMock(t),env={DB:db,MERCADO_PAGO_ACCESS_TOKEN:'TEST-token'};
+ const input={customer:{name:'Pix teste',whatsapp:'5561888888888',email:''},event:{type:'birthday',honoreeName:'Teste Pix',date:day(65)},items:[{productCode:'atelie_essencia',variantCode:'atelie_essencia_default',addonCodes:[]}],paymentMethod:'pix',depositPercent:50,reason:'Entrada autorizada'};
+ const q=await previewV3ManualOrder(db,input);
+ const order=await createV3ManualOrder(env,{...input,deliveryWindow:q.options[0],expectedTotalCents:q.totalCents,requestKey:'b'.repeat(36),confirmed:true});
+ const token=order.customerAreaPath.split('/').pop();
+ const id=db.sqlite.prepare('SELECT id FROM v2_orders WHERE public_token=?').get(token).id;
+ const paidDate=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ await recordV3AdminPix(env,order.orderCode,{confirmed:true,requestKey:'c'.repeat(36),amountCents:q.depositCents,paidDate,paymentType:'deposit'});
+ let brief=await getV3ModularBriefing(db,token);assert.equal(brief.locked,false);assert.equal(brief.payment.remainingCents,q.balanceCents);assert.equal(brief.payment.fullyPaid,false);
+ assert.equal(db.sqlite.prepare('SELECT COUNT(*) n FROM v2_order_terms_acceptances WHERE order_id=?').get(id).n,0);
+ await recordV3AdminBalance(env,order.orderCode,{confirmed:true,requestKey:'e'.repeat(36),amountCents:q.balanceCents,paidDate,note:'Pix conferido'});
+ brief=await getV3ModularBriefing(db,token);assert.equal(brief.payment.fullyPaid,true);assert.equal(mp.posts,0);
+});

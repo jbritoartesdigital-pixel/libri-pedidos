@@ -1,6 +1,9 @@
 import {withV2PaymentLock} from './v2-payment-lock.js';
-import {cancelMercadoPagoOrder,syncMercadoPagoOrder} from './v2-mercadopago.js';
+import {cancelMercadoPagoOrder,syncMercadoPagoOrder,convertHoldToAgenda} from './v2-mercadopago.js';
 import {nowIso} from './http.js';
+import {openPaidCapacityReview} from './v2-capacity-review.js';
+import {v3PaidServiceUnlockStatement} from './v3-paid-services.js';
+import {commitV2CouponUse} from './v2-commercial-pricing.js';
 const fail=(message,status=409)=>{throw Object.assign(new Error(message),{status});};
 const terminal=new Set(['expired','cancelled','rejected']);
 export function validV3PaymentPlan(row){
@@ -19,7 +22,7 @@ export async function originalV3FinancialState(db,orderId){
 export function evaluateV3FinancialState(row,payments){
  const approved=payments.filter(p=>p.status==='approved'&&p.payment_type!=='refund');
  const refunds=payments.filter(p=>p.status==='approved'&&p.payment_type==='refund');
- const initial=approved.filter(p=>p.provider==='mercado_pago'&&p.amount_cents===row.deposit_cents&&p.method===row.payment_method&&p.payment_type!=='balance');
+ const initial=approved.filter(p=>(p.provider==='mercado_pago'||p.provider==='direct_pix'&&p.method==='pix'&&['deposit','full_payment'].includes(p.payment_type))&&p.amount_cents===row.deposit_cents&&p.method===row.payment_method&&p.payment_type!=='balance');
  const remaining=approved.filter(p=>p.provider==='direct_pix'&&p.payment_type==='balance'&&p.method==='pix');
  const paidCents=approved.reduce((n,p)=>n+p.amount_cents,0)-refunds.reduce((n,p)=>n+p.amount_cents,0);
  const valid=validV3PaymentPlan(row)&&!refunds.length&&!payments.some(p=>['refunded','pending'].includes(p.status))&&initial.length===1&&initial.length+remaining.length===approved.length&&paidCents<=row.total_cents&&(row.deposit_percent===50||!remaining.length);
@@ -64,6 +67,63 @@ export async function changeV3AdminDeposit(env,code,input={}){
   return {orderCode:code,depositPercent,depositCents:deposit,balanceCents:row.total_cents-deposit};
  });
 }
+// Only authenticated Admin records money already received. No provider charge or
+// invented customer acceptance. The existing payment lock covers reconciliation.
+export async function recordV3AdminPix(env,code,input={}){
+ const {confirmed,requestKey,amountCents,paidDate,paymentType}=input;
+ const note=String(input.note||'').trim()||'Pix conferido pela administradora';
+ if(confirmed!==true||! /^[a-f0-9]{36}$/.test(requestKey||'')||!Number.isSafeInteger(amountCents)||amountCents<1||!['deposit','full_payment'].includes(paymentType)||! /^\d{4}-\d{2}-\d{2}$/.test(paidDate||'')||note.length>500)fail('Confira o valor e a data do Pix recebido.',422);
+ const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ const date=new Date(paidDate+'T12:00:00Z');
+ if(!Number.isFinite(date.getTime())||date.toISOString().slice(0,10)!==paidDate||paidDate>today)fail('Data do recebimento inválida.',422);
+ const initial=await lookup(env.DB,code);
+ return withV2PaymentLock(env.DB,initial.id,async()=>{
+  const db=env.DB,row=await lookup(db,code),at=nowIso(),paidAt=paidDate+'T12:00:00.000Z';
+  if(row.archived_at||row.status==='cancelled'||row.status==='finalized'||row.payment_method!=='pix'||await db.prepare('SELECT 1 FROM v3_paid_cancellations WHERE order_id=?').bind(row.id).first())fail('Pedido indisponível para registro de Pix.');
+  const prior=await db.prepare('SELECT r.*,p.payment_type FROM v3_admin_pix_receipts r JOIN v2_payments p ON p.id=r.payment_id WHERE r.request_key=?').bind(requestKey).first();
+  if(prior&&(prior.order_id!==row.id||prior.amount_cents!==amountCents||prior.paid_at!==paidAt||prior.note!==note||prior.payment_type!==paymentType))fail('Identificador de recebimento já utilizado.');
+  if(!prior){
+   if(row.briefing_status!=='locked'||!['configuring','awaiting_payment'].includes(row.status))fail('Já existe pagamento ou o pedido não está aguardando recebimento.');
+   const state=await originalV3FinancialState(db,row.id);
+   if(!validV3PaymentPlan(state.row)||state.paidCents!==0)fail('Confira a condição de pagamento e o histórico financeiro.');
+   const expected=paymentType==='deposit'?row.deposit_cents:row.total_cents;
+   if(amountCents!==expected||paymentType==='deposit'&&row.deposit_percent!==50)fail('Registre a entrada autorizada de 50% ou o pagamento integral.',422);
+   const pending=await db.prepare("SELECT id,kind,quote_json FROM v3_order_revisions WHERE order_id=? AND status='offered'").bind(row.id).first();
+   if(pending&&(pending.kind!=='manual'||JSON.parse(pending.quote_json).totalCents!==row.total_cents))fail('Existe uma alteração de valor pendente. Confira o pedido antes de registrar.');
+   const snapshot=await db.prepare('SELECT quote_json FROM v3_order_checkout_snapshots WHERE order_id=?').bind(row.id).first();
+   const quote=JSON.parse(snapshot.quote_json);
+   const lines=await db.prepare('SELECT COUNT(*) AS n,COALESCE(SUM(total_cents),0) AS total FROM v3_order_services WHERE order_id=? AND origin_supplement_id IS NULL').bind(row.id).first();
+   if(quote.totalCents!==row.total_cents||quote.paymentMethod!=='pix'||lines.n!==quote.items?.length||lines.n<1||lines.total+(quote.cardFeeCents||0)!==row.total_cents)fail('O pedido precisa de conferência de valores.');
+   await endUnpaidAttempts(env,row);
+   const full=paymentType==='full_payment',percent=full?100:50;
+   const priced={...quote,payment:{...quote.payment,method:'pix',depositPercent:percent,depositCents:amountCents,balanceCents:row.total_cents-amountCents}};
+   const json=JSON.stringify(priced);
+   await db.batch([
+    db.prepare('UPDATE v2_order_pricing SET deposit_percent=?,deposit_cents=?,balance_cents=?,pricing_snapshot_json=?,updated_at=? WHERE order_id=?').bind(percent,amountCents,row.total_cents-amountCents,json,at,row.id),
+    db.prepare('UPDATE v3_order_checkout_snapshots SET quote_json=? WHERE order_id=?').bind(json,row.id),
+    db.prepare("UPDATE v2_orders SET status='awaiting_payment',next_action='Pagamento recebido; conferindo agenda',updated_at=? WHERE id=?").bind(at,row.id),
+    db.prepare("UPDATE v2_checkout_holds SET status='cancelled',updated_at=? WHERE order_id=? AND status='active'").bind(at,row.id),
+    ...(pending?[db.prepare("UPDATE v3_order_revisions SET status='cancelled' WHERE id=? AND status='offered'").bind(pending.id)]:[]),
+    db.prepare("INSERT INTO v2_payments(order_id,provider,payment_type,method,status,amount_cents,fee_cents,net_cents,provider_payload_json,paid_at,created_at,updated_at) VALUES(?,'direct_pix',?,'pix','approved',?,0,?,?,?,?,?)").bind(row.id,paymentType,amountCents,amountCents,JSON.stringify({source:'v3_admin_pix',requestKey,note}),paidAt,at,at),
+    db.prepare("INSERT INTO v3_admin_pix_receipts(request_key,order_id,payment_id,amount_cents,paid_at,note) VALUES(?,?,(SELECT id FROM v2_payments WHERE order_id=? AND json_extract(provider_payload_json,'$.requestKey')=?),?,?,?)").bind(requestKey,row.id,row.id,requestKey,amountCents,paidAt,note),
+    db.prepare("INSERT INTO v2_order_history(order_id,action_code,description,metadata_json,created_at) VALUES(?,'v3_pix_received','Pix recebido e registrado pela administradora, sem nova cobrança ou aceite fictício.',?,?)").bind(row.id,JSON.stringify({amountCents,paymentType,paidAt,note,requestKey}),at)
+   ]);
+  }
+  const state=await originalV3FinancialState(db,row.id);
+  if(!state.valid)fail('Recebimento registrado; histórico financeiro exige conferência.');
+  const current=await lookup(db,code);
+  const customer=await db.prepare('SELECT customer_id FROM v2_orders WHERE id=?').bind(row.id).first();
+  await commitV2CouponUse(db,{orderId:row.id,customerId:customer.customer_id,pricingSnapshot:current.pricing_snapshot_json,discountCents:current.coupon_discount_cents});
+  if(current.briefing_status==='locked'){
+   const capacity=await convertHoldToAgenda(db,row.id);
+   if(!capacity.converted)await openPaidCapacityReview(db,row.id,'direct_pix');
+   else await db.prepare("UPDATE v2_orders SET status='briefing_pending',briefing_status='available',next_action='Briefing aguardando preenchimento',updated_at=? WHERE id=? AND briefing_status='locked'").bind(at,row.id).run();
+   await v3PaidServiceUnlockStatement(db,row.id,at).run();
+  }
+  return {alreadyRecorded:!!prior,receivedCents:amountCents,remainingCents:state.remainingCents};
+ });
+}
+
 export async function recordV3AdminBalance(env,code,input={}){
  const {confirmed,requestKey,amountCents,paidDate,note}=input;
  if(confirmed!==true||! /^[a-f0-9]{36}$/.test(requestKey||'')||!Number.isSafeInteger(amountCents)||amountCents<1||! /^\d{4}-\d{2}-\d{2}$/.test(paidDate||'')||typeof note!=='string'||note.trim().length<5||note.length>500)fail('Confirme o Pix efetivamente recebido, a data e a referência.',422);

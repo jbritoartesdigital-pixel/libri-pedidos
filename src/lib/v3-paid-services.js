@@ -24,7 +24,7 @@ export function v3PaidServiceUnlockStatement(db,orderId,stamp){
         AND o.briefing_status IN ('available','in_progress','completed')
         AND o.status NOT IN ('cancelled','configuring','awaiting_payment'))
       AND EXISTS(SELECT 1 FROM v2_payments p JOIN v2_order_pricing pr ON pr.order_id=p.order_id
-        WHERE p.order_id=v3_order_services.order_id AND p.status='approved' AND p.provider='mercado_pago'
+        WHERE p.order_id=v3_order_services.order_id AND p.status='approved' AND (p.provider='mercado_pago' OR (p.provider='direct_pix' AND p.method='pix' AND p.payment_type IN ('deposit','full_payment')))
           AND p.payment_type!='refund' AND p.amount_cents=pr.deposit_cents AND p.method=pr.payment_method
           AND ((pr.deposit_percent=100 AND pr.deposit_cents=pr.total_cents AND pr.balance_cents=0) OR (pr.deposit_percent=50 AND pr.payment_method='pix' AND pr.deposit_cents=(pr.total_cents+1)/2 AND pr.balance_cents=pr.total_cents-pr.deposit_cents AND EXISTS(SELECT 1 FROM v3_admin_payment_policies a WHERE a.order_id=pr.order_id AND a.deposit_percent=50))))`).bind(stamp,orderId);
 }

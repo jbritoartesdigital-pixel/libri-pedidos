@@ -112,6 +112,7 @@ export async function openV3AdminOrder(code,initial,onChanged){
   const p=brief.payment,a=brief.adminPayment||{};
   return '<section class="card"><h3>Pagamento do pedido original</h3><p>Entrada: '+p.depositPercent+'% · '+money(p.depositCents)+'</p><p>Recebido: '+money(p.receivedCents)+'</p><p>Saldo: <strong>'+money(p.remainingCents)+'</strong></p>'+
    (a.canChangeDeposit?'<label>Condição autorizada <select data-admin-deposit><option value="100" '+(p.depositPercent===100?'selected':'')+'>100% integral</option><option value="50" '+(p.depositPercent===50?'selected':'')+'>50% excepcional</option></select></label><label>Motivo <input data-finance-reason maxlength="500"></label><button class="btn btn-secondary" data-v3-admin="finance-deposit">Alterar entrada e encerrar cobrança anterior</button>':'')+
+   (a.canRecordPix?'<label>Tipo de Pix recebido <select data-admin-pix-type><option value="full_payment">Pagamento integral · '+money(p.totalCents)+'</option>'+(p.depositPercent===50?'<option value="deposit">Entrada de 50% · '+money(p.depositCents)+'</option>':'')+'</select></label><label>Data do Pix <input type="date" data-admin-pix-date value="'+new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())+'"></label><label>Comprovante / observação (opcional) <input data-admin-pix-note maxlength="500"></label><button class="btn btn-primary" data-v3-admin="finance-pix">Registrar Pix recebido</button>':'')+
    (a.canRecordBalance?'<label>Data do Pix recebido <input type="date" data-admin-paid-date></label><label>Referência do comprovante <input data-admin-paid-note maxlength="500"></label><button class="btn btn-primary" data-v3-admin="finance-balance">Registrar Pix recebido · '+money(p.remainingCents)+'</button>':'')+
    (a.canCancelUnpaid?'<label>Motivo do cancelamento <input data-cancel-reason maxlength="500"></label><button class="btn btn-secondary" data-v3-admin="finance-cancel-unpaid">Cancelar pedido não pago</button>':'')+'</section>';
  }
@@ -246,6 +247,12 @@ export async function openV3AdminOrder(code,initial,onChanged){
      if(reason.length<5){showToast('Informe o motivo.');return;}
      if(!confirm('Encerrar a cobrança anterior após conciliação e autorizar '+depositPercent+'% neste mesmo pedido?'))return;
      payload={depositPercent,reason,confirmed:true};
+   }else if(action==='finance-pix'){
+     const paymentType=host.querySelector('[data-admin-pix-type]').value,paidDate=host.querySelector('[data-admin-pix-date]').value,note=host.querySelector('[data-admin-pix-note]').value.trim();
+     const amountCents=paymentType==='deposit'?brief.payment.depositCents:brief.payment.totalCents;
+     if(!paidDate){showToast('Informe a data do Pix.');return;}
+     if(!confirm('Confirma que recebeu '+money(amountCents)+' por Pix?'))return;
+     payload={paymentType,paidDate,note,amountCents,confirmed:true,requestKey:Array.from(crypto.getRandomValues(new Uint8Array(18)),b=>b.toString(16).padStart(2,'0')).join('')};
    }else if(action==='finance-balance'){
      const paidDate=host.querySelector('[data-admin-paid-date]').value,note=host.querySelector('[data-admin-paid-note]').value.trim();
      if(!paidDate||note.length<5){showToast('Informe data e referência do Pix efetivamente recebido.');return;}

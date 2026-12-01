@@ -5,7 +5,7 @@ import {handleCustomerContractsV2Api} from './customer-contracts-v2.js';
 import {withV2PaymentLock} from '../lib/v2-payment-lock.js';
 import {openV3PaidCancellation,refreshV3Cancellation,refundV3CancellationCharge,finalizeV3PaidCancellation} from '../lib/v3-paid-cancellation.js';
 import {getV3RevisionEditor,previewV3Revision,createV3Revision,acceptV3Revision,withdrawV3Revision,previewV3ManualOrder,createV3ManualOrder,getV3ManualUpsell,getV3ManualCheckout} from '../lib/v3-order-revisions.js';
-import {changeV3AdminDeposit,recordV3AdminBalance,recordV3AdminPix,cancelV3UnpaidOrder} from '../lib/v3-admin-payment-policy.js';
+import {changeV3AdminDeposit,recordV3AdminBalance,recordV3AdminPix,recoverV3AdminPix,cancelV3UnpaidOrder} from '../lib/v3-admin-payment-policy.js';
 import {previewV3SupplementCapacity,startV3SupplementPayment,verifyV3SupplementPayment} from '../lib/v3-supplement-payment.js';
 import {previewV3Supplement,createV3Supplement,decideV3Supplement} from '../lib/v3-service-supplements.js';
 import {stageV3FinalFile,removeV3FinalFile,deliverV3Service,downloadV3FinalFile} from '../lib/v3-service-delivery.js';
@@ -198,14 +198,14 @@ export async function handleAdminBriefingV3Api(request,env,url){
       return json({ok:true,result,briefing:await getV3AdminBriefing(env.DB,row.public_token)});
     }catch(e){return errorResponse(e);}
   }
-  const finance=url.pathname.match(/^\/api\/admin\/v2\/orders\/(LIBRI-\d{1,12})\/v3\/finance\/(deposit|balance|pix|cancel-unpaid)$/);
+  const finance=url.pathname.match(/^\/api\/admin\/v2\/orders\/(LIBRI-\d{1,12})\/v3\/finance\/(deposit|balance|pix|recover-pix|cancel-unpaid)$/);
   if(finance){
     if(request.method!=='POST')return fail('Método não permitido.',405);
     if(env.LIBRI_V3_ADMIN_PAYMENT_ENABLED!=='true')return fail('Operação administrativa V3 ainda indisponível.',503);
     try{
       const [,code,action]=finance;
       const body=await boundedJson(request);
-      const result=await ({deposit:changeV3AdminDeposit,balance:recordV3AdminBalance,pix:recordV3AdminPix,'cancel-unpaid':cancelV3UnpaidOrder}[action])(env,code,body);
+      const result=await ({deposit:changeV3AdminDeposit,balance:recordV3AdminBalance,pix:recordV3AdminPix,'recover-pix':recoverV3AdminPix,'cancel-unpaid':cancelV3UnpaidOrder}[action])(env,code,body);
       const row=await env.DB.prepare('SELECT public_token FROM v2_orders WHERE order_code=?').bind(code).first();
       return json({ok:true,result,briefing:await getV3AdminBriefing(env.DB,row.public_token)});
     }catch(e){return errorResponse(e);}

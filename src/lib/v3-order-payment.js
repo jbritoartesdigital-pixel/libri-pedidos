@@ -1,4 +1,4 @@
-import {validV3PaymentPlan,originalV3FinancialState} from './v3-admin-payment-policy.js';
+import {validV3PaymentPlan,originalV3FinancialState,finishV3AdminPix} from './v3-admin-payment-policy.js';
 // INTERNAL ONLY: no HTTP entry point until modular briefing, admin and
 // promotions are compatible. Reuses V2 capacity and provider idempotency.
 import {createCapacityHold,V2CheckoutError} from './v2-checkout.js';
@@ -102,7 +102,7 @@ export async function reconcileV3Payment(env,orderId){
     if(await db.prepare('SELECT 1 FROM v3_paid_cancellations WHERE order_id=?').bind(orderId).first())return {ok:false,needsReview:true,canRetry:false};
     if(await db.prepare("SELECT 1 FROM v3_order_revisions WHERE order_id=? AND status='offered'").bind(orderId).first())return {ok:true,revisionRequired:true,canRetry:false};
     const state=await originalV3FinancialState(db,orderId);
-    if(state?.valid&&state.payments.some(p=>p.provider==='direct_pix'&&p.status==='approved'&&['deposit','full_payment'].includes(p.payment_type)))return {ok:true,alreadyPaid:true,canRetry:false,balanceCents:state.remainingCents};
+    if(state?.valid&&state.payments.some(p=>p.provider==='direct_pix'&&p.status==='approved'&&['deposit','full_payment'].includes(p.payment_type))){if(!['cancelled','finalized'].includes(order.status)&&!state.row.archived_at)await finishV3AdminPix(db,orderId);return {ok:true,alreadyPaid:true,canRetry:false,balanceCents:state.remainingCents};}
     if(state?.valid&&state.row.deposit_percent===50){
       const initial=state.payments.find(p=>p.provider==='mercado_pago'&&p.status==='approved'&&p.amount_cents===state.row.deposit_cents);
       const remote=await syncMercadoPagoOrder(env,initial.provider_order_id,{lock:false});

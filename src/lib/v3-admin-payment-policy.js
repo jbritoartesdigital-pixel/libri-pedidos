@@ -111,17 +111,34 @@ export async function recordV3AdminPix(env,code,input={}){
   }
   const state=await originalV3FinancialState(db,row.id);
   if(!state.valid)fail('Recebimento registrado; histórico financeiro exige conferência.');
-  const current=await lookup(db,code);
-  const customer=await db.prepare('SELECT customer_id FROM v2_orders WHERE id=?').bind(row.id).first();
-  await commitV2CouponUse(db,{orderId:row.id,customerId:customer.customer_id,pricingSnapshot:current.pricing_snapshot_json,discountCents:current.coupon_discount_cents});
-  if(current.briefing_status==='locked'){
-   const capacity=await convertHoldToAgenda(db,row.id);
-   if(!capacity.converted)await openPaidCapacityReview(db,row.id,'direct_pix');
-   else await db.prepare("UPDATE v2_orders SET status='briefing_pending',briefing_status='available',next_action='Briefing aguardando preenchimento',updated_at=? WHERE id=? AND briefing_status='locked'").bind(at,row.id).run();
-   await v3PaidServiceUnlockStatement(db,row.id,at).run();
-  }
+  await finishV3AdminPix(db,row.id);
   return {alreadyRecorded:!!prior,receivedCents:amountCents,remainingCents:state.remainingCents};
  });
+}
+
+// Caller holds the payment lock. Repairs only an already recorded, valid initial Pix.
+export async function finishV3AdminPix(db,orderId){
+ const state=await originalV3FinancialState(db,orderId);
+ if(!state?.valid||!state.payments.some(x=>x.provider==='direct_pix'&&x.status==='approved'&&['deposit','full_payment'].includes(x.payment_type)))fail('Não há Pix inicial confirmado para recuperar.');
+ const current=await db.prepare('SELECT o.*,p.pricing_snapshot_json,p.coupon_discount_cents FROM v2_orders o JOIN v2_order_pricing p ON p.order_id=o.id WHERE o.id=?').bind(orderId).first();
+ if(current.archived_at||['cancelled','finalized'].includes(current.status)||await db.prepare('SELECT 1 FROM v3_paid_cancellations WHERE order_id=?').bind(orderId).first())fail('Pedido indisponível para recuperação.');
+ if(await db.prepare("SELECT 1 FROM v3_order_revisions WHERE order_id=? AND status='offered'").bind(orderId).first())fail('Existe alteração pendente; confira o pedido.');
+ await commitV2CouponUse(db,{orderId,customerId:current.customer_id,pricingSnapshot:current.pricing_snapshot_json,discountCents:current.coupon_discount_cents});
+ const at=nowIso();
+ if(current.briefing_status==='locked'||['configuring','awaiting_payment'].includes(current.status)){
+  await db.prepare("UPDATE v2_orders SET status='awaiting_payment',briefing_status='locked' WHERE id=? AND status='configuring'").bind(orderId).run();
+  const capacity=await convertHoldToAgenda(db,orderId);
+  if(!capacity.converted)await openPaidCapacityReview(db,orderId,'direct_pix');
+  else await db.prepare("UPDATE v2_orders SET status='briefing_pending',briefing_status='available',next_action='Briefing aguardando preenchimento',updated_at=? WHERE id=? AND (briefing_status='locked' OR status IN ('configuring','awaiting_payment'))").bind(at,orderId).run();
+ }
+ await v3PaidServiceUnlockStatement(db,orderId,at).run();
+ const fresh=await db.prepare('SELECT briefing_status,status FROM v2_orders WHERE id=?').bind(orderId).first();
+ if(fresh.briefing_status==='locked'||['configuring','awaiting_payment'].includes(fresh.status))fail('Pix registrado, mas não foi possível liberar os dados. Confira a ficha.');
+ return {confirmed:true,remainingCents:state.remainingCents};
+}
+export async function recoverV3AdminPix(env,code){
+ const row=await lookup(env.DB,code);
+ return withV2PaymentLock(env.DB,row.id,()=>finishV3AdminPix(env.DB,row.id));
 }
 
 export async function recordV3AdminBalance(env,code,input={}){

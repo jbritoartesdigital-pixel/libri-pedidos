@@ -67,22 +67,24 @@ export async function removeV3FinalFile(env,token,family,id,version){
 export async function deliverV3Service(env,token,family,input={}){
  const initial=await access(env.DB,token,family);if(!initial)return null;
  return withV2PaymentLock(env.DB,initial.ctx.order.id,async()=>{
- const {s,ctx}=await access(env.DB,token,family);check(s,input.version);
+ const {s,ctx}=await access(env.DB,token,family);const externalDone=input.deliveredViaWhatsapp===true;
+ if(externalDone){if(!['pending','ready','in_production','waiting_customer','adjustments','approved'].includes(s.production_status)||input.version!==s.production_version)fail('Atualize a ficha antes de finalizar.');}else check(s,input.version);
  if(!ctx.finance?.fullyPaid)fail('Registre o saldo integral do pedido antes de liberar a entrega.');
  if(await env.DB.prepare("SELECT 1 FROM v3_service_supplements a JOIN v3_order_services z ON z.id=a.service_id WHERE z.order_id=? AND (z.family=? OR json_extract(a.offer_json,'$.targetFamily')=?) AND a.status IN ('accepted','payment_pending','review')").bind(s.order_id,family,family).first())fail('Concilie os adicionais contratados antes de liberar a entrega.');
  if(input.confirmed!==true)fail('Confirme a entrega completa.',422);
  const approved=await env.DB.prepare("SELECT id,status FROM v3_service_previews WHERE service_id=? ORDER BY version DESC LIMIT 1").bind(s.id).first();
  if(s.production_status==='approved'&&approved?.status!=='approved')fail('A última prévia precisa estar aprovada.');
  const files=(await env.DB.prepare('SELECT r2_key FROM v3_service_final_files WHERE service_id=? AND purged_at IS NULL').bind(s.id).all()).results||[];
- const url=interactive(s)?link(input.interactiveUrl):null;
- const external=family==='retrospectiva'?externalV3RetroMedia({channel:input.externalChannel,url:input.externalUrl}):(input.externalUrl?externalV3RetroMedia({channel:'drive',url:input.externalUrl}):null);
+ const url=interactive(s)&&(!externalDone||input.interactiveUrl)?link(input.interactiveUrl):null;
+ const external=externalDone?{channel:'whatsapp',url:null}:family==='retrospectiva'?externalV3RetroMedia({channel:input.externalChannel,url:input.externalUrl}):(input.externalUrl?externalV3RetroMedia({channel:'drive',url:input.externalUrl}):null);
  if(!external&&!url&&!files.length)fail('Informe o link do Google Drive para entregar os arquivos finais.',422);
- if(files.length&&!env.FILES)fail('Armazenamento indisponível.',503);
- for(const f of files){if(!await env.FILES.head(f.r2_key))fail('Um arquivo final está indisponível. Confira antes de entregar.');}
+ if(!externalDone&&files.length&&!env.FILES)fail('Armazenamento indisponível.',503);
+ for(const f of externalDone?[]:files){if(!await env.FILES.head(f.r2_key))fail('Um arquivo final está indisponível. Confira antes de entregar.');}
  const now=new Date(),stamp=now.toISOString(),until=n=>new Date(now.getTime()+n*DAY).toISOString();
  await env.DB.batch([
  env.DB.prepare("UPDATE v3_order_services SET production_status='delivered',delivered_at=?,download_until=?,originals_until=?,interactive_url=?,external_delivery_channel=?,external_delivery_url=?,production_version=production_version+1,updated_at=datetime('now') WHERE id=?").bind(stamp,until(90),until(30),url,external?.channel||null,external?.url||null,s.id),
- env.DB.prepare("INSERT INTO v3_service_production_events(service_id,actor,action,preview_id) VALUES(?,'admin','delivered',?)").bind(s.id,approved?.status==='approved'?approved.id:null)
+ ...(externalDone?[env.DB.prepare("UPDATE v3_service_previews SET status='replaced' WHERE service_id=? AND status IN ('active','adjustments')").bind(s.id)]:[]),
+ env.DB.prepare("INSERT INTO v3_service_production_events(service_id,actor,action,note,preview_id) VALUES(?,'admin','delivered',?,?)").bind(s.id,externalDone?'Entrega final confirmada pela administração via WhatsApp, sem inventar respostas ou aprovação da prévia.':'',approved?.status==='approved'?approved.id:null)
  ]);
  return getV3Delivery(env.DB,{...s,production_status:'delivered',delivered_at:stamp,download_until:until(90),originals_until:until(30),interactive_url:url,external_delivery_channel:external?.channel||null,external_delivery_url:external?.url||null},{admin:true});
  });

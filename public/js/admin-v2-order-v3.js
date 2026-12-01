@@ -61,7 +61,7 @@ export async function openV3AdminOrder(code,initial,onChanged){
  const url='/api/admin/v2/orders/'+encodeURIComponent(code)+'/v3/production/'+family+'/preview/'+preview?.id;
  return '<div class="notice"><h4>Produção · '+esc(statuses[s.productionStatus]||'Aguardando programação')+'</h4><p>Rodadas utilizadas: '+esc(p.revisionsUsed)+' / '+esc(p.revisionsIncluded??'conforme contrato')+'</p>'+
  (preview&&preview.available!==false?'<p>'+(preview.externalChannel==='whatsapp'?'Prévia '+esc(preview.version)+' enviada pelo WhatsApp':preview.externalChannel==='drive'?(preview.externalUrl?'<a href="'+esc(preview.externalUrl)+'" target="_blank" rel="noopener noreferrer">Ver prévia no Drive</a>':'Prévia no Drive'):'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">Ver prévia '+esc(preview.version)+'</a>')+' · Ajustes até '+esc(preview.adjustmentDeadline.slice(0,10))+'</p>':'')+
- (s.productionStatus==='waiting_customer'?whatsappActions(s,['approval']):'')+(quickStart(s)||'')+
+ (s.productionStatus==='waiting_customer'?whatsappActions(s,['approval']):'')+(quickStart(s)||'')+quickFinish(s)+
  (s.productionStatus==='in_production'?'<p>Quando terminar, adicione o arquivo final ou link de entrega abaixo. Não é necessário enviar prévia.</p>':'')+
  (s.productionStatus==='adjustments'?'<p>Solicitação: '+esc(p.events.find(e=>e.action==='adjustments_requested')?.note||'')+'</p><label>Observação da conferência<textarea maxlength="2000" data-production-note="'+family+'"></textarea></label>'+
  (p.revisionsIncluded!==null&&p.revisionsUsed<p.revisionsIncluded?button('included_revision','Usar rodada incluída'):'')+button('libri_correction','Corrigir erro da Libri sem consumir rodada')+button('extra_quote','Registrar necessidade de orçamento')+button('return_preview','Retornar para aprovação'):'')+
@@ -111,10 +111,11 @@ export async function openV3AdminOrder(code,initial,onChanged){
  function financeActions(){
   const p=brief.payment,a=brief.adminPayment||{};
   return '<section class="card"><h3>Pagamento do pedido original</h3><p>Entrada: '+p.depositPercent+'% · '+money(p.depositCents)+'</p><p>Recebido: '+money(p.receivedCents)+'</p><p>Saldo: <strong>'+money(p.remainingCents)+'</strong></p>'+
-   (a.canChangeDeposit?'<label>Condição autorizada <select data-admin-deposit><option value="100" '+(p.depositPercent===100?'selected':'')+'>100% integral</option><option value="50" '+(p.depositPercent===50?'selected':'')+'>50% excepcional</option></select></label><label>Motivo <input data-finance-reason maxlength="500"></label><button class="btn btn-secondary" data-v3-admin="finance-deposit">Alterar entrada e encerrar cobrança anterior</button>':'')+
+   (a.canChangeDeposit?'<details><summary>Alterar condição de entrada</summary><label>Condição autorizada <select data-admin-deposit><option value="100" '+(p.depositPercent===100?'selected':'')+'>100% integral</option><option value="50" '+(p.depositPercent===50?'selected':'')+'>50% excepcional</option></select></label><label>Motivo <input data-finance-reason maxlength="500"></label><button class="btn btn-secondary" data-v3-admin="finance-deposit">Alterar entrada e encerrar cobrança anterior</button></details>':'')+
+   (a.canRecoverPix?'<button class="btn btn-primary" data-v3-admin="finance-recover-pix">Liberar briefing do Pix já registrado</button>':'')+
    (a.canRecordPix?'<label>Tipo de Pix recebido <select data-admin-pix-type><option value="full_payment">Pagamento integral · '+money(p.totalCents)+'</option>'+(p.depositPercent===50?'<option value="deposit">Entrada de 50% · '+money(p.depositCents)+'</option>':'')+'</select></label><label>Data do Pix <input type="date" data-admin-pix-date value="'+new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())+'"></label><label>Comprovante / observação (opcional) <input data-admin-pix-note maxlength="500"></label><button class="btn btn-primary" data-v3-admin="finance-pix">Registrar Pix recebido</button>':'')+
    (a.canRecordBalance?'<label>Data do Pix recebido <input type="date" data-admin-paid-date></label><label>Referência do comprovante <input data-admin-paid-note maxlength="500"></label><button class="btn btn-primary" data-v3-admin="finance-balance">Registrar Pix recebido · '+money(p.remainingCents)+'</button>':'')+
-   (a.canCancelUnpaid?'<label>Motivo do cancelamento <input data-cancel-reason maxlength="500"></label><button class="btn btn-secondary" data-v3-admin="finance-cancel-unpaid">Cancelar pedido não pago</button>':'')+'</section>';
+   (a.canCancelUnpaid?'<details><summary>Cancelar pedido não pago</summary><label>Motivo do cancelamento <input data-cancel-reason maxlength="500"></label><button class="btn btn-secondary" data-v3-admin="finance-cancel-unpaid">Cancelar pedido não pago</button></details>':'')+'</section>';
  }
  const openPanels=new Map();
  let activeTab='summary',editingModule=null,editData=null;
@@ -154,8 +155,12 @@ export async function openV3AdminOrder(code,initial,onChanged){
  if(brief.locked||brief.cancellation||!['pending','ready'].includes(s.productionStatus)||brief.lifecycle?.archived)return '';
  return '<button type="button" class="btn btn-primary" data-v3-admin="quick-start" data-family="'+esc(s.family)+'">Iniciar produção</button>';
  }
+ function quickFinish(s){
+ if(brief.locked||!brief.payment.fullyPaid||brief.cancellation||brief.lifecycle?.archived||['delivered','cancelled'].includes(s.productionStatus))return '';
+ return '<button type="button" class="btn btn-secondary" data-v3-admin="finish-whatsapp" data-family="'+esc(s.family)+'">Finalizar · entregue pelo WhatsApp</button>';
+ }
  function purchasedHtml(s){
- return '<div class="v3-admin-mini-service"><div><strong>'+esc(s.productName)+'</strong><small>'+esc(s.variantName)+(s.sceneCount?' · '+Number(s.sceneCount)+' cena(s)':'')+'</small><small>'+money(s.totalCents)+'</small>'+(s.addons||[]).map(a=>'<small>+ '+esc(a.name)+' · '+money(a.priceCents)+'</small>').join('')+(s.extras||[]).map(a=>'<small>+ '+esc(a.quantity)+' × '+esc(a.name)+' · '+money(a.totalCents)+'</small>').join('')+'</div>'+(quickStart(s)||(s.productionStatus==='ready'&&!brief.locked&&!brief.cancellation?'<button type="button" class="btn btn-primary" data-v3-admin="start" data-family="'+esc(s.family)+'">Iniciar produção</button>':'<button type="button" data-v3-admin-tab="'+nextStep(s)[0]+'">'+esc(nextStep(s)[1])+'</button>'))+'</div>'+prizeHtml(s);
+ return '<div class="v3-admin-mini-service"><div><strong>'+esc(s.productName)+'</strong><small>'+esc(s.variantName)+(s.sceneCount?' · '+Number(s.sceneCount)+' cena(s)':'')+'</small><small>'+money(s.totalCents)+'</small>'+(s.addons||[]).map(a=>'<small>+ '+esc(a.name)+' · '+money(a.priceCents)+'</small>').join('')+(s.extras||[]).map(a=>'<small>+ '+esc(a.quantity)+' × '+esc(a.name)+' · '+money(a.totalCents)+'</small>').join('')+'</div>'+(quickStart(s)||(s.productionStatus==='ready'&&!brief.locked&&!brief.cancellation?'<button type="button" class="btn btn-primary" data-v3-admin="start" data-family="'+esc(s.family)+'">Iniciar produção</button>':'<button type="button" data-v3-admin-tab="'+nextStep(s)[0]+'">'+esc(nextStep(s)[1])+'</button>'))+' '+quickFinish(s)+'</div>'+prizeHtml(s);
  }
  function financeReadout(){
  const b=brief.priceBreakdown||{},labels={approved:'Aprovado',pending:'Pendente',cancelled:'Cancelado',expired:'Expirado',rejected:'Recusado',refunded:'Reembolsado'};
@@ -168,12 +173,13 @@ export async function openV3AdminOrder(code,initial,onChanged){
   summary.after(nav);
   for(const t of tabs){const page=document.createElement('section');page.dataset.v3AdminPage=t[0];page.className='v3-admin-tab-page';page.setAttribute('aria-label',t[1]);host.append(page);pages.set(t[0],page);}
   const statuses={pending:'Aguardando programação',ready:'Pronto para produzir',in_production:'Em produção',waiting_customer:'Aguardando aprovação',adjustments:'Ajustes solicitados',approved:'Aprovado',delivered:'Entregue'};
-  pages.get('summary').innerHTML=(brief.adminPayment?.canEditManual?'<button class="btn btn-primary" data-v3-admin="revision-editor">Editar pedido</button>':'')+folderButton()+customerLink()+'<h3>Serviços contratados</h3>'+brief.services.map(purchasedHtml).join('');
-  pages.get('finance').innerHTML=financeReadout();
+  pages.get('summary').innerHTML=(brief.adminPayment?.canRecoverPix?'<button class="btn btn-primary" data-v3-admin="finance-recover-pix">Liberar briefing do Pix já registrado</button>':brief.adminPayment?.canRecordPix||brief.adminPayment?.canRecordBalance?'<button class="btn btn-primary" data-v3-admin-tab="finance">Registrar Pix recebido</button>':'')+(brief.adminPayment?.canEditManual?'<button class="btn btn-primary" data-v3-admin="revision-editor">Editar pedido</button>':'')+folderButton()+customerLink()+'<h3>Serviços contratados</h3>'+brief.services.map(purchasedHtml).join('');
+  pages.get('finance').innerHTML='<details class="card" data-v3-finance-readout><summary>Composição, pagamentos e termos</summary>'+financeReadout()+'</details>';
   if(!brief.locked)pages.get('briefing').innerHTML=briefingActions()+orderGalleryHtml(galleryFiles(),file=>file.contentPath);
   pages.get('history').innerHTML=notesHtml()+lifecycleHtml();
   pages.get('contracts').innerHTML=contractsHtml();
   for(const el of sections){if(el===summary)continue;const k=el.dataset.v3Panel||'';if(el.matches('[role="alert"]'))pages.get(activeTab).prepend(el);else if(k.startsWith('briefing-'))pages.get('briefing').append(el);else if(k==='finance'||k==='cancel')pages.get('finance').append(el);else if(k==='revision')pages.get('changes').append(el);else if(el.classList.contains('v3-admin-service'))pages.get('production').append(el);else if(el.tagName==='DETAILS'&&!k)pages.get('history').append(el);else if(el.matches('p.muted'))pages.get('production').append(el);else if(el.querySelector('[data-v3-admin^="paid-capacity-"],[data-v3-admin^="urgency-"]'))pages.get('production').prepend(el);}
+  const financePanel=pages.get('finance').querySelector('[data-v3-panel="finance"]');if(financePanel){pages.get('finance').prepend(financePanel);if(brief.adminPayment?.canRecordPix||brief.adminPayment?.canRecordBalance||brief.adminPayment?.canRecoverPix)financePanel.open=true;}
   for(const [key,page] of pages)if(!page.childElementCount)page.innerHTML='<p class="muted">Nenhuma informação nesta seção.</p>';
   selectTab(activeTab);
  }
@@ -242,7 +248,8 @@ export async function openV3AdminOrder(code,initial,onChanged){
    else payload={};
  }else if(action.startsWith('finance-')){
    path='/api/admin/v2/orders/'+encodeURIComponent(code)+'/v3/finance/'+action.slice(8);
-   if(action==='finance-deposit'){
+   if(action==='finance-recover-pix'){payload={confirmed:true};}
+   else if(action==='finance-deposit'){
      const depositPercent=Number(host.querySelector('[data-admin-deposit]').value),reason=host.querySelector('[data-finance-reason]').value.trim();
      if(reason.length<5){showToast('Informe o motivo.');return;}
      if(!confirm('Encerrar a cobrança anterior após conciliação e autorizar '+depositPercent+'% neste mesmo pedido?'))return;
@@ -294,11 +301,14 @@ export async function openV3AdminOrder(code,initial,onChanged){
        path+='/create';payload={...input,expectedTotalCents:draft.quote.totalCents,requestKey:draft.key};
      }
    }
- }else if(['stage-final','remove-final','deliver'].includes(action)){
+ }else if(['stage-final','remove-final','deliver','finish-whatsapp'].includes(action)){
    const s=brief.services.find(x=>x.family===family);if(!s?.progress)return;
    path='/api/admin/v2/orders/'+encodeURIComponent(code)+'/v3/delivery/'+family;
    payload={version:s.progress.version};
-   if(action==='stage-final'){
+   if(action==='finish-whatsapp'){
+     if(!confirm('Confirma que este serviço foi entregue integralmente à cliente pelo WhatsApp? Não é necessário preencher o briefing no sistema.'))return;
+     path+='/publish';payload={...payload,confirmed:true,deliveredViaWhatsapp:true};
+   }else if(action==='stage-final'){
      const file=host.querySelector('[data-final-file="'+family+'"]')?.files?.[0];if(!file){showToast('Selecione um arquivo final.');return;}
      const form=new FormData();form.append('file',file);form.append('version',String(s.progress.version));payload=form;path+='/files';
    }else if(action==='remove-final'){
@@ -348,7 +358,7 @@ export async function openV3AdminOrder(code,initial,onChanged){
    payload={action,giftMediaConfirmed:!!host.querySelector('[data-gift-media="'+family+'"]')?.checked,revision:m.revision,sharedRevision:brief.modules.find(x=>x.module==='shared')?.revision||0,note:host.querySelector('[data-note="'+family+'"]')?.value||''};path+='/'+family+'/review';
  }
  busy=true;error='';host.querySelectorAll('button').forEach(x=>x.disabled=true);
- try{const res=await api(path,payload?{method,body:payload instanceof FormData?payload:JSON.stringify(payload)}:{});if(res.briefing)brief=res.briefing;if(action==='revision-editor'){revisionEditor=res.result;revisionPreview=null;activeTab='changes';}else if(action==='revision-preview'){revisionEditor.items=payload.items;revisionEditor.couponCode=payload.couponCode;revisionEditor.manualDiscountCents=payload.manualDiscountCents;if(revisionEditor.direct){revisionEditor.deliveryWindow=payload.deliveryWindow;revisionEditor.depositPercent=payload.depositPercent;}revisionPreview={input:payload,result:res.result};}else if(action==='revision-create'||action==='revision-withdraw'){revisionEditor=null;revisionPreview=null;if(onChanged)await onChanged();}else if(action==='supplement-capacity'){supplementCapacity[b.dataset.supplementId]=res.result;}else if(action==='supplement-preview'){supplementDrafts[family]={input:payload,quote:res.result,key:Array.from(crypto.getRandomValues(new Uint8Array(18)),b=>b.toString(16).padStart(2,'0')).join('')};}else if(action==='agenda'){agenda[family]={options:res.result.options,depends:payload.dependsOnIdentity};}else if(payload){if(action==='quick-start'||action==='start'||action==='confirm'||action==='schedule')activeTab='production';agenda={};supplementDrafts={};supplementCapacity={};showToast('Atualizado.');if(onChanged)await onChanged();}}
+ try{const res=await api(path,payload?{method,body:payload instanceof FormData?payload:JSON.stringify(payload)}:{});if(res.briefing)brief=res.briefing;if(action==='revision-editor'){revisionEditor=res.result;revisionPreview=null;activeTab='changes';}else if(action==='revision-preview'){revisionEditor.items=payload.items;revisionEditor.couponCode=payload.couponCode;revisionEditor.manualDiscountCents=payload.manualDiscountCents;if(revisionEditor.direct){revisionEditor.deliveryWindow=payload.deliveryWindow;revisionEditor.depositPercent=payload.depositPercent;}revisionPreview={input:payload,result:res.result};}else if(action==='revision-create'||action==='revision-withdraw'){revisionEditor=null;revisionPreview=null;if(onChanged)await onChanged();}else if(action==='supplement-capacity'){supplementCapacity[b.dataset.supplementId]=res.result;}else if(action==='supplement-preview'){supplementDrafts[family]={input:payload,quote:res.result,key:Array.from(crypto.getRandomValues(new Uint8Array(18)),b=>b.toString(16).padStart(2,'0')).join('')};}else if(action==='agenda'){agenda[family]={options:res.result.options,depends:payload.dependsOnIdentity};}else if(payload){if(action==='quick-start'||action==='start'||action==='confirm'||action==='schedule')activeTab='production';else if(['finance-pix','finance-recover-pix','finance-balance','finish-whatsapp'].includes(action))activeTab='summary';agenda={};supplementDrafts={};supplementCapacity={};showToast('Atualizado.');if(onChanged)await onChanged();}}
  catch(err){error=err.message;}
  finally{busy=false;render();}
  });

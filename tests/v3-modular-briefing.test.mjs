@@ -1256,6 +1256,20 @@ test('Pix integral registrado no Admin encerra cobrança anterior e libera brief
  assert.equal((await reconcileV3Payment(env,order.orderId)).alreadyPaid,true);
  assert.equal((await prepareV3Payment(new Request('https://test/internal-v3'),env,order.orderId,{renew:true})).alreadyPaid,true);
  assert.equal(mp.posts,1);
+ const {listV3Production}=await import('../src/lib/v3-order-overview.js');
+ assert.ok((await listV3Production(db)).some(x=>x.code===order.orderCode||x.orderCode===order.orderCode));
+ db.sqlite.prepare("UPDATE v2_orders SET briefing_status='locked',status='awaiting_payment' WHERE id=?").run(order.orderId);
+ db.sqlite.prepare("UPDATE v3_order_services SET briefing_status='locked' WHERE order_id=?").run(order.orderId);
+ const {recoverV3AdminPix}=await import('../src/lib/v3-admin-payment-policy.js');
+ await recoverV3AdminPix(env,order.orderCode);
+ assert.equal((await getV3ModularBriefing(db,order.publicToken)).locked,false);
+ const {deliverV3Service}=await import('../src/lib/v3-service-delivery.js');
+ const s=(await getV3ModularBriefing(db,order.publicToken)).services.find(x=>x.family==='convite');
+ await deliverV3Service(env,order.publicToken,'convite',{version:s.progress.version,confirmed:true,deliveredViaWhatsapp:true});
+ const after=await getV3ModularBriefing(db,order.publicToken);
+ assert.equal(after.services.find(x=>x.family==='convite').delivery.delivered,true);
+ assert.equal(after.services.find(x=>x.family==='convite').delivery.externalChannel,'whatsapp');
+ assert.notEqual(after.services.find(x=>x.family==='identidade_visual').productionStatus,'delivered');
  assert.equal(db.sqlite.prepare("SELECT COUNT(*) n FROM v2_payments WHERE order_id=? AND provider='direct_pix'").get(order.orderId).n,1);
 });
 test('Pix de entrada manual libera módulos e permite registrar o saldo sem aceite inventado',async t=>{

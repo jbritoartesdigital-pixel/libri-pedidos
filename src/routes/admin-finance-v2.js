@@ -7,6 +7,7 @@ import {
 import {
   createV2FinancePayment,
   getV2FinanceDashboard,
+  getV2MarketingReport,
   getV2FinanceSummary,
   updateV2FinancePayment,
   voidV2FinancePayment,
@@ -85,6 +86,11 @@ export async function handleAdminFinanceV2Api(
 
   const path =
     url.pathname;
+
+  if(method==='GET'&&path==='/api/admin/v2/finance/marketing-report'){
+    try{return json({ok:true,report:await getV2MarketingReport(env.DB,filtersFromUrl(url))});}
+    catch(error){return fail(error?.message||'Não foi possível gerar o relatório.',422);}
+  }
 
   if (
     method

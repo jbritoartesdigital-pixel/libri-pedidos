@@ -4584,3 +4584,22 @@ test('mobile agenda modal offers weekend exclusion and displays skipped reservat
  DB.sqlite.prepare('UPDATE v2_payments SET paid_at=? WHERE provider_order_id=?').run('2026-12-01T03:00:00.000Z',checkout.payment.providerOrderId);
  assert.equal((await getV2FinanceDashboard(DB,{preset:'custom',start:'2026-12-01',end:'2026-12-01'})).summary.cashInCents,checkout.payment.amountDueNowCents);
  });
+
+ test('marketing report exports aggregate paid orders, deliveries and finance without personal data',async t=>{
+ const DB=database(),mp=providerMock(t),e=env(DB);
+ const checkout=await startV2Checkout(request,e,input({customer:{name:'SEGREDO CLIENTE',whatsapp:'5511999999999',email:'private@example.com'},event:{honoreeName:'SEGREDO EVENTO',type:'birthday',date:day(50)},deliveryWindow:{start:day(10),end:day(12)},...await terms(DB)}));
+ mp.approve(checkout.payment.providerOrderId);await syncMercadoPagoOrder(e,checkout.payment.providerOrderId);
+ const id=DB.sqlite.prepare('SELECT id FROM v2_orders WHERE order_code=?').get(checkout.order.code).id;
+ DB.sqlite.prepare("UPDATE v2_orders SET status='finalized',finalized_at=? WHERE id=?").run(new Date().toISOString(),id);
+ const {getV2MarketingReport}=await import('../src/lib/v2-finance.js');
+ const report=await getV2MarketingReport(DB,{preset:'this_month'});
+ assert.match(report.text,/Pedidos com primeiro pagamento no período: 1/);
+ assert.match(report.text,/Serviços entregues no período com data registrada: 1/);
+ assert.match(report.text,/COMPARAÇÃO/);assert.match(report.text,/a conciliar/);
+ assert.doesNotMatch(report.text,/SEGREDO|private@example|5511999999999|LIBRI-\d+/);
+ assert.match(report.filename,/^libri-relatorio-\d{4}-\d{2}-\d{2}/);
+ const {handleAdminFinanceV2Api}=await import('../src/routes/admin-finance-v2.js');
+ const url=new URL('https://test/api/admin/v2/finance/marketing-report?preset=this_month');
+ const res=await handleAdminFinanceV2Api(new Request(url),e,url);
+ assert.equal(res.status,200);assert.equal((await res.json()).report.text,report.text);
+ });

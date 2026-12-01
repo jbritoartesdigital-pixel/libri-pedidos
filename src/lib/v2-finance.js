@@ -2344,3 +2344,82 @@ export async function getV2FinanceSummary(
     summary:combineV3FinanceSummary(await summaryForRange(db,range),await getV3SupplementFinance(db,range),await getV3RefundFinance(db,range)),
   };
 }
+
+// Aggregate-only commercial report; never include customers, order codes, notes or links.
+export async function getV2MarketingReport(db,filters={}){
+ const range=resolveFinanceRange(filters);
+ const today=dateKeyInSaoPaulo();
+ const end=range.end>today?today:range.end;
+ if(end<range.start)throw new Error('Selecione um período já iniciado.');
+ const selected={...range,end,endExclusive:addDays(end,1)};
+ const monthMode=['this_month','previous_month'].includes(range.preset);
+ const priorStart=monthMode?previousMonthStart(range.start):range.preset==='year'?String(Number(range.start.slice(0,4))-1)+'-01-01':addDays(range.start,-Math.round((Date.parse(selected.endExclusive)-Date.parse(range.start))/DAY_MS));
+ const days=Math.round((Date.parse(selected.endExclusive)-Date.parse(range.start))/DAY_MS);
+ const priorLimit=monthMode?range.start:range.preset==='year'?range.start:addDays(priorStart,days);
+ const priorEndExclusive=monthMode&&range.end<=today?priorLimit:range.preset==='year'&&range.end<=today?priorLimit:[addDays(priorStart,days),priorLimit].sort()[0];
+ const previous={start:priorStart,end:addDays(priorEndExclusive,-1),endExclusive:priorEndExclusive};
+ const bounds=[financeUtcBoundary(selected.start),financeUtcBoundary(selected.endExclusive)];
+ const readSummary=async x=>combineV3FinanceSummary(await summaryForRange(db,x),await getV3SupplementFinance(db,x),await getV3RefundFinance(db,x));
+ const [summary,prior,products,created,delivered,legacy,addons,goal,supplementKinds,catalog]=await Promise.all([
+  readSummary(selected),readSummary(previous),salesByProduct(db,selected),
+  db.prepare("SELECT COUNT(*) AS n,SUM(CASE WHEN status='cancelled' THEN 1 ELSE 0 END) AS cancelled FROM v2_orders WHERE julianday(created_at)>=julianday(?) AND julianday(created_at)<julianday(?)").bind(...bounds).first(),
+  db.prepare("SELECT family,COUNT(*) AS n FROM v3_order_services WHERE delivered_at IS NOT NULL AND production_status='delivered' AND julianday(delivered_at)>=julianday(?) AND julianday(delivered_at)<julianday(?) GROUP BY family").bind(...bounds).all(),
+  db.prepare("SELECT COUNT(*) AS n FROM v2_orders o WHERE o.status='finalized' AND o.finalized_at IS NOT NULL AND NOT EXISTS(SELECT 1 FROM v3_order_checkout_snapshots s WHERE s.order_id=o.id) AND julianday(o.finalized_at)>=julianday(?) AND julianday(o.finalized_at)<julianday(?)").bind(...bounds).first(),
+  db.prepare(`WITH first_sales AS (SELECT p.order_id,MIN(p.paid_at) AS sale_at FROM v2_payments p WHERE ${historicalReceipt('p')} AND p.payment_type!='refund' AND p.paid_at IS NOT NULL GROUP BY p.order_id)
+   SELECT i.item_code AS code,SUM(i.quantity) AS n FROM first_sales s JOIN v2_order_items i ON i.order_id=s.order_id WHERE i.item_type='addon' AND julianday(s.sale_at)>=julianday(?) AND julianday(s.sale_at)<julianday(?) GROUP BY i.item_code ORDER BY n DESC,i.item_code`).bind(...bounds).all(),
+  db.prepare("SELECT value FROM v2_settings WHERE key='monthly_revenue_goal_cents'").first(),
+  db.prepare("SELECT COALESCE(json_extract(offer_json,'$.kind'),'extras') AS kind,COUNT(*) AS n,SUM(total_cents) AS cents FROM v3_service_supplements WHERE applied_at IS NOT NULL AND julianday(applied_at)>=julianday(?) AND julianday(applied_at)<julianday(?) GROUP BY kind").bind(...bounds).all(),
+  db.prepare("SELECT code,name FROM v2_products UNION ALL SELECT code,name FROM v2_addons").all()
+ ]);
+ const brl=n=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(Number(n||0)/100);
+ const date=s=>s.split('-').reverse().join('/');
+ const period=x=>date(x.start)+' a '+date(x.end);
+ const labels={convite:'Convites digitais',identidade_visual:'Identidades visuais',retrospectiva:'Retrospectivas'};
+ const catalogNames=new Map((catalog.results||[]).map(x=>[x.code,x.name]));
+ const productLines=products.map(x=>({name:catalogNames.get(x.productCode)||'Produto não identificado no catálogo',count:x.salesCount,cents:x.salesCents}));
+ const ticket=x=>x.salesCount?Math.round(x.originalSalesCents/x.salesCount):null;
+ const pct=(n,p)=>p>0?new Intl.NumberFormat('pt-BR',{style:'percent',maximumFractionDigits:1,signDisplay:'always'}).format((n-p)/p):'sem base anterior';
+ const deliveryCount=(delivered.results||[]).reduce((n,x)=>n+Number(x.n),Number(legacy?.n||0));
+ const goalCents=Math.max(10000,Number(goal?.value||200000));
+ const lines=['RELATÓRIO COMERCIAL | LIBRI CONVITES','Período: '+period(selected),'Horário de Brasília. Dados consolidados do Libri Pedidos.','',
+ 'VENDAS E FINANCEIRO',
+ 'Pedidos cadastrados no período (inclui rascunhos e não pagos): '+Number(created?.n||0),
+ 'Desses, cancelados no estado atual: '+Number(created?.cancelled||0),
+ 'Pedidos com primeiro pagamento no período: '+summary.salesCount,
+ 'Contratações originais: '+brl(summary.originalSalesCents),
+ 'Complementos aplicados: '+brl(summary.supplementalSalesCents),
+ 'Vendas contratadas (total): '+brl(summary.salesCents),
+ 'Recebimentos brutos no caixa: '+brl(summary.cashInCents),
+ 'Devoluções: '+brl(summary.refundsCents),
+ 'Recebido após devoluções, antes das taxas: '+brl(summary.cashInCents-summary.refundsCents),
+ 'Taxas de pagamento: '+(summary.mercadoPagoFeesComplete?brl(summary.mercadoPagoFeeCents):'a conciliar'),
+ 'Movimento líquido: '+(summary.netCashMovementComplete?brl(summary.netCashMovementCents):'a conciliar'),
+ 'Saldo a receber das vendas do período (posição atual): '+brl(summary.receivableCents),
+ 'Saldo total em aberto (posição atual): '+brl(summary.openReceivableAllCents),
+ 'Descontos registrados: '+brl(summary.discountsCents),
+ 'Ticket médio das contratações originais: '+(ticket(summary)===null?'sem vendas':brl(ticket(summary))),
+ '',
+ 'PRODUTOS CONTRATADOS (primeiro pagamento no período)',
+ ...productLines.map(x=>x.name+': '+x.count+' contratação(ões) | '+brl(x.cents)),
+ ...(!productLines.length?['Sem contratações registradas.']:[]),
+ 'Um pedido combinado pode contar em mais de um produto; não some essas quantidades como pedidos.',
+ '',
+ 'ADICIONAIS E COMPLEMENTOS',
+ ...(addons.results||[]).map(x=>(catalogNames.get(x.code)||'Adicional '+String(x.code).replace(/[^a-zA-Z0-9_-]/g,''))+': '+x.n+' unidade(s) contratada(s) originalmente'),
+ ...(supplementKinds.results||[]).map(x=>(({extras:'Adicionais posteriores',upgrade:'Upgrades',new_service:'Novos serviços'})[x.kind]||'Outros complementos')+': '+x.n+' contratação(ões) | '+brl(x.cents)),
+ '',
+ 'PRODUÇÃO E ENTREGAS',
+ 'Serviços entregues no período com data registrada: '+deliveryCount,
+ ...(delivered.results||[]).map(x=>(labels[x.family]||'Outros serviços')+': '+x.n),
+ 'Pedidos anteriores à V3 finalizados no período: '+Number(legacy?.n||0),
+ '',
+ 'COMPARAÇÃO | '+period(previous),
+ 'Vendas anteriores: '+brl(prior.salesCents)+' | Variação: '+pct(summary.salesCents,prior.salesCents),
+ 'Pedidos pagos anteriormente: '+prior.salesCount+' | Variação: '+pct(summary.salesCount,prior.salesCount),
+ 'Recebimentos anteriores: '+brl(prior.cashInCents)+' | Variação: '+pct(summary.cashInCents,prior.cashInCents),
+ 'Ticket médio anterior: '+(ticket(prior)===null?'sem vendas':brl(ticket(prior)))+' | Variação: '+(ticket(summary)===null||ticket(prior)===null?'sem base comparável':pct(ticket(summary),ticket(prior))),
+ ...(monthMode?['Meta mensal atualmente configurada: '+brl(goalCents),'Meta atingida (recebimentos menos devoluções): '+new Intl.NumberFormat('pt-BR',{style:'percent',maximumFractionDigits:1}).format(Math.max(0,summary.cashInCents-summary.refundsCents)/goalCents),'A meta histórica não é armazenada neste relatório.']:[]),
+ '',
+ 'Observações: vendas são medidas pelo primeiro pagamento e complementos aplicados; recebimentos e entregas pelas respectivas datas. Não representam alcance, engajamento ou atribuição ao Instagram. Entregas sem data registrada não entram na contagem. Valores de saldo são a posição atual, não o saldo histórico no encerramento do mês.'];
+ return {text:lines.join('\n'),filename:'libri-relatorio-'+selected.start+'-'+selected.end+'.txt',range:{start:selected.start,end:selected.end}};
+}

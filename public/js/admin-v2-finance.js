@@ -154,6 +154,8 @@ export async function renderFinance(openOrderDetail = null) {
         style="max-width:300px"
       >
 
+      <button id="copyFinanceReport" class="btn btn-secondary" type="button">Copiar relatório</button>
+      <button id="downloadFinanceReport" class="btn btn-secondary" type="button">Exportar TXT</button>
       <button
         id="addFinancePayment"
         class="btn btn-primary"
@@ -208,6 +210,33 @@ export async function renderFinance(openOrderDetail = null) {
       .getElementById(
         'financeSearch',
       );
+
+  const reportButtons=['copyFinanceReport','downloadFinanceReport'].map(id=>document.getElementById(id));
+  async function exportReport(download){
+    if(preset.value==='custom'&&(!startInput.value||!endInput.value)){showToast('Escolha o período primeiro.');return;}
+    const params=new URLSearchParams({preset:preset.value});
+    if(preset.value==='custom'){params.set('start',startInput.value);params.set('end',endInput.value);}
+    reportButtons.forEach(b=>b.disabled=true);
+    try{
+      const {report}=await api('/api/admin/v2/finance/marketing-report?'+params);
+      if(!report?.text)throw new Error('Relatório indisponível.');
+      if(download){
+        const url=URL.createObjectURL(new Blob([report.text],{type:'text/plain;charset=utf-8'})),a=document.createElement('a');
+        a.href=url;a.download=report.filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+        showToast('Relatório TXT gerado.');
+      }else{
+        try{await navigator.clipboard.writeText(report.text);showToast('Relatório copiado ✓');}
+        catch{
+          modal('Relatório comercial','<p>Selecione e copie o texto para enviar ao planejamento do Instagram.</p><textarea id="financeReportText" readonly rows="16" style="width:100%">'+esc(report.text)+'</textarea><button class="btn btn-primary" id="financeReportSelect" type="button">Selecionar texto</button>');
+          const el=document.getElementById('financeReportText');
+          document.getElementById('financeReportSelect').onclick=()=>{el.focus();el.select();};
+        }
+      }
+    }catch(error){showToast(error.message||'Não foi possível gerar o relatório.');}
+    finally{reportButtons.forEach(b=>b.disabled=false);}
+  }
+  reportButtons[0].addEventListener('click',()=>exportReport(false));
+  reportButtons[1].addEventListener('click',()=>exportReport(true));
 
   const syncCustom =
     () => {

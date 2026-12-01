@@ -2,7 +2,13 @@
 // Keep display dates unchanged and compare instants, including SQLite UTC strings.
 const offsetFormat=new Intl.DateTimeFormat('en-US',{timeZone:'America/Sao_Paulo',timeZoneName:'longOffset',hour:'2-digit'});
 export function financeUtcBoundary(day){
+ // Internal report callers may supply explicit UTC instants instead of local days.
+ if(typeof day==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(day)){
+  const instant=Date.parse(day);
+  if(Number.isFinite(instant))return new Date(instant).toISOString();
+ }
  const nominal=Date.parse(day+'T00:00:00Z');
+ if(!Number.isFinite(nominal))throw new Error('Limite de período financeiro inválido.');
  let instant=nominal;
  for(let i=0;i<3;i++){
   const zone=offsetFormat.formatToParts(new Date(instant)).find(p=>p.type==='timeZoneName')?.value;

@@ -1,3 +1,4 @@
+import {financeUtcBoundary} from './finance-date-range.js';
 import {getV3SupplementFinance,getV3RefundFinance,combineV3FinanceSummary} from './v3-finance-report.js';
 import { isV2LegacyImport } from './v2-legacy-order-marker.js';
 import { reconcileV2LegacyPixStatus } from './v2-legacy-payment-reconcile.js';
@@ -426,13 +427,13 @@ async function summaryForRange(
           INNER JOIN v2_order_pricing pr
             ON pr.order_id = o.id
           WHERE
-            s.sale_at >= ?
-            AND s.sale_at < ?
+            julianday(s.sale_at) >= julianday(?)
+            AND julianday(s.sale_at) < julianday(?)
         `,
       )
       .bind(
-        range.start,
-        range.endExclusive,
+        financeUtcBoundary(range.start),
+        financeUtcBoundary(range.endExclusive),
       )
       .first();
 
@@ -510,13 +511,13 @@ async function summaryForRange(
           FROM v2_payments p
           WHERE
             ${historicalReceipt('p')}
-            AND paid_at >= ?
-            AND paid_at < ?
+            AND julianday(paid_at) >= julianday(?)
+            AND julianday(paid_at) < julianday(?)
         `,
       )
       .bind(
-        range.start,
-        range.endExclusive,
+        financeUtcBoundary(range.start),
+        financeUtcBoundary(range.endExclusive),
       )
       .first();
 
@@ -719,8 +720,8 @@ async function salesByProduct(db,range){
   EXISTS(SELECT 1 FROM v3_cancellation_charges cc WHERE cc.order_id=s.order_id AND cc.charge_key LIKE 'original:%' AND (cc.status IN ('review','refund_requested') OR (cc.status='refunded' AND (cc.provider='mercado_pago' OR cc.original_paid_at IS NULL OR cc.refund_confirmed_at IS NULL)))) AS refund_unknown
  FROM first_sales s JOIN v2_order_pricing pr ON pr.order_id=s.order_id
  LEFT JOIN v3_order_checkout_snapshots snap ON snap.order_id=s.order_id
- WHERE s.sale_at>=? AND s.sale_at<?
- `).bind(range.start,range.endExclusive).all()).results||[];
+ WHERE julianday(s.sale_at)>=julianday(?) AND julianday(s.sale_at)<julianday(?)
+ `).bind(financeUtcBoundary(range.start),financeUtcBoundary(range.endExclusive)).all()).results||[];
  const products=new Map();
  for(const row of rows){
   let lines=[];
@@ -779,15 +780,15 @@ async function salesByPaymentMethod(
           INNER JOIN v2_order_pricing pr
             ON pr.order_id = s.order_id
           WHERE
-            s.sale_at >= ?
-            AND s.sale_at < ?
+            julianday(s.sale_at) >= julianday(?)
+            AND julianday(s.sale_at) < julianday(?)
           GROUP BY pr.payment_method
           ORDER BY sales_cents DESC
         `,
       )
       .bind(
-        range.start,
-        range.endExclusive,
+        financeUtcBoundary(range.start),
+        financeUtcBoundary(range.endExclusive),
       )
       .all();
 
@@ -864,8 +865,8 @@ async function cashByProvider(
           FROM v2_payments p
           WHERE
             ${historicalReceipt('p')}
-            AND paid_at >= ?
-            AND paid_at < ?
+            AND julianday(paid_at) >= julianday(?)
+            AND julianday(paid_at) < julianday(?)
           GROUP BY
             provider,
             method
@@ -876,8 +877,8 @@ async function cashByProvider(
         `,
       )
       .bind(
-        range.start,
-        range.endExclusive,
+        financeUtcBoundary(range.start),
+        financeUtcBoundary(range.endExclusive),
       )
       .all();
 
@@ -977,13 +978,13 @@ async function movementsForRange(
 ) {
   const clauses = [
     historicalReceipt('p'),
-    'p.paid_at >= ?',
-    'p.paid_at < ?',
+    'julianday(p.paid_at) >= julianday(?)',
+    'julianday(p.paid_at) < julianday(?)',
   ];
 
   const binds = [
-    range.start,
-    range.endExclusive,
+    financeUtcBoundary(range.start),
+    financeUtcBoundary(range.endExclusive),
   ];
 
   const search =

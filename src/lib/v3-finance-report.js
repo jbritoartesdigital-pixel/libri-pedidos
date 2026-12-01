@@ -1,3 +1,4 @@
+import {financeTimestampInRange} from './finance-date-range.js';
 // Complementary charges deliberately live outside v2_payments. Count each
 // approved, applied supplement once, preserving original order totals.
 export async function getV3SupplementFinance(db,range){
@@ -8,7 +9,7 @@ export async function getV3SupplementFinance(db,range){
  (SELECT cc.status FROM v3_cancellation_charges cc WHERE cc.order_id=s.order_id AND cc.charge_key='supplement:'||p.id) AS refund_status
  FROM v3_supplement_payments p JOIN v3_service_supplements a ON a.id=p.supplement_id JOIN v3_order_services s ON s.id=a.service_id
  WHERE p.paid_at IS NOT NULL AND p.status IN ('approved','review','refunded') ORDER BY p.paid_at,p.id`).all()).results||[];
- const inRange=d=>!!d&&String(d)>=range.start&&String(d)<range.endExclusive;
+ const inRange=d=>financeTimestampInRange(d,range);
  const paid=rows.filter(r=>inRange(r.applied_at));
  const cash=payments.filter(p=>inRange(p.paid_at));
  const verified=cash.filter(p=>p.finance_verified_at&&Number.isSafeInteger(p.finance_net_cents)&&Number.isSafeInteger(p.finance_fee_cents)&&p.finance_net_cents>=0&&p.finance_fee_cents>=0&&p.finance_net_cents+p.finance_fee_cents===p.total_cents);
@@ -25,7 +26,7 @@ export async function getV3RefundFinance(db,range){
  const rows=(await db.prepare(`SELECT cc.charge_key,cc.provider,cc.amount_cents,cc.original_paid_at,cc.status,cc.refund_confirmed_at,o.order_code,c.name AS customer_name
  FROM v3_cancellation_charges cc JOIN v2_orders o ON o.id=cc.order_id JOIN v2_customers c ON c.id=o.customer_id
  ORDER BY cc.refund_confirmed_at DESC,cc.charge_key`).all()).results||[];
- const inRange=d=>!!d&&String(d)>=range.start&&String(d)<range.endExclusive;
+ const inRange=d=>financeTimestampInRange(d,range);
  const refunded=rows.filter(r=>r.status==='refunded'&&inRange(r.refund_confirmed_at));
  const unknown=rows.filter(r=>r.status==='refunded'&&(!r.original_paid_at||!r.refund_confirmed_at));
  const review=rows.filter(r=>['review','refund_requested'].includes(r.status));

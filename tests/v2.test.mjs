@@ -4569,3 +4569,18 @@ test('mobile agenda modal offers weekend exclusion and displays skipped reservat
   assert.match(route, /excludeWeekends:\s+body\.excludeWeekends === true/);
   assert.match(route, /skipReservedDays:\s+body\.skipReservedDays === true/);
 });
+
+ test('financial dates use Sao Paulo midnight rather than UTC month boundary',async t=>{
+ const DB=database(),mp=providerMock(t),e=env(DB);
+ const checkout=await startV2Checkout(request,e,input({event:{honoreeName:'Virada de mês',type:'birthday',date:day(50)},deliveryWindow:{start:day(10),end:day(12)},...await terms(DB)}));
+ mp.approve(checkout.payment.providerOrderId);await syncMercadoPagoOrder(e,checkout.payment.providerOrderId);
+ const stamp='2026-12-01T00:51:00.000Z';
+ DB.sqlite.prepare('UPDATE v2_payments SET paid_at=? WHERE provider_order_id=?').run(stamp,checkout.payment.providerOrderId);
+ const nov=await getV2FinanceDashboard(DB,{preset:'custom',start:'2026-11-30',end:'2026-11-30'});
+ const dec=await getV2FinanceDashboard(DB,{preset:'custom',start:'2026-12-01',end:'2026-12-01'});
+ assert.equal(nov.summary.cashInCents,checkout.payment.amountDueNowCents);
+ assert.equal(nov.movements.length,1);assert.equal(nov.breakdown.byProduct.length,1);
+ assert.equal(dec.summary.cashInCents,0);assert.equal(dec.movements.length,0);
+ DB.sqlite.prepare('UPDATE v2_payments SET paid_at=? WHERE provider_order_id=?').run('2026-12-01T03:00:00.000Z',checkout.payment.providerOrderId);
+ assert.equal((await getV2FinanceDashboard(DB,{preset:'custom',start:'2026-12-01',end:'2026-12-01'})).summary.cashInCents,checkout.payment.amountDueNowCents);
+ });

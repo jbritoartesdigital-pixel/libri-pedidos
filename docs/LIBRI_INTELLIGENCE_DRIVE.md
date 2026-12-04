@@ -29,3 +29,12 @@ GitHub Actions (runner padrão do repositório público, sujeito a limites do se
 ## Testes
 `node --test tests/libri-intelligence-sync.test.mjs`
 Testes simulados e fixture SQLite com migrations reais, incluindo SQL somente leitura, parâmetros, limite de leitura, destino privado, ausência de segredos e modo desativado. Não equivalem a teste D1 real, OAuth, GitHub Actions, Google Drive ou Marketing Studio.
+
+## Configurador assistido (opcional, sem segredos no chat)
+No computador da proprietária, com Node 24 e GitHub CLI autenticado (`gh auth login`), use a branch do piloto após revisar o código. Crie primeiro o environment `libri-intelligence` nas configurações do GitHub, permitindo somente a branch `main`, e mantenha as duas variáveis de ativação desabilitadas. Crie o token D1 Read na conta Cloudflare (sem D1 Write). No Google Cloud, habilite Drive API e crie cliente OAuth **Aplicativo para computador**; baixe o JSON localmente e não o adicione ao repositório. Execute:
+
+```sh
+node scripts/libri-intelligence-setup.mjs CAMINHO_DO_JSON_OAUTH
+```
+
+O assistente local valida as restrições do environment, conduz OAuth com PKCE e retorno loopback, cadastra os sete segredos diretamente no GitHub e preserva a chave de pseudonimização existente. O token D1 é inserido na solicitação interativa do GitHub CLI, nunca na linha de comando ou no chat. O helper não valida a permissão real do token D1, não cria o environment, não efetua merge, não inicia a sincronização nem modifica produção. A etapa OAuth real e o helper ainda necessitam de teste com conta autorizada. Links oficiais: https://dash.cloudflare.com/profile/api-tokens ; https://console.cloud.google.com/apis/library/drive.googleapis.com ; https://console.cloud.google.com/auth/clients ; https://github.com/jbritoartesdigital-pixel/libri-pedidos/settings/environments . Não contrate plano pago para completar a configuração.

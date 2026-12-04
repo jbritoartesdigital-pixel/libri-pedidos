@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {assertReadOnly,readOnlyD1,assertPrivateFile,main} from '../scripts/libri-intelligence-sync.mjs';
+import {assertReadOnly,readOnlyD1,assertPrivateFile,main,classifyTheme} from '../scripts/libri-intelligence-sync.mjs';
 
 test('only fixed SELECT and read-only WITH are permitted',()=>{
  for(const sql of ["SELECT id FROM orders WHERE id=?","WITH a AS (SELECT 1 AS n) SELECT n FROM a","SELECT 'update' AS action"])assert.doesNotThrow(()=>assertReadOnly(sql));
@@ -50,10 +50,15 @@ test('migrated SQLite fixture produces a redacted, read-only snapshot',async()=>
  }});
  const snap=await buildSnapshot(db,{now,salt:'test-key-'.repeat(5)});
  const exported=snap.orders.find(o=>o.order_code==='LIBRI-999999');
- assert.ok(exported);assert.equal(exported.theme,'safari');assert.equal(exported.original_payment_status,'fully_paid');
+ assert.ok(exported);assert.equal(exported.theme,'safari');assert.equal(exported.theme_status,'classified');assert.equal(exported.original_payment_evidence,'approved_receipt_recorded');assert.equal(exported.original_payment_status,'fully_paid');
  assert.equal(exported.original_total_cents,15000);assert.equal(exported.portfolio_eligibility,false);
  assert.equal(exported.portfolio_permission,'unverified');assert.equal(exported.customer_ref.length,24);
  assert.match(snap.finance.current_month,/RELATÓRIO COMERCIAL/);
+ assert.equal(snap.reconciliation.current_month.created_total,1);
+ assert.equal(snap.reconciliation.current_month.in_snapshot_window,1);
+ assert.equal(snap.capacity.length,30);
+ assert.ok(snap.capacity.every(d=>['explicit_day','configured_default','system_default'].includes(d.capacity_source)));
+ assert.ok(snap.capacity.every(d=>Number.isSafeInteger(d.free_units)));
  const serialized=JSON.stringify(snap);
  for(const privateText of ['FICTITIOUS PRIVATE NAME','00000000000','private@example.invalid','private-test-token','FICTITIOUS CHILD','FICTITIOUS PRIVATE ADDRESS'])assert.ok(!serialized.includes(privateText));
  assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM v2_payments WHERE order_id=?').get(order).n,1);
@@ -85,4 +90,13 @@ test('validation mode reads migrated D1 and private Drive metadata without any u
   await assert.rejects(main(env,{request:shared}),/Arquivo não é privado/);
   assert.equal(queries,before);
  }finally{sqlite.close();}
+});
+
+test('theme classification only returns fixed categories, never private free text',()=>{
+ assert.deepEqual(classifyTheme('Festa da FICTITIOUS PRIVATE NAME - Rei Leão'),{theme:'rei leão',theme_status:'classified'});
+ assert.deepEqual(classifyTheme('Jardim Encantado'),{theme:'jardim encantado',theme_status:'classified'});
+ assert.deepEqual(classifyTheme('F1','Fórmula 1'),{theme:'fórmula 1',theme_status:'classified'});
+ assert.deepEqual(classifyTheme('Safari','Cinderela'),{theme:null,theme_status:'ambiguous'});
+ assert.deepEqual(classifyTheme('FICTITIOUS PRIVATE NAME 123'),{theme:null,theme_status:'unclassified'});
+ assert.deepEqual(classifyTheme(null,' '),{theme:null,theme_status:'missing'});
 });

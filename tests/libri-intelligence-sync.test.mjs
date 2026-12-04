@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {assertReadOnly,readOnlyD1,assertPrivateFile,main,classifyTheme} from '../scripts/libri-intelligence-sync.mjs';
+import {assertReadOnly,readOnlyD1,assertPrivateFile,main,classifyTheme,operationalBriefingState,summarizeBriefings,serviceBriefingState} from '../scripts/libri-intelligence-sync.mjs';
 
 test('only fixed SELECT and read-only WITH are permitted',()=>{
  for(const sql of ["SELECT id FROM orders WHERE id=?","WITH a AS (SELECT 1 AS n) SELECT n FROM a","SELECT 'update' AS action"])assert.doesNotThrow(()=>assertReadOnly(sql));
@@ -55,7 +55,7 @@ test('migrated SQLite fixture produces a redacted, read-only snapshot',async()=>
  }});
  const snap=await buildSnapshot(db,{now,salt:'test-key-'.repeat(5)});
  const exported=snap.orders.find(o=>o.order_code==='LIBRI-999999');
- assert.ok(exported);assert.equal(exported.theme,'safari');assert.equal(exported.theme_status,'classified');assert.equal(exported.original_payment_evidence,'approved_receipt_recorded');assert.equal(exported.original_payment_status,'fully_paid');
+ assert.ok(exported);assert.equal(exported.theme,'safari');assert.equal(exported.theme_status,'classified');assert.equal(exported.original_payment_evidence,'approved_receipt_recorded');assert.equal(exported.original_payment_status,'fully_paid');assert.equal(exported.operational_briefing_status,'closed');assert.equal(exported.paid_awaiting_briefing,false);assert.equal(snap.reconciliation.paid_briefing_not_completed,0);
  assert.equal(exported.original_total_cents,15000);assert.equal(exported.legacy_latest_preview_approved_at,approval);assert.equal(exported.first_confirmed_original_payment_at,approval);assert.equal(exported.portfolio_eligibility,false);
  assert.equal(exported.portfolio_permission,'unverified');assert.equal(exported.customer_ref.length,24);
  assert.match(snap.finance.current_month,/RELATÓRIO COMERCIAL/);
@@ -107,4 +107,32 @@ test('theme classification only returns fixed categories, never private free tex
  assert.deepEqual(classifyTheme('Safari','Cinderela'),{theme:null,theme_status:'ambiguous'});
  assert.deepEqual(classifyTheme('FICTITIOUS PRIVATE NAME 123'),{theme:null,theme_status:'unclassified'});
  assert.deepEqual(classifyTheme(null,' '),{theme:null,theme_status:'missing'});
+});
+
+test('briefing backlog excludes closed and advanced orders, uses individual active services',()=>{
+ const paid={approved_receipts:1,status:'briefing_pending',briefing_status:'available'};
+ const pending={production_status:'pending',briefing_status:'available'};
+ const delivered={production_status:'delivered',briefing_status:'available'};
+ const cases=[
+  [{...paid,status:'finalized'},[],'closed'],
+  [{...paid,briefing_status:'in_progress'},[],'awaiting_briefing'],
+  [{...paid,status:'in_production'},[],'advanced_production'],
+  [{...paid,modular:1},[delivered],'closed'],
+  [{...paid,modular:1},[{...delivered,briefing_status:'completed'}],'closed'],
+  [{...paid,modular:1},[pending],'awaiting_briefing'],
+  [{...paid,modular:1,briefing_status:'completed'},[delivered,pending],'awaiting_briefing'],
+  [{...paid,modular:1},[{...pending,production_status:'cancelled'}],'closed'],
+  [{...paid,modular:1},[],'unknown'],
+  [{...paid,modular:1},[{...pending,briefing_status:'locked'}],'locked'],
+  [{...paid,modular:1,cancellation:'pending'},[pending],'closed'],
+  [{...paid,modular:1},[{...pending,briefing_status:'completed'}],'completed']
+ ];
+ for(const [order,services,expected] of cases)assert.equal(operationalBriefingState(order,services),expected);
+ const orders=cases.map(([o],i)=>({...o,id:i+1,order_code:'TEST-'+(i+1)}));
+ const services=cases.flatMap(([,s],i)=>s.map(x=>({...x,order_id:i+1})));
+ const summary=summarizeBriefings(orders,services);
+ assert.equal(summary.paid_briefing_not_completed,3);
+ assert.deepEqual(summary.paid_briefing_pending_order_codes,['TEST-2','TEST-6','TEST-7']);
+ assert.equal(summarizeBriefings([{...orders[1],approved_receipts:0}],[]).paid_briefing_not_completed,0);
+ assert.equal(serviceBriefingState({...pending,delivered_at:'2026-01-01T00:00:00Z'}),'closed');
 });

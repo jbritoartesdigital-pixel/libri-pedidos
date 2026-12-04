@@ -97,9 +97,11 @@ async function driveBridge(env,mode,snapshot,request=fetch){
   const metadata={name:'LIBRI_INTELLIGENCE_SNAPSHOT.txt',mimeType:'text/plain',appProperties:{libriIntelligence:MARKER}};
   file=await jsonRequest(base+'?fields='+fields,{method:'POST',headers:{...auth,'Content-Type':'application/json'},body:JSON.stringify(metadata)},request);
  }
+ if(mode==='preflight'&&!file){console.log('Google OAuth: autenticado; arquivo privado ainda não inicializado.');return;}
  if(!file?.id)throw Error('Inicialize o arquivo privado primeiro');
  const verify=()=>jsonRequest(base+'/'+encodeURIComponent(file.id)+'?fields='+fields,{headers:auth},request);
  assertPrivateFile(await verify());
+ if(mode==='preflight'){console.log('Google OAuth e arquivo privado: verificados.');return;}
  const response=await request('https://www.googleapis.com/upload/drive/v3/files/'+encodeURIComponent(file.id)+'?uploadType=media',{method:'PATCH',headers:{...auth,'Content-Type':'text/plain; charset=UTF-8'},body:JSON.stringify(snapshot,null,2),redirect:'error',signal:AbortSignal.timeout(30000)});
  if(!response.ok)throw Error('Falha ao atualizar arquivo privado');
  assertPrivateFile(await verify());
@@ -110,9 +112,17 @@ async function driveBridge(env,mode,snapshot,request=fetch){
 export async function main(env=process.env){
  const mode=env.LIBRI_INTELLIGENCE_MODE||'disabled';
  if(mode==='disabled')return;
- if(!['initialize','live'].includes(mode))throw Error('Modo inválido');
+ if(!['preflight','initialize','live'].includes(mode))throw Error('Modo inválido');
  for(const key of ['LIBRI_GOOGLE_CLIENT_ID','LIBRI_GOOGLE_CLIENT_SECRET','LIBRI_GOOGLE_REFRESH_TOKEN'])if(!env[key])throw Error('Configuração Google incompleta');
  let snapshot;
+ if(mode==='preflight'){
+  const db=readOnlyD1({account:env.LIBRI_CF_ACCOUNT_ID,database:env.LIBRI_CF_DATABASE_ID,token:env.LIBRI_CF_D1_READ_TOKEN});
+  const probe=await db.prepare('SELECT 1 AS ok').first();
+  if(probe?.ok!==1)throw Error('Consulta de autenticação D1 falhou');
+  console.log('D1: consulta de autenticação sem dados pessoais aprovada.');
+  await driveBridge(env,mode,null);
+  return;
+ }
  if(mode==='initialize'){
   // No D1 access. Never overwrite a production snapshot in initialize mode:
   // initialization is allowed only with a new OAuth app/destination.

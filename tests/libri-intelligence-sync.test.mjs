@@ -44,6 +44,11 @@ test('migrated SQLite fixture produces a redacted, read-only snapshot',async()=>
  sqlite.prepare("INSERT INTO v2_order_pricing(order_id,total_cents,payment_method,deposit_cents) VALUES(?,?,?,?)").run(order,15000,'pix',15000);
  sqlite.prepare("INSERT INTO v2_payments(order_id,provider,payment_type,method,status,amount_cents,paid_at) VALUES(?,?,?,?,?,?,?)").run(order,'direct_pix','full_payment','pix','approved',15000,now.toISOString());
  sqlite.prepare("INSERT INTO v2_briefings(order_id,schema_version,data_json) VALUES(?,?,?)").run(order,'test',JSON.stringify({theme_or_style:'Safari',address:'FICTITIOUS PRIVATE ADDRESS',private_photo_authorization:'sim'}));
+ const approval=now.toISOString();
+ const preview=Number(sqlite.prepare("INSERT INTO v2_previews(order_id,version_number,media_type,preview_r2_key,status,expires_at) VALUES(?,1,'image','private-preview-key','approved',?)").run(order,approval).lastInsertRowid);
+ sqlite.prepare("INSERT INTO v2_preview_approvals(preview_id,order_id,approved_at,evidence_json) VALUES(?,?,?,?)").run(preview,order,approval,JSON.stringify({private:'PRIVATE APPROVAL EVIDENCE'}));
+ const costProduct=sqlite.prepare("SELECT code FROM v2_products ORDER BY code LIMIT 1").get()?.code;
+ if(costProduct)sqlite.prepare("INSERT INTO v2_settings(key,value) VALUES('production_costs_json',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(JSON.stringify({[costProduct]:1200,PRIVATE_UNKNOWN_PRODUCT:999}));
  const db=readOnlyD1({account:'a'.repeat(32),database:'00000000-0000-0000-0000-000000000000',token:'fake',request:async(_url,opts)=>{
   const {sql,params}=JSON.parse(opts.body);assertReadOnly(sql);
   return Response.json({success:true,result:[{success:true,meta:{rows_read:1},results:sqlite.prepare(sql).all(...params)}]});
@@ -51,7 +56,7 @@ test('migrated SQLite fixture produces a redacted, read-only snapshot',async()=>
  const snap=await buildSnapshot(db,{now,salt:'test-key-'.repeat(5)});
  const exported=snap.orders.find(o=>o.order_code==='LIBRI-999999');
  assert.ok(exported);assert.equal(exported.theme,'safari');assert.equal(exported.theme_status,'classified');assert.equal(exported.original_payment_evidence,'approved_receipt_recorded');assert.equal(exported.original_payment_status,'fully_paid');
- assert.equal(exported.original_total_cents,15000);assert.equal(exported.portfolio_eligibility,false);
+ assert.equal(exported.original_total_cents,15000);assert.equal(exported.legacy_latest_preview_approved_at,approval);assert.equal(exported.first_confirmed_original_payment_at,approval);assert.equal(exported.portfolio_eligibility,false);
  assert.equal(exported.portfolio_permission,'unverified');assert.equal(exported.customer_ref.length,24);
  assert.match(snap.finance.current_month,/RELATÓRIO COMERCIAL/);
  assert.equal(snap.reconciliation.current_month.created_total,1);
@@ -59,8 +64,11 @@ test('migrated SQLite fixture produces a redacted, read-only snapshot',async()=>
  assert.equal(snap.capacity.length,30);
  assert.ok(snap.capacity.every(d=>['explicit_day','configured_default','system_default'].includes(d.capacity_source)));
  assert.ok(snap.capacity.every(d=>Number.isSafeInteger(d.free_units)));
+ assert.equal(snap.funnel_coverage.channel_attribution,'not_available');
+ assert.equal(snap.configured_product_costs.basis,'current_admin_standard_estimates_not_actual_costs');
+ if(costProduct)assert.equal(snap.configured_product_costs.products.find(p=>p.product===costProduct)?.configured_unit_cost_cents,1200);
  const serialized=JSON.stringify(snap);
- for(const privateText of ['FICTITIOUS PRIVATE NAME','00000000000','private@example.invalid','private-test-token','FICTITIOUS CHILD','FICTITIOUS PRIVATE ADDRESS'])assert.ok(!serialized.includes(privateText));
+ for(const privateText of ['FICTITIOUS PRIVATE NAME','00000000000','private@example.invalid','private-test-token','FICTITIOUS CHILD','FICTITIOUS PRIVATE ADDRESS','private-preview-key','PRIVATE APPROVAL EVIDENCE','PRIVATE_UNKNOWN_PRODUCT'])assert.ok(!serialized.includes(privateText));
  assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM v2_payments WHERE order_id=?').get(order).n,1);
  sqlite.close();
 });

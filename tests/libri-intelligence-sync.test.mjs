@@ -33,3 +33,29 @@ test('disabled mode does not require secrets or network; live mode fails closed'
  await assert.rejects(main({LIBRI_INTELLIGENCE_MODE:'live'}),/Configuração Google/);
  await assert.rejects(main({LIBRI_INTELLIGENCE_MODE:'live',LIBRI_GOOGLE_CLIENT_ID:'fake',LIBRI_GOOGLE_CLIENT_SECRET:'fake',LIBRI_GOOGLE_REFRESH_TOKEN:'fake'}),/Produção desativada/);
 });
+
+test('migrated SQLite fixture produces a redacted, read-only snapshot',async()=>{
+ const {database,day}=await import('./helpers.mjs');
+ const {buildSnapshot}=await import('../scripts/libri-intelligence-sync.mjs');
+ const {sqlite}=database();
+ const now=new Date(), today=day(0);
+ const customer=Number(sqlite.prepare("INSERT INTO v2_customers(name,whatsapp,email) VALUES(?,?,?)").run('FICTITIOUS PRIVATE NAME','00000000000','private@example.invalid').lastInsertRowid);
+ const order=Number(sqlite.prepare("INSERT INTO v2_orders(order_code,public_token,customer_id,event_type,honoree_display_name,event_date,status,briefing_status) VALUES(?,?,?,?,?,?,?,?)").run('LIBRI-999999','private-test-token',customer,'birthday','FICTITIOUS CHILD',today,'finalized','completed').lastInsertRowid);
+ sqlite.prepare("INSERT INTO v2_order_pricing(order_id,total_cents,payment_method,deposit_cents) VALUES(?,?,?,?)").run(order,15000,'pix',15000);
+ sqlite.prepare("INSERT INTO v2_payments(order_id,provider,payment_type,method,status,amount_cents,paid_at) VALUES(?,?,?,?,?,?,?)").run(order,'direct_pix','full_payment','pix','approved',15000,now.toISOString());
+ sqlite.prepare("INSERT INTO v2_briefings(order_id,schema_version,data_json) VALUES(?,?,?)").run(order,'test',JSON.stringify({theme_or_style:'Safari',address:'FICTITIOUS PRIVATE ADDRESS',private_photo_authorization:'sim'}));
+ const db=readOnlyD1({account:'a'.repeat(32),database:'00000000-0000-0000-0000-000000000000',token:'fake',request:async(_url,opts)=>{
+  const {sql,params}=JSON.parse(opts.body);assertReadOnly(sql);
+  return Response.json({success:true,result:[{success:true,meta:{rows_read:1},results:sqlite.prepare(sql).all(...params)}]});
+ }});
+ const snap=await buildSnapshot(db,{now,salt:'test-key-'.repeat(5)});
+ const exported=snap.orders.find(o=>o.order_code==='LIBRI-999999');
+ assert.ok(exported);assert.equal(exported.theme,'safari');assert.equal(exported.original_payment_status,'fully_paid');
+ assert.equal(exported.original_total_cents,15000);assert.equal(exported.portfolio_eligibility,false);
+ assert.equal(exported.portfolio_permission,'unverified');assert.equal(exported.customer_ref.length,24);
+ assert.match(snap.finance.current_month,/RELATÓRIO COMERCIAL/);
+ const serialized=JSON.stringify(snap);
+ for(const privateText of ['FICTITIOUS PRIVATE NAME','00000000000','private@example.invalid','private-test-token','FICTITIOUS CHILD','FICTITIOUS PRIVATE ADDRESS'])assert.ok(!serialized.includes(privateText));
+ assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM v2_payments WHERE order_id=?').get(order).n,1);
+ sqlite.close();
+});

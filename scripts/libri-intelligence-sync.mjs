@@ -20,6 +20,50 @@ const shift=(d,n)=>new Date(Date.parse(d+'T12:00:00Z')+n*DAY).toISOString().slic
 const norm=v=>typeof v==='string'?v.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim():'';
 const themeAliases=new Map([...THEME_ALLOWLIST].map(t=>[norm(t),t]));
 for(const [alias,t] of Object.entries({'fadas':'fada','f1':'fórmula 1','formula 1':'fórmula 1','rei leao':'rei leão','piscina':'pool party','carreta furacao':'carreta da alegria','jardim das fadas':'jardim encantado','pequeno principe':'pequeno príncipe','mickey':'mickey','minnie':'minnie','stitch':'stitch','frozen':'frozen','homem aranha':'homem-aranha','patrulha canina':'patrulha canina','carros':'carros','unicornios':'unicórnio','unicornio':'unicórnio','dinossauros':'dinossauro','princesa':'princesas','fazenda':'fazendinha','bailarina':'bailarina','borboleta':'borboletas','videogame':'videogame','video game':'videogame','snoopy':'snoopy','chapeuzinho vermelho':'chapeuzinho vermelho'}))themeAliases.set(alias,t);
+// Operational evidence, not the stale V2 parent briefing flag. Never mutate orders.
+export function serviceBriefingState(service){
+ if(service.production_status==='cancelled'||service.production_status==='delivered'||service.delivered_at)return 'closed';
+ if(service.briefing_status==='completed')return 'completed';
+ if(['ready','in_production','waiting_customer','adjustments','approved'].includes(service.production_status))return 'advanced_production';
+ if(service.production_status==='pending'&&['available','in_progress'].includes(service.briefing_status))return 'awaiting_briefing';
+ if(service.production_status==='pending'&&service.briefing_status==='locked')return 'locked';
+ return 'unknown';
+}
+export function operationalBriefingState(order,services=[]){
+ if(order.cancellation||order.status==='cancelled')return 'closed';
+ if(order.modular){
+  if(!services.length)return 'unknown';
+  const states=services.map(serviceBriefingState);
+  if(states.includes('awaiting_briefing'))return 'awaiting_briefing';
+  if(states.every(s=>s==='closed'))return 'closed';
+  if(states.includes('unknown'))return 'unknown';
+  if(states.includes('locked'))return 'locked';
+  if(states.includes('advanced_production'))return 'advanced_production';
+  return 'completed';
+ }
+ if(order.status==='finalized'||order.finalized_at)return 'closed';
+ if(order.briefing_status==='completed')return 'completed';
+ if(['ready_for_production','in_production','waiting_customer','adjustments','approved','balance_pending','ready_for_delivery'].includes(order.status))return 'advanced_production';
+ if(order.status==='briefing_pending'&&['available','in_progress'].includes(order.briefing_status))return 'awaiting_briefing';
+ if(order.briefing_status==='locked')return 'locked';
+ return 'unknown';
+}
+export function summarizeBriefings(orders,services){
+ const records=orders.map(o=>{
+  const state=operationalBriefingState(o,services.filter(s=>s.order_id===o.id));
+  const hasPayment=o.approved_receipts>0;
+  const previousFlag=hasPayment&&o.briefing_status!=='completed'&&o.status!=='cancelled'&&!o.cancellation;
+  return {order:o,state,hasPayment,previousFlag};
+ });
+ const pending=records.filter(x=>x.hasPayment&&x.state==='awaiting_briefing');
+ return {
+  paid_briefing_not_completed:pending.length,
+  paid_briefing_pending_order_codes:pending.map(x=>cleanCode(x.order.order_code)).filter(Boolean),
+  paid_briefing_closed_with_stale_status:records.filter(x=>x.previousFlag&&x.state==='closed').length,
+  paid_briefing_needs_record_review:records.filter(x=>x.hasPayment&&['unknown','locked','advanced_production'].includes(x.state)).length,
+  basis:'operational_v2_order_or_v3_active_service_not_raw_parent_status'
+ };
+}
 export function classifyTheme(...values){
  const matches=new Set();
  let hasInput=false;
@@ -116,13 +160,14 @@ export async function buildSnapshot(db,{now=new Date(),salt}={}){
  return {
   schema:MARKER,environment:'production',generated_at:now.toISOString(),timezone:'America/Sao_Paulo',
   coverage:{orders_start:start,event_date_from:start,orders_max:MAX_ORDERS,capacity_start:today,capacity_end:capacityEnd,funnel_days:30},
-  limitations:['Dados internos pseudonimizados; não publicar nem contatar clientes.','Consentimento específico de divulgação não validado: nenhum pedido elegível.','Temas classificados em categorias fixas; textos livres nunca são exportados; casos ambíguos permanecem nulos.','Aprovação V2/V3 da última prévia registrada não é autorização de divulgação. Nomes, fotos, contatos, links e briefing integral omitidos.','Tempo de produção V3 mede intervalo corrido entre início registrado e entrega, não horas trabalhadas. Custos configurados são estimativas atuais, não custos reais ou históricos.','Origem de venda por canal/campanha não registrada no funil consultado.','Status financeiro por pedido inclui apenas pagamentos originais; complementos e devoluções V3 constam no relatório oficial.','Agenda segue a capacidade padrão do sistema e as alocações/reservas vigentes; não é promessa de entrega e deve ser conferida no Admin.','Jornadas anônimas não são orçamentos identificados nem autorização de contato.','Consulta por períodos financeiros apenas mês corrente e últimos 30 dias neste piloto.','Instantâneo não transacional; conferir Admin antes de agir.'],
+  limitations:['Dados internos pseudonimizados; não publicar nem contatar clientes.','Consentimento específico de divulgação não validado: nenhum pedido elegível.','Temas classificados em categorias fixas; textos livres nunca são exportados; casos ambíguos permanecem nulos.','Aprovação V2/V3 da última prévia registrada não é autorização de divulgação. Nomes, fotos, contatos, links e briefing integral omitidos.','Tempo de produção V3 mede intervalo corrido entre início registrado e entrega, não horas trabalhadas. Custos configurados são estimativas atuais, não custos reais ou históricos.','Origem de venda por canal/campanha não registrada no funil consultado.','Status financeiro por pedido inclui apenas pagamentos originais; complementos e devoluções V3 constam no relatório oficial.','Agenda segue a capacidade padrão do sistema e as alocações/reservas vigentes; não é promessa de entrega e deve ser conferida no Admin.','Jornadas anônimas não são orçamentos identificados nem autorização de contato.','Consulta por períodos financeiros apenas mês corrente e últimos 30 dias neste piloto.','Para pendências de briefing, usar paid_awaiting_briefing e reconciliation.paid_briefing_pending_order_codes; briefing_status é histórico bruto, não fila operacional. V3 usa serviços ativos, não o status do pedido-pai. Fechados, bloqueados e desconhecidos não são pendências confirmadas.','Instantâneo não transacional; conferir Admin antes de agir.'],
   orders:orders.map(o=>{
    const total=integer(o.total_cents),paid=integer(o.original_paid_cents);
-   return {order_code:cleanCode(o.order_code),customer_ref:refs(o.customer_id),version:o.modular?'V3':'V2',event_type:cleanCode(o.event_type),event_date:day(o.event_date),created_at:date(o.created_at),...classifyTheme(o.shared_theme,o.legacy_theme),order_status:cleanCode(o.status),briefing_status:cleanCode(o.briefing_status),delivery_start:day(o.delivery_start),delivery_end:day(o.delivery_end),legacy_finalized_at:o.modular?null:date(o.finalized_at),legacy_latest_preview_approved_at:o.modular?null:date(o.legacy_latest_preview_approved_at),first_confirmed_original_payment_at:date(o.first_confirmed_original_payment_at),original_total_cents:total,original_approved_balance_cents:paid,original_payment_evidence: o.approved_receipts>0?'approved_receipt_recorded':o.confirmed_refunded_receipts>0?'historical_refund_confirmed':'no_confirmed_original_receipt',original_payment_status:o.cancellation||o.status==='cancelled'?'review_or_cancelled':total===null||paid===null?'unknown':total>0&&paid>=total?'fully_paid':paid>0?'partially_paid':'no_approved_payment',portfolio_eligibility:false,portfolio_permission:'unverified',services:services.filter(s=>s.order_id===o.id).map(s=>({family:cleanCode(s.family),product:cleanCode(s.product_code),variant:cleanCode(s.variant_code),briefing_status:cleanCode(s.briefing_status),production_status:cleanCode(s.production_status),delivery_start:day(s.delivery_start),delivery_end:day(s.delivery_end),last_preview_approved_at:date(s.last_preview_approved_at),production_started_at:date(s.production_started_at),delivered_at:date(s.delivered_at),elapsed_production_to_delivery_hours:elapsedHours(s.production_started_at,s.delivered_at)})),catalog_items:items.filter(s=>s.order_id===o.id).map(s=>({type:cleanCode(s.item_type),code:cleanCode(s.item_code),quantity:integer(s.quantity)}))};
+   const orderServices=services.filter(s=>s.order_id===o.id),operationalState=operationalBriefingState(o,orderServices);
+   return {order_code:cleanCode(o.order_code),customer_ref:refs(o.customer_id),version:o.modular?'V3':'V2',event_type:cleanCode(o.event_type),event_date:day(o.event_date),created_at:date(o.created_at),...classifyTheme(o.shared_theme,o.legacy_theme),order_status:cleanCode(o.status),briefing_status:cleanCode(o.briefing_status),operational_briefing_status:operationalState,paid_awaiting_briefing:o.approved_receipts>0&&operationalState==='awaiting_briefing',delivery_start:day(o.delivery_start),delivery_end:day(o.delivery_end),legacy_finalized_at:o.modular?null:date(o.finalized_at),legacy_latest_preview_approved_at:o.modular?null:date(o.legacy_latest_preview_approved_at),first_confirmed_original_payment_at:date(o.first_confirmed_original_payment_at),original_total_cents:total,original_approved_balance_cents:paid,original_payment_evidence: o.approved_receipts>0?'approved_receipt_recorded':o.confirmed_refunded_receipts>0?'historical_refund_confirmed':'no_confirmed_original_receipt',original_payment_status:o.cancellation||o.status==='cancelled'?'review_or_cancelled':total===null||paid===null?'unknown':total>0&&paid>=total?'fully_paid':paid>0?'partially_paid':'no_approved_payment',portfolio_eligibility:false,portfolio_permission:'unverified',services:orderServices.map(s=>({family:cleanCode(s.family),product:cleanCode(s.product_code),variant:cleanCode(s.variant_code),briefing_status:cleanCode(s.briefing_status),operational_briefing_status:serviceBriefingState(s),production_status:cleanCode(s.production_status),delivery_start:day(s.delivery_start),delivery_end:day(s.delivery_end),last_preview_approved_at:date(s.last_preview_approved_at),production_started_at:date(s.production_started_at),delivered_at:date(s.delivered_at),elapsed_production_to_delivery_hours:elapsedHours(s.production_started_at,s.delivered_at)})),catalog_items:items.filter(s=>s.order_id===o.id).map(s=>({type:cleanCode(s.item_type),code:cleanCode(s.item_code),quantity:integer(s.quantity)}))};
   }),
   capacity:agenda,
-  reconciliation:{current_month:monthCoverage,last_30_days:last30Coverage,finalized_without_confirmed_receipt:orders.filter(o=>o.status==='finalized'&&o.approved_receipts===0&&o.confirmed_refunded_receipts===0).length,paid_briefing_not_completed:orders.filter(o=>o.approved_receipts>0&&o.briefing_status!=='completed'&&o.status!=='cancelled'&&!o.cancellation).length,notice:'Indicadores de revisão de registros, não prova de inadimplência ou atraso. Dados arquivados são contados apenas de forma agregada. Verificar Admin e registros externos.'},
+  reconciliation:{current_month:monthCoverage,last_30_days:last30Coverage,finalized_without_confirmed_receipt:orders.filter(o=>o.status==='finalized'&&o.approved_receipts===0&&o.confirmed_refunded_receipts===0).length,...summarizeBriefings(orders,services),notice:'Indicadores de revisão de registros, não prova de inadimplência ou atraso. Dados arquivados são contados apenas de forma agregada. Verificar Admin e registros externos.'},
   funnel:funnel.map(x=>({stage:cleanCode(x.stage),outcome:cleanCode(x.outcome),count:integer(x.n)})),
   configured_product_costs:{basis:'current_admin_standard_estimates_not_actual_costs',products:configuredCosts},
   funnel_coverage:{basis:'recorded_journeys_by_start_date_last_30_days',journeys:funnel.reduce((sum,x)=>sum+Number(x.n||0),0),channel_attribution:'not_available'},

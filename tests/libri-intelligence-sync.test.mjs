@@ -59,3 +59,30 @@ test('migrated SQLite fixture produces a redacted, read-only snapshot',async()=>
  assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM v2_payments WHERE order_id=?').get(order).n,1);
  sqlite.close();
 });
+
+test('validation mode reads migrated D1 and private Drive metadata without any upload',async()=>{
+ const {database}=await import('./helpers.mjs');
+ const {sqlite}=database();
+ const file={id:'fake-file',trashed:false,shared:false,ownedByMe:true,mimeType:'text/plain',appProperties:{libriIntelligence:'libri-intelligence-v1'},permissions:[{type:'user',role:'owner'}]};
+ const env={LIBRI_INTELLIGENCE_MODE:'validate',LIBRI_GOOGLE_CLIENT_ID:'fake',LIBRI_GOOGLE_CLIENT_SECRET:'fake',LIBRI_GOOGLE_REFRESH_TOKEN:'fake',LIBRI_CF_ACCOUNT_ID:'a'.repeat(32),LIBRI_CF_DATABASE_ID:'00000000-0000-0000-0000-000000000000',LIBRI_CF_D1_READ_TOKEN:'fake',LIBRI_CUSTOMER_PSEUDONYM_KEY:'test-key-'.repeat(5)};
+ let queries=0;
+ const request=async(url,opts)=>{
+  if(url==='https://oauth2.googleapis.com/token')return Response.json({access_token:'fake',scope:'https://www.googleapis.com/auth/drive.file'});
+  if(url.startsWith('https://www.googleapis.com/drive/v3/files')){
+   assert.equal(opts.method??'GET','GET');
+   return Response.json(url.includes('/fake-file?')?file:{files:[file]});
+  }
+  assert.match(url,/^https:\/\/api\.cloudflare\.com\//);
+  const {sql,params}=JSON.parse(opts.body);assertReadOnly(sql);queries++;
+  return Response.json({success:true,result:[{success:true,meta:{rows_read:1},results:sqlite.prepare(sql).all(...params)}]});
+ };
+ try{
+  await main(env,{request});assert.ok(queries>5);
+  const unsafe=async(url,opts)=>url==='https://oauth2.googleapis.com/token'?Response.json({access_token:'fake',scope:'https://www.googleapis.com/auth/drive'}):request(url,opts);
+  await assert.rejects(main(env,{request:unsafe}),/Escopo OAuth não exclusivo/);
+  const before=queries;
+  const shared=async(url,opts)=>url.includes('/fake-file?')?Response.json({...file,shared:true}):request(url,opts);
+  await assert.rejects(main(env,{request:shared}),/Arquivo não é privado/);
+  assert.equal(queries,before);
+ }finally{sqlite.close();}
+});

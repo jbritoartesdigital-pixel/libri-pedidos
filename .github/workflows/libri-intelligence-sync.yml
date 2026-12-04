@@ -3,10 +3,11 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "initialize = arquivo ficticio; live = exportacao autorizada"
+        description: "preflight = verificar acesso; initialize = teste; live = exportacao autorizada"
         required: true
         type: choice
         options:
+          - preflight
           - initialize
           - live
   schedule:

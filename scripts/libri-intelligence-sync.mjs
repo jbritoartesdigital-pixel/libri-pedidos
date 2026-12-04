@@ -37,7 +37,7 @@ export function readOnlyD1({account,database,token,request=fetch,maxReads=MAX_RE
   if(reads>maxReads)throw Error('Limite de leitura atingido');
   return {results:result.results};
  };
- return {prepare(sql){
+ return {getRowsRead:()=>reads,prepare(sql){
   assertReadOnly(sql);
   const statement=params=>({all:()=>execute(sql,params),first:async()=>((await execute(sql,params)).results[0]??null)});
   return {...statement([]),bind:(...params)=>statement(params)};
@@ -85,6 +85,7 @@ const FIELDS='id,name,mimeType,trashed,shared,ownedByMe,driveId,appProperties,pe
 async function driveBridge(env,mode,snapshot,request=fetch){
  const oauth=await jsonRequest('https://oauth2.googleapis.com/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:env.LIBRI_GOOGLE_CLIENT_ID,client_secret:env.LIBRI_GOOGLE_CLIENT_SECRET,refresh_token:env.LIBRI_GOOGLE_REFRESH_TOKEN,grant_type:'refresh_token'})},request);
  if(!oauth.access_token)throw Error('Token Google não confirmado');
+ if(typeof oauth.scope==='string'&&oauth.scope.trim()!=='https://www.googleapis.com/auth/drive.file')throw Error('Escopo OAuth não exclusivo');
  const auth={Authorization:'Bearer '+oauth.access_token};
  const base='https://www.googleapis.com/drive/v3/files';
  const fields=encodeURIComponent(FIELDS);
@@ -101,7 +102,7 @@ async function driveBridge(env,mode,snapshot,request=fetch){
  if(!file?.id)throw Error('Inicialize o arquivo privado primeiro');
  const verify=()=>jsonRequest(base+'/'+encodeURIComponent(file.id)+'?fields='+fields,{headers:auth},request);
  assertPrivateFile(await verify());
- if(mode==='preflight'){console.log('Google OAuth e arquivo privado: verificados.');return;}
+ if(mode==='preflight'||mode==='validate'){console.log('Google OAuth e arquivo privado: verificados.');return;}
  const response=await request('https://www.googleapis.com/upload/drive/v3/files/'+encodeURIComponent(file.id)+'?uploadType=media',{method:'PATCH',headers:{...auth,'Content-Type':'text/plain; charset=UTF-8'},body:JSON.stringify(snapshot,null,2),redirect:'error',signal:AbortSignal.timeout(30000)});
  if(!response.ok)throw Error('Falha ao atualizar arquivo privado');
  assertPrivateFile(await verify());
@@ -109,18 +110,29 @@ async function driveBridge(env,mode,snapshot,request=fetch){
  const readback=await request(base+'/'+encodeURIComponent(file.id)+'?alt=media',{headers:auth,redirect:'error',signal:AbortSignal.timeout(30000)});
  if(!readback.ok||await readback.text()!==JSON.stringify(snapshot,null,2))throw Error('Leitura de confirmação falhou');
 }
-export async function main(env=process.env){
+export async function main(env=process.env,{request=fetch}={}){
  const mode=env.LIBRI_INTELLIGENCE_MODE||'disabled';
  if(mode==='disabled')return;
- if(!['preflight','initialize','live'].includes(mode))throw Error('Modo inválido');
+ if(!['preflight','initialize','validate','live'].includes(mode))throw Error('Modo inválido');
  for(const key of ['LIBRI_GOOGLE_CLIENT_ID','LIBRI_GOOGLE_CLIENT_SECRET','LIBRI_GOOGLE_REFRESH_TOKEN'])if(!env[key])throw Error('Configuração Google incompleta');
  let snapshot;
  if(mode==='preflight'){
-  const db=readOnlyD1({account:env.LIBRI_CF_ACCOUNT_ID,database:env.LIBRI_CF_DATABASE_ID,token:env.LIBRI_CF_D1_READ_TOKEN});
+  const db=readOnlyD1({account:env.LIBRI_CF_ACCOUNT_ID,database:env.LIBRI_CF_DATABASE_ID,token:env.LIBRI_CF_D1_READ_TOKEN,request});
   const probe=await db.prepare('SELECT 1 AS ok').first();
   if(probe?.ok!==1)throw Error('Consulta de autenticação D1 falhou');
   console.log('D1: consulta de autenticação sem dados pessoais aprovada.');
-  await driveBridge(env,mode,null);
+  await driveBridge(env,mode,null,request);
+  return;
+ }
+ if(mode==='validate'){
+  // Manual dry-run: require the existing private destination, then build in memory.
+  // No Drive write, artifact upload, data values or record counts in public logs.
+  await driveBridge(env,mode,null,request);
+  console.log('Homologação: verificando consultas completas sem exportação.');
+  const db=readOnlyD1({account:env.LIBRI_CF_ACCOUNT_ID,database:env.LIBRI_CF_DATABASE_ID,token:env.LIBRI_CF_D1_READ_TOKEN,request});
+  const candidate=await buildSnapshot(db,{salt:env.LIBRI_CUSTOMER_PSEUDONYM_KEY});
+  if(candidate.environment!=='production'||!Array.isArray(candidate.orders)||!candidate.finance?.current_month||!candidate.finance?.last_30_days||candidate.orders.some(o=>o.portfolio_eligibility!==false||o.portfolio_permission!=='unverified'))throw Error('Validação do instantâneo falhou');
+  console.log('Homologação: consultas e estrutura aprovadas; nenhuma exportação ou gravação no Drive. Linhas lidas no D1: '+db.getRowsRead());
   return;
  }
  if(mode==='initialize'){
@@ -129,10 +141,10 @@ export async function main(env=process.env){
   snapshot={schema:MARKER,environment:'test',generated_at:new Date().toISOString(),orders:[],finance:null,notice:'DADOS FICTÍCIOS. Nenhum dado de produção.'};
  }else{
   if(env.LIBRI_INTELLIGENCE_ENABLED!=='true')throw Error('Produção desativada');
-  const db=readOnlyD1({account:env.LIBRI_CF_ACCOUNT_ID,database:env.LIBRI_CF_DATABASE_ID,token:env.LIBRI_CF_D1_READ_TOKEN});
+  const db=readOnlyD1({account:env.LIBRI_CF_ACCOUNT_ID,database:env.LIBRI_CF_DATABASE_ID,token:env.LIBRI_CF_D1_READ_TOKEN,request});
   snapshot=await buildSnapshot(db,{salt:env.LIBRI_CUSTOMER_PSEUDONYM_KEY});
  }
- await driveBridge(env,mode,snapshot);
+ await driveBridge(env,mode,snapshot,request);
  console.log('Libri Intelligence: atualização e leitura de confirmação concluídas.');
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){

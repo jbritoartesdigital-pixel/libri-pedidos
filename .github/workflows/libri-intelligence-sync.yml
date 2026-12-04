@@ -3,12 +3,13 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "preflight = verificar acesso; initialize = teste; live = exportacao autorizada"
+        description: "preflight = verificar acesso; initialize = teste; validate = consultas sem exportar; live = exportacao autorizada"
         required: true
         type: choice
         options:
           - preflight
           - initialize
+          - validate
           - live
   schedule:
     - cron: '15 9,21 * * *'

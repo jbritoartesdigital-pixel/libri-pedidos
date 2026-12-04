@@ -18,7 +18,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   export:
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.LIBRI_INTELLIGENCE_ENABLED == 'true')
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (vars.LIBRI_INTELLIGENCE_ENABLED == 'true' && vars.LIBRI_INTELLIGENCE_SCHEDULED == 'true'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: libri-intelligence

@@ -1,0 +1,61 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {assertReadOnly,readOnlyD1,assertPrivateFile,main} from '../scripts/libri-intelligence-sync.mjs';
+
+test('only fixed SELECT and read-only WITH are permitted',()=>{
+ for(const sql of ["SELECT id FROM orders WHERE id=?","WITH a AS (SELECT 1 AS n) SELECT n FROM a","SELECT 'update' AS action"])assert.doesNotThrow(()=>assertReadOnly(sql));
+ for(const sql of ["DELETE FROM orders","UPDATE orders SET x=1","SELECT 1; DROP TABLE orders","WITH x AS (SELECT 1) DELETE FROM orders","PRAGMA table_info(orders)","SELECT 1 -- comment","ATTACH DATABASE 'x' AS other"])assert.throws(()=>assertReadOnly(sql));
+});
+test('D1 adapter binds parameters and exposes no write method',async()=>{
+ let calls=0;
+ const db=readOnlyD1({account:'a'.repeat(32),database:'00000000-0000-0000-0000-000000000000',token:'fake',request:async(url,opts)=>{
+  calls++;assert.match(url,/^https:\/\/api\.cloudflare\.com\//);assert.equal(opts.redirect,'error');
+  assert.deepEqual(JSON.parse(opts.body),{sql:'SELECT id FROM orders WHERE id=?',params:[7]});
+  return new Response(JSON.stringify({success:true,result:[{success:true,meta:{rows_read:1},results:[{id:7}]}]}));
+ }});
+ const stmt=db.prepare('SELECT id FROM orders WHERE id=?').bind(7);
+ assert.equal(stmt.run,undefined);assert.deepEqual(await stmt.first(),{id:7});
+ assert.throws(()=>db.prepare('DELETE FROM orders'));assert.equal(calls,1);
+});
+test('D1 adapter refuses missing metadata and excessive row reads',async()=>{
+ for(const meta of [{},{rows_read:6}]){
+  const db=readOnlyD1({account:'a'.repeat(32),database:'00000000-0000-0000-0000-000000000000',token:'fake',maxReads:5,request:async()=>new Response(JSON.stringify({success:true,result:[{success:true,meta,results:[]}]}))});
+  await assert.rejects(db.prepare('SELECT 1').all());
+ }
+});
+test('Drive destination must be owner-only, app-marked and private',()=>{
+ const good={trashed:false,shared:false,ownedByMe:true,mimeType:'text/plain',appProperties:{libriIntelligence:'libri-intelligence-v1'},permissions:[{type:'user',role:'owner'}]};
+ assert.doesNotThrow(()=>assertPrivateFile(good));
+ for(const x of [{shared:true},{driveId:'drive'},{permissions:undefined},{permissions:[...good.permissions,{type:'anyone',role:'reader'}]},{appProperties:{}},{ownedByMe:false},{mimeType:'application/json'}])assert.throws(()=>assertPrivateFile({...good,...x}));
+});
+test('disabled mode does not require secrets or network; live mode fails closed',async()=>{
+ await main({});
+ await assert.rejects(main({LIBRI_INTELLIGENCE_MODE:'live'}),/Configuração Google/);
+ await assert.rejects(main({LIBRI_INTELLIGENCE_MODE:'live',LIBRI_GOOGLE_CLIENT_ID:'fake',LIBRI_GOOGLE_CLIENT_SECRET:'fake',LIBRI_GOOGLE_REFRESH_TOKEN:'fake'}),/Produção desativada/);
+});
+
+test('migrated SQLite fixture produces a redacted, read-only snapshot',async()=>{
+ const {database,day}=await import('./helpers.mjs');
+ const {buildSnapshot}=await import('../scripts/libri-intelligence-sync.mjs');
+ const {sqlite}=database();
+ const now=new Date(), today=day(0);
+ const customer=Number(sqlite.prepare("INSERT INTO v2_customers(name,whatsapp,email) VALUES(?,?,?)").run('FICTITIOUS PRIVATE NAME','00000000000','private@example.invalid').lastInsertRowid);
+ const order=Number(sqlite.prepare("INSERT INTO v2_orders(order_code,public_token,customer_id,event_type,honoree_display_name,event_date,status,briefing_status) VALUES(?,?,?,?,?,?,?,?)").run('LIBRI-999999','private-test-token',customer,'birthday','FICTITIOUS CHILD',today,'finalized','completed').lastInsertRowid);
+ sqlite.prepare("INSERT INTO v2_order_pricing(order_id,total_cents,payment_method,deposit_cents) VALUES(?,?,?,?)").run(order,15000,'pix',15000);
+ sqlite.prepare("INSERT INTO v2_payments(order_id,provider,payment_type,method,status,amount_cents,paid_at) VALUES(?,?,?,?,?,?,?)").run(order,'direct_pix','full_payment','pix','approved',15000,now.toISOString());
+ sqlite.prepare("INSERT INTO v2_briefings(order_id,schema_version,data_json) VALUES(?,?,?)").run(order,'test',JSON.stringify({theme_or_style:'Safari',address:'FICTITIOUS PRIVATE ADDRESS',private_photo_authorization:'sim'}));
+ const db=readOnlyD1({account:'a'.repeat(32),database:'00000000-0000-0000-0000-000000000000',token:'fake',request:async(_url,opts)=>{
+  const {sql,params}=JSON.parse(opts.body);assertReadOnly(sql);
+  return Response.json({success:true,result:[{success:true,meta:{rows_read:1},results:sqlite.prepare(sql).all(...params)}]});
+ }});
+ const snap=await buildSnapshot(db,{now,salt:'test-key-'.repeat(5)});
+ const exported=snap.orders.find(o=>o.order_code==='LIBRI-999999');
+ assert.ok(exported);assert.equal(exported.theme,'safari');assert.equal(exported.original_payment_status,'fully_paid');
+ assert.equal(exported.original_total_cents,15000);assert.equal(exported.portfolio_eligibility,false);
+ assert.equal(exported.portfolio_permission,'unverified');assert.equal(exported.customer_ref.length,24);
+ assert.match(snap.finance.current_month,/RELATÓRIO COMERCIAL/);
+ const serialized=JSON.stringify(snap);
+ for(const privateText of ['FICTITIOUS PRIVATE NAME','00000000000','private@example.invalid','private-test-token','FICTITIOUS CHILD','FICTITIOUS PRIVATE ADDRESS'])assert.ok(!serialized.includes(privateText));
+ assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM v2_payments WHERE order_id=?').get(order).n,1);
+ sqlite.close();
+});

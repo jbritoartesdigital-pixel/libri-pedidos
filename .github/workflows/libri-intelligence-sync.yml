@@ -1,0 +1,46 @@
+name: Libri Intelligence - sincronizacao privada
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "preflight = verificar acesso; initialize = teste; live = exportacao autorizada"
+        required: true
+        type: choice
+        options:
+          - preflight
+          - initialize
+          - live
+  schedule:
+    - cron: '15 9,21 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: libri-intelligence-sync
+  cancel-in-progress: false
+jobs:
+  export:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (vars.LIBRI_INTELLIGENCE_ENABLED == 'true' && vars.LIBRI_INTELLIGENCE_SCHEDULED == 'true'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: libri-intelligence
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Testar protecoes locais
+        run: node --test tests/libri-intelligence-sync.test.mjs
+      - name: Sincronizar arquivo privado
+        env:
+          LIBRI_INTELLIGENCE_MODE: ${{ github.event_name == 'schedule' && 'live' || inputs.mode }}
+          LIBRI_INTELLIGENCE_ENABLED: ${{ vars.LIBRI_INTELLIGENCE_ENABLED }}
+          LIBRI_CF_ACCOUNT_ID: ${{ secrets.LIBRI_CF_ACCOUNT_ID }}
+          LIBRI_CF_DATABASE_ID: ${{ secrets.LIBRI_CF_DATABASE_ID }}
+          LIBRI_CF_D1_READ_TOKEN: ${{ secrets.LIBRI_CF_D1_READ_TOKEN }}
+          LIBRI_GOOGLE_CLIENT_ID: ${{ secrets.LIBRI_GOOGLE_CLIENT_ID }}
+          LIBRI_GOOGLE_CLIENT_SECRET: ${{ secrets.LIBRI_GOOGLE_CLIENT_SECRET }}
+          LIBRI_GOOGLE_REFRESH_TOKEN: ${{ secrets.LIBRI_GOOGLE_REFRESH_TOKEN }}
+          LIBRI_CUSTOMER_PSEUDONYM_KEY: ${{ secrets.LIBRI_CUSTOMER_PSEUDONYM_KEY }}
+        run: node scripts/libri-intelligence-sync.mjs

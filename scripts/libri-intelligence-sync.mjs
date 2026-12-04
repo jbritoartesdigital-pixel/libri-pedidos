@@ -1,0 +1,130 @@
+// Isolated, opt-in Google Drive bridge. No production Worker binding or writes.
+import { getV2MarketingReport } from '../src/lib/v2-finance.js';
+import { createHmac } from 'node:crypto';
+import { pathToFileURL } from 'node:url';
+
+const MARKER='libri-intelligence-v1';
+const MAX_ORDERS=500;
+const MAX_READS=200000;
+const DAY=86400000;
+const THEME_ALLOWLIST=new Set(['safari','rei leão','jardim encantado','jardim','fada','cinderela','branca de neve','espaço','pool party','fórmula 1','f1','dos rosa','carreta da alegria','botânico','fazendinha','princesas','sereia','dinossauro','futebol','borboletas','circo','floral','astronauta','casamento','batizado']);
+const cleanCode=v=>typeof v==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(v)?v:null;
+const day=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)?v:null;
+const date=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})?)?$/.test(v)?v:null;
+const integer=v=>Number.isSafeInteger(v)?v:null;
+const todaySP=(now)=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
+const shift=(d,n)=>new Date(Date.parse(d+'T12:00:00Z')+n*DAY).toISOString().slice(0,10);
+const theme=v=>{const t=typeof v==='string'?v.normalize('NFC').trim().toLocaleLowerCase('pt-BR'):'';return THEME_ALLOWLIST.has(t)?t:null;};
+export function assertReadOnly(sql){
+ const s=sql.trim().replace(/'(?:''|[^'])*'/g,"''");
+ if(!/^(SELECT|WITH)\b/i.test(s)||/[;]|--|\/\*/.test(s)||/\b(INSERT|UPDATE|DELETE|REPLACE|CREATE|DROP|ALTER|ATTACH|DETACH|PRAGMA|VACUUM|REINDEX|ANALYZE|RETURNING)\b/i.test(s))throw Error('Consulta não autorizada');
+}
+async function jsonRequest(url,opts={},request=fetch){
+ const response=await request(url,{...opts,redirect:'error',signal:AbortSignal.timeout(30000)});
+ if(!response.ok)throw Error('Falha HTTP '+response.status);
+ try{return await response.json();}catch{throw Error('Resposta inválida');}
+}
+export function readOnlyD1({account,database,token,request=fetch,maxReads=MAX_READS}){
+ if(!/^[a-f0-9]{32}$/i.test(account||'')||!/^[a-f0-9-]{36}$/i.test(database||'')||!token)throw Error('Configuração D1 incompleta');
+ let reads=0;
+ const execute=async(sql,params)=>{
+  assertReadOnly(sql);
+  if(reads>=maxReads)throw Error('Limite de leitura atingido');
+  const response=await jsonRequest('https://api.cloudflare.com/client/v4/accounts/'+account+'/d1/database/'+database+'/query',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({sql,params})},request);
+  const result=response.result?.[0];
+  if(response.success!==true||result?.success!==true||!Array.isArray(result.results)||!Number.isFinite(result.meta?.rows_read))throw Error('Consulta D1 não confirmada');
+  reads+=result.meta.rows_read;
+  if(reads>maxReads)throw Error('Limite de leitura atingido');
+  return {results:result.results};
+ };
+ return {prepare(sql){
+  assertReadOnly(sql);
+  const statement=params=>({all:()=>execute(sql,params),first:async()=>((await execute(sql,params)).results[0]??null)});
+  return {...statement([]),bind:(...params)=>statement(params)};
+ }};
+}
+const read=(db,sql,...params)=>db.prepare(sql).bind(...params).all().then(x=>x.results);
+export async function buildSnapshot(db,{now=new Date(),salt}={}){
+ if(typeof salt!=='string'||salt.length<32)throw Error('Chave de pseudonimização ausente');
+ const today=todaySP(now),start=shift(today,-179),capacityEnd=shift(today,29),startTime=start+'T00:00:00-03:00';
+ const refs=id=>createHmac('sha256',salt).update('customer:'+id).digest('hex').slice(0,24);
+ const orders=await read(db,"SELECT o.id,o.order_code,o.customer_id,o.event_type,o.event_date,o.created_at,o.status,o.briefing_status,o.delivery_start,o.delivery_end,o.finalized_at,o.archived_at,p.total_cents,CASE WHEN EXISTS(SELECT 1 FROM v3_order_checkout_snapshots x WHERE x.order_id=o.id) THEN 1 ELSE 0 END AS modular,(SELECT status FROM v3_paid_cancellations c WHERE c.order_id=o.id) AS cancellation, (SELECT COALESCE(SUM(CASE WHEN pay.payment_type='refund' THEN -pay.amount_cents ELSE pay.amount_cents END),0) FROM v2_payments pay WHERE pay.order_id=o.id AND pay.status='approved') AS original_paid_cents, COALESCE((SELECT CASE WHEN json_valid(d.data_json) THEN json_extract(d.data_json,'$.theme_or_style') END FROM v3_order_briefing_drafts d WHERE d.order_id=o.id AND d.module='shared'),CASE WHEN json_valid(b.data_json) THEN json_extract(b.data_json,'$.theme_or_style') END) AS theme FROM v2_orders o LEFT JOIN v2_order_pricing p ON p.order_id=o.id LEFT JOIN v2_briefings b ON b.order_id=o.id WHERE o.archived_at IS NULL AND (o.created_at>=? OR o.event_date>=?) ORDER BY o.id LIMIT ?",start,start,MAX_ORDERS+1);
+ if(orders.length>MAX_ORDERS)throw Error('Janela excede limite de pedidos; não publicar amostra parcial');
+ const selected=orders.map(o=>o.id);
+ let services=[],items=[];
+ if(selected.length){
+  // Query in chunks, never interpolate identifiers or personal data into SQL.
+  for(let i=0;i<selected.length;i+=50){
+   const ids=selected.slice(i,i+50),q=ids.map(()=>'?').join(',');
+   services.push(...await read(db,"SELECT s.order_id,s.family,s.product_code,s.variant_code,s.briefing_status,s.production_status,s.delivery_start,s.delivery_end,s.delivered_at,(SELECT p.approved_at FROM v3_service_previews p WHERE p.service_id=s.id ORDER BY p.version DESC LIMIT 1) AS last_preview_approved_at FROM v3_order_services s WHERE s.order_id IN ("+q+") ORDER BY s.order_id,s.id",...ids));
+   items.push(...await read(db,"SELECT order_id,item_type,item_code,quantity FROM v2_order_items WHERE order_id IN ("+q+") AND item_type IN ('product','addon') ORDER BY order_id,id",...ids));
+  }
+ }
+ const capacity=await read(db,"SELECT d.day,d.blocked,d.sellable_capacity_units,COALESCE((SELECT SUM(a.points_units) FROM v2_agenda_allocations a WHERE a.day=d.day),0) AS allocated_units,COALESCE((SELECT SUM(a.points_units) FROM v2_checkout_hold_allocations a JOIN v2_checkout_holds h ON h.id=a.hold_id WHERE a.day=d.day AND h.status='active' AND julianday(h.expires_at)>julianday(?)),0) AS held_units FROM v2_agenda_days d WHERE d.day>=? AND d.day<=? ORDER BY d.day",now.toISOString(),today,capacityEnd);
+ const funnel=await read(db,"SELECT stage,CASE WHEN EXISTS(SELECT 1 FROM v2_payments p WHERE p.order_id=j.order_id AND p.payment_type!='refund' AND (p.status='approved' OR (p.status='refunded' AND p.paid_at IS NOT NULL))) THEN 'paid' WHEN o.status='cancelled' OR (j.had_order=1 AND j.order_id IS NULL) THEN 'cancelled' WHEN j.order_id IS NOT NULL THEN 'order_pending' WHEN j.last_seen_at<=? THEN 'inactive' ELSE 'active' END AS outcome,COUNT(*) AS n FROM v3_store_journeys j LEFT JOIN v2_orders o ON o.id=j.order_id WHERE j.started_at>=? GROUP BY stage,outcome",new Date(now.getTime()-DAY).toISOString(),new Date(now.getTime()-30*DAY).toISOString());
+ // Use the official commercial report (no customer rows are exported).
+ const month=await getV2MarketingReport(db,{preset:'custom',start:today.slice(0,7)+'-01',end:today});
+ const last30=await getV2MarketingReport(db,{preset:'custom',start:shift(today,-29),end:today});
+ return {
+  schema:MARKER,environment:'production',generated_at:now.toISOString(),timezone:'America/Sao_Paulo',
+  coverage:{orders_start:start,event_date_from:start,orders_max:MAX_ORDERS,capacity_start:today,capacity_end:capacityEnd,funnel_days:30},
+  limitations:['Dados internos pseudonimizados; não publicar nem contatar clientes.','Consentimento específico de divulgação não validado: nenhum pedido elegível.','Temas fora da lista controlada e campos livres omitidos.','Aprovação V2, nomes, fotos, contatos, links e briefing integral omitidos.','Status financeiro por pedido inclui apenas pagamentos originais; complementos e devoluções V3 constam no relatório oficial.','Dias sem configuração de agenda não foram presumidos disponíveis.','Jornadas anônimas não são orçamentos identificados nem autorização de contato.','Consulta por períodos financeiros apenas mês corrente e últimos 30 dias neste piloto.','Instantâneo não transacional; conferir Admin antes de agir.'],
+  orders:orders.map(o=>{
+   const total=integer(o.total_cents),paid=integer(o.original_paid_cents);
+   return {order_code:cleanCode(o.order_code),customer_ref:refs(o.customer_id),version:o.modular?'V3':'V2',event_type:cleanCode(o.event_type),event_date:day(o.event_date),created_at:date(o.created_at),theme:theme(o.theme),order_status:cleanCode(o.status),briefing_status:cleanCode(o.briefing_status),delivery_start:day(o.delivery_start),delivery_end:day(o.delivery_end),legacy_finalized_at:o.modular?null:date(o.finalized_at),original_total_cents:total,original_approved_balance_cents:paid,original_payment_status:o.cancellation||o.status==='cancelled'?'review_or_cancelled':total===null||paid===null?'unknown':total>0&&paid>=total?'fully_paid':paid>0?'partially_paid':'no_approved_payment',portfolio_eligibility:false,portfolio_permission:'unverified',services:services.filter(s=>s.order_id===o.id).map(s=>({family:cleanCode(s.family),product:cleanCode(s.product_code),variant:cleanCode(s.variant_code),briefing_status:cleanCode(s.briefing_status),production_status:cleanCode(s.production_status),delivery_start:day(s.delivery_start),delivery_end:day(s.delivery_end),last_preview_approved_at:date(s.last_preview_approved_at),delivered_at:date(s.delivered_at)})),catalog_items:items.filter(s=>s.order_id===o.id).map(s=>({type:cleanCode(s.item_type),code:cleanCode(s.item_code),quantity:integer(s.quantity)}))};
+  }),
+  capacity:Array.from({length:30},(_,i)=>{const d=shift(today,i),x=capacity.find(y=>y.day===d);return x?{day:d,blocked:x.blocked===1,capacity_units:integer(x.sellable_capacity_units),allocated_units:integer(x.allocated_units),held_units:integer(x.held_units),free_units:x.blocked===1?0:Math.max(0,x.sellable_capacity_units-x.allocated_units-x.held_units)}:{day:d,free_units:null};}),
+  funnel:funnel.map(x=>({stage:cleanCode(x.stage),outcome:cleanCode(x.outcome),count:integer(x.n)})),
+  finance:{current_month:month.text,last_30_days:last30.text}
+ };
+}
+export function assertPrivateFile(file){
+ if(file.trashed!==false||file.shared!==false||file.driveId||file.mimeType!=='text/plain'||file.appProperties?.libriIntelligence!==MARKER||file.ownedByMe!==true||!Array.isArray(file.permissions)||file.permissions.length!==1||file.permissions[0].type!=='user'||file.permissions[0].role!=='owner')throw Error('Arquivo não é privado e exclusivo desta integração');
+}
+const FIELDS='id,name,mimeType,trashed,shared,ownedByMe,driveId,appProperties,permissions(type,role)';
+async function driveBridge(env,mode,snapshot,request=fetch){
+ const oauth=await jsonRequest('https://oauth2.googleapis.com/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:env.LIBRI_GOOGLE_CLIENT_ID,client_secret:env.LIBRI_GOOGLE_CLIENT_SECRET,refresh_token:env.LIBRI_GOOGLE_REFRESH_TOKEN,grant_type:'refresh_token'})},request);
+ if(!oauth.access_token)throw Error('Token Google não confirmado');
+ const auth={Authorization:'Bearer '+oauth.access_token};
+ const base='https://www.googleapis.com/drive/v3/files';
+ const fields=encodeURIComponent(FIELDS);
+ const query=new URLSearchParams({q:"trashed = false and appProperties has { key='libriIntelligence' and value='"+MARKER+"' }",spaces:'drive',fields:'nextPageToken,files('+FIELDS+')',pageSize:'10'});
+ const listing=await jsonRequest(base+'?'+query,{headers:auth},request);
+ if(listing.nextPageToken||!Array.isArray(listing.files)||listing.files.length>1)throw Error('Destino ambíguo');
+ let file=listing.files[0];
+ if(mode==='initialize'&&file)throw Error('Destino já inicializado; não sobrescrever');
+ if(mode==='initialize'&&!file){
+  const metadata={name:'LIBRI_INTELLIGENCE_SNAPSHOT.txt',mimeType:'text/plain',appProperties:{libriIntelligence:MARKER}};
+  file=await jsonRequest(base+'?fields='+fields,{method:'POST',headers:{...auth,'Content-Type':'application/json'},body:JSON.stringify(metadata)},request);
+ }
+ if(!file?.id)throw Error('Inicialize o arquivo privado primeiro');
+ const verify=()=>jsonRequest(base+'/'+encodeURIComponent(file.id)+'?fields='+fields,{headers:auth},request);
+ assertPrivateFile(await verify());
+ const response=await request('https://www.googleapis.com/upload/drive/v3/files/'+encodeURIComponent(file.id)+'?uploadType=media',{method:'PATCH',headers:{...auth,'Content-Type':'text/plain; charset=UTF-8'},body:JSON.stringify(snapshot,null,2),redirect:'error',signal:AbortSignal.timeout(30000)});
+ if(!response.ok)throw Error('Falha ao atualizar arquivo privado');
+ assertPrivateFile(await verify());
+ // Read back exact bytes; never print file content or credential.
+ const readback=await request(base+'/'+encodeURIComponent(file.id)+'?alt=media',{headers:auth,redirect:'error',signal:AbortSignal.timeout(30000)});
+ if(!readback.ok||await readback.text()!==JSON.stringify(snapshot,null,2))throw Error('Leitura de confirmação falhou');
+}
+export async function main(env=process.env){
+ const mode=env.LIBRI_INTELLIGENCE_MODE||'disabled';
+ if(mode==='disabled')return;
+ if(!['initialize','live'].includes(mode))throw Error('Modo inválido');
+ for(const key of ['LIBRI_GOOGLE_CLIENT_ID','LIBRI_GOOGLE_CLIENT_SECRET','LIBRI_GOOGLE_REFRESH_TOKEN'])if(!env[key])throw Error('Configuração Google incompleta');
+ let snapshot;
+ if(mode==='initialize'){
+  // No D1 access. Never overwrite a production snapshot in initialize mode:
+  // initialization is allowed only with a new OAuth app/destination.
+  snapshot={schema:MARKER,environment:'test',generated_at:new Date().toISOString(),orders:[],finance:null,notice:'DADOS FICTÍCIOS. Nenhum dado de produção.'};
+ }else{
+  if(env.LIBRI_INTELLIGENCE_ENABLED!=='true')throw Error('Produção desativada');
+  const db=readOnlyD1({account:env.LIBRI_CF_ACCOUNT_ID,database:env.LIBRI_CF_DATABASE_ID,token:env.LIBRI_CF_D1_READ_TOKEN});
+  snapshot=await buildSnapshot(db,{salt:env.LIBRI_CUSTOMER_PSEUDONYM_KEY});
+ }
+ await driveBridge(env,mode,snapshot);
+ console.log('Libri Intelligence: atualização e leitura de confirmação concluídas.');
+}
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+ main().catch(()=>{console.error('Libri Intelligence: falha segura; consulte configuração e permissões. Nenhum detalhe privado registrado.');process.exitCode=1;});
+}

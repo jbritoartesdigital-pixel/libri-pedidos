@@ -3,6 +3,7 @@ import { getV2MarketingReport } from '../src/lib/v2-finance.js';
 import { v2IntSetting } from '../src/lib/v2-catalog.js';
 import { createHmac } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
+import { buildMarketingLayer,parseMarketingEvidence } from './libri-marketing-layer.mjs';
 
 const MARKER='libri-intelligence-v1';
 const MAX_ORDERS=500;
@@ -105,11 +106,11 @@ export function readOnlyD1({account,database,token,request=fetch,maxReads=MAX_RE
  }};
 }
 const read=(db,sql,...params)=>db.prepare(sql).bind(...params).all().then(x=>x.results);
-export async function buildSnapshot(db,{now=new Date(),salt}={}){
+export async function buildSnapshot(db,{now=new Date(),salt,evidence=parseMarketingEvidence(null),privateFolderIds=new Set()}={}){
  if(typeof salt!=='string'||salt.length<32)throw Error('Chave de pseudonimização ausente');
  const today=todaySP(now),start=shift(today,-179),capacityEnd=shift(today,29),startTime=start+'T00:00:00-03:00';
  const refs=id=>createHmac('sha256',salt).update('customer:'+id).digest('hex').slice(0,24);
- const orders=await read(db,"SELECT o.id,o.order_code,o.customer_id,o.event_type,o.event_date,o.created_at,o.status,o.briefing_status,o.delivery_start,o.delivery_end,o.finalized_at,o.archived_at,p.total_cents,CASE WHEN EXISTS(SELECT 1 FROM v3_order_checkout_snapshots x WHERE x.order_id=o.id) THEN 1 ELSE 0 END AS modular,(SELECT status FROM v3_paid_cancellations c WHERE c.order_id=o.id) AS cancellation, (SELECT COALESCE(SUM(CASE WHEN pay.payment_type='refund' THEN -pay.amount_cents ELSE pay.amount_cents END),0) FROM v2_payments pay WHERE pay.order_id=o.id AND pay.status='approved') AS original_paid_cents, (SELECT CASE WHEN json_valid(d.data_json) THEN json_extract(d.data_json,'$.theme_or_style') END FROM v3_order_briefing_drafts d WHERE d.order_id=o.id AND d.module='shared') AS shared_theme,CASE WHEN json_valid(b.data_json) THEN json_extract(b.data_json,'$.theme_or_style') END AS legacy_theme,(SELECT COUNT(*) FROM v2_payments pay WHERE pay.order_id=o.id AND pay.payment_type!='refund' AND pay.status='approved') AS approved_receipts,(SELECT COUNT(*) FROM v2_payments pay WHERE pay.order_id=o.id AND pay.payment_type!='refund' AND pay.status='refunded' AND pay.paid_at IS NOT NULL AND EXISTS(SELECT 1 FROM v3_cancellation_charges cc WHERE cc.order_id=pay.order_id AND cc.charge_key='original:'||pay.id AND cc.status='refunded' AND cc.refund_confirmed_at IS NOT NULL)) AS confirmed_refunded_receipts,(SELECT MIN(pay.paid_at) FROM v2_payments pay WHERE pay.order_id=o.id AND pay.payment_type!='refund' AND pay.paid_at IS NOT NULL AND (pay.status='approved' OR (pay.status='refunded' AND EXISTS(SELECT 1 FROM v3_cancellation_charges cc WHERE cc.order_id=pay.order_id AND cc.charge_key='original:'||pay.id AND cc.status='refunded' AND cc.refund_confirmed_at IS NOT NULL)))) AS first_confirmed_original_payment_at,(SELECT a.approved_at FROM v2_previews pv LEFT JOIN v2_preview_approvals a ON a.preview_id=pv.id AND a.order_id=o.id WHERE pv.order_id=o.id ORDER BY pv.version_number DESC,pv.id DESC LIMIT 1) AS legacy_latest_preview_approved_at FROM v2_orders o LEFT JOIN v2_order_pricing p ON p.order_id=o.id LEFT JOIN v2_briefings b ON b.order_id=o.id WHERE o.archived_at IS NULL AND (o.created_at>=? OR o.event_date>=?) ORDER BY o.id LIMIT ?",start,start,MAX_ORDERS+1);
+ const orders=await read(db,"SELECT o.id,o.order_code,o.customer_id,o.honoree_display_name AS private_honoree,(SELECT name FROM v2_customers WHERE id=o.customer_id) AS private_customer,o.source,o.event_type,o.event_subtype,o.event_date,o.created_at,o.status,o.briefing_status,o.delivery_start,o.delivery_end,o.finalized_at,o.archived_at,p.total_cents,CASE WHEN EXISTS(SELECT 1 FROM v3_order_checkout_snapshots x WHERE x.order_id=o.id) THEN 1 ELSE 0 END AS modular,(SELECT status FROM v3_paid_cancellations c WHERE c.order_id=o.id) AS cancellation, (SELECT COALESCE(SUM(CASE WHEN pay.payment_type='refund' THEN -pay.amount_cents ELSE pay.amount_cents END),0) FROM v2_payments pay WHERE pay.order_id=o.id AND pay.status='approved') AS original_paid_cents, (SELECT CASE WHEN json_valid(d.data_json) THEN json_extract(d.data_json,'$.theme_or_style') END FROM v3_order_briefing_drafts d WHERE d.order_id=o.id AND d.module='shared') AS shared_theme,CASE WHEN json_valid(b.data_json) THEN json_extract(b.data_json,'$.theme_or_style') END AS legacy_theme,(SELECT CASE WHEN json_valid(d.data_json) THEN json_extract(d.data_json,'$.theme_or_style') END FROM v3_order_briefing_drafts d WHERE d.order_id=o.id AND d.module='convite') AS invite_theme,(SELECT CASE WHEN json_valid(d.data_json) THEN json_extract(d.data_json,'$.age') END FROM v3_order_briefing_drafts d WHERE d.order_id=o.id AND d.module='shared') AS shared_age,(SELECT CASE WHEN json_valid(d.data_json) THEN json_extract(d.data_json,'$.age') END FROM v3_order_briefing_drafts d WHERE d.order_id=o.id AND d.module='convite') AS invite_age,CASE WHEN json_valid(b.data_json) THEN json_extract(b.data_json,'$.age') END AS legacy_age,(SELECT CASE WHEN json_valid(d.data_json) THEN json_extract(d.data_json,'$.event_time') END FROM v3_order_briefing_drafts d WHERE d.order_id=o.id AND d.module='shared') AS shared_time,(SELECT CASE WHEN json_valid(d.data_json) THEN json_extract(d.data_json,'$.event_time') END FROM v3_order_briefing_drafts d WHERE d.order_id=o.id AND d.module='convite') AS invite_time,CASE WHEN json_valid(b.data_json) THEN json_extract(b.data_json,'$.event_time') END AS legacy_time,CASE WHEN json_valid(b.data_json) THEN json_extract(b.data_json,'$._legacy_v1.format') END AS legacy_format,(SELECT COUNT(*) FROM v2_payments pay WHERE pay.order_id=o.id AND pay.payment_type!='refund' AND pay.status='approved') AS approved_receipts,(SELECT COUNT(*) FROM v2_payments pay WHERE pay.order_id=o.id AND pay.payment_type!='refund' AND pay.status='refunded' AND pay.paid_at IS NOT NULL AND EXISTS(SELECT 1 FROM v3_cancellation_charges cc WHERE cc.order_id=pay.order_id AND cc.charge_key='original:'||pay.id AND cc.status='refunded' AND cc.refund_confirmed_at IS NOT NULL)) AS confirmed_refunded_receipts,(SELECT MIN(pay.paid_at) FROM v2_payments pay WHERE pay.order_id=o.id AND pay.payment_type!='refund' AND pay.paid_at IS NOT NULL AND (pay.status='approved' OR (pay.status='refunded' AND EXISTS(SELECT 1 FROM v3_cancellation_charges cc WHERE cc.order_id=pay.order_id AND cc.charge_key='original:'||pay.id AND cc.status='refunded' AND cc.refund_confirmed_at IS NOT NULL)))) AS first_confirmed_original_payment_at,(SELECT a.approved_at FROM v2_previews pv LEFT JOIN v2_preview_approvals a ON a.preview_id=pv.id AND a.order_id=o.id WHERE pv.order_id=o.id ORDER BY pv.version_number DESC,pv.id DESC LIMIT 1) AS legacy_latest_preview_approved_at FROM v2_orders o LEFT JOIN v2_order_pricing p ON p.order_id=o.id LEFT JOIN v2_briefings b ON b.order_id=o.id WHERE o.archived_at IS NULL AND (o.created_at>=? OR o.event_date>=?) ORDER BY o.id LIMIT ?",start,start,MAX_ORDERS+1);
  if(orders.length>MAX_ORDERS)throw Error('Janela excede limite de pedidos; não publicar amostra parcial');
  const selected=orders.map(o=>o.id);
  let services=[],items=[];
@@ -118,7 +119,7 @@ export async function buildSnapshot(db,{now=new Date(),salt}={}){
   for(let i=0;i<selected.length;i+=50){
    const ids=selected.slice(i,i+50),q=ids.map(()=>'?').join(',');
    services.push(...await read(db,"SELECT s.order_id,s.family,s.product_code,s.variant_code,s.briefing_status,s.production_status,s.delivery_start,s.delivery_end,s.delivered_at,(SELECT MIN(e.created_at) FROM v3_service_production_events e WHERE e.service_id=s.id AND e.action='started' AND e.actor='admin') AS production_started_at,(SELECT p.approved_at FROM v3_service_previews p WHERE p.service_id=s.id ORDER BY p.version DESC LIMIT 1) AS last_preview_approved_at FROM v3_order_services s WHERE s.order_id IN ("+q+") ORDER BY s.order_id,s.id",...ids));
-   items.push(...await read(db,"SELECT order_id,item_type,item_code,quantity FROM v2_order_items WHERE order_id IN ("+q+") AND item_type IN ('product','addon') ORDER BY order_id,id",...ids));
+   items.push(...await read(db,"SELECT order_id,item_type,item_code,quantity,CASE WHEN json_valid(configuration_json) THEN json_extract(configuration_json,'$.productCode') END AS product_code,CASE WHEN json_valid(configuration_json) THEN json_extract(configuration_json,'$.variantCode') END AS variant_code,CASE WHEN json_valid(configuration_json) THEN json_extract(configuration_json,'$.format') END AS format,CASE WHEN json_valid(configuration_json) THEN json_extract(configuration_json,'$.sceneCount') END AS scene_count,CASE WHEN json_valid(configuration_json) THEN json_extract(configuration_json,'$.serviceFamily') END AS service_family FROM v2_order_items WHERE order_id IN ("+q+") AND item_type IN ('product','addon') ORDER BY order_id,id",...ids));
   }
  }
  const [capacity,allocations,holds,setting]=await Promise.all([
@@ -157,10 +158,10 @@ export async function buildSnapshot(db,{now=new Date(),salt}={}){
  // Use the official commercial report (no customer rows are exported).
  const month=await getV2MarketingReport(db,{preset:'custom',start:today.slice(0,7)+'-01',end:today});
  const last30=await getV2MarketingReport(db,{preset:'custom',start:shift(today,-29),end:today});
- return {
+ const snapshot={
   schema:MARKER,environment:'production',generated_at:now.toISOString(),timezone:'America/Sao_Paulo',
   coverage:{orders_start:start,event_date_from:start,orders_max:MAX_ORDERS,capacity_start:today,capacity_end:capacityEnd,funnel_days:30},
-  limitations:['Dados internos pseudonimizados; não publicar nem contatar clientes.','Consentimento específico de divulgação não validado: nenhum pedido elegível.','Temas classificados em categorias fixas; textos livres nunca são exportados; casos ambíguos permanecem nulos.','Aprovação V2/V3 da última prévia registrada não é autorização de divulgação. Nomes, fotos, contatos, links e briefing integral omitidos.','Tempo de produção V3 mede intervalo corrido entre início registrado e entrega, não horas trabalhadas. Custos configurados são estimativas atuais, não custos reais ou históricos.','Origem de venda por canal/campanha não registrada no funil consultado.','Status financeiro por pedido inclui apenas pagamentos originais; complementos e devoluções V3 constam no relatório oficial.','Agenda segue a capacidade padrão do sistema e as alocações/reservas vigentes; não é promessa de entrega e deve ser conferida no Admin.','Jornadas anônimas não são orçamentos identificados nem autorização de contato.','Consulta por períodos financeiros apenas mês corrente e últimos 30 dias neste piloto.','Para pendências de briefing, usar paid_awaiting_briefing e reconciliation.paid_briefing_pending_order_codes; briefing_status é histórico bruto, não fila operacional. V3 usa serviços ativos, não o status do pedido-pai. Fechados, bloqueados e desconhecidos não são pendências confirmadas.','Instantâneo não transacional; conferir Admin antes de agir.'],
+  limitations:['Dados internos pseudonimizados; não publicar nem contatar clientes.','Consentimento específico de divulgação não validado: nenhum pedido elegível.','Campo theme original mantém classificação controlada; marketing.theme_exact usa apenas rótulos curtos dos campos dedicados, com bloqueio de nomes conhecidos e padrões de dados pessoais. Não exporta briefing livre; casos conflitantes ou inválidos ficam nulos. Uso interno somente.','Aprovação V2/V3 da última prévia registrada não é autorização de divulgação. Nomes, fotos, contatos, links e briefing integral omitidos.','Tempo de produção V3 mede intervalo corrido entre início registrado e entrega, não horas trabalhadas. Custos configurados são estimativas atuais, não custos reais ou históricos.','Origem de venda por canal/campanha não registrada no funil consultado.','Status financeiro por pedido inclui apenas pagamentos originais; complementos e devoluções V3 constam no relatório oficial.','Agenda segue a capacidade padrão do sistema e as alocações/reservas vigentes; não é promessa de entrega e deve ser conferida no Admin.','Jornadas anônimas não são orçamentos identificados nem autorização de contato.','Consulta por períodos financeiros apenas mês corrente e últimos 30 dias neste piloto.','Para pendências de briefing, usar paid_awaiting_briefing e reconciliation.paid_briefing_pending_order_codes; briefing_status é histórico bruto, não fila operacional. V3 usa serviços ativos, não o status do pedido-pai. Fechados, bloqueados e desconhecidos não são pendências confirmadas.','Instantâneo não transacional; conferir Admin antes de agir.'],
   orders:orders.map(o=>{
    const total=integer(o.total_cents),paid=integer(o.original_paid_cents);
    const orderServices=services.filter(s=>s.order_id===o.id),operationalState=operationalBriefingState(o,orderServices);
@@ -173,6 +174,8 @@ export async function buildSnapshot(db,{now=new Date(),salt}={}){
   funnel_coverage:{basis:'recorded_journeys_by_start_date_last_30_days',journeys:funnel.reduce((sum,x)=>sum+Number(x.n||0),0),channel_attribution:'not_available'},
   finance:{current_month:month.text,last_30_days:last30.text}
  };
+ snapshot.marketing=buildMarketingLayer({orders:snapshot.orders,rawOrders:orders,rawItems:items,capacity:agenda,finance:snapshot.finance,today,classifyTheme,evidence,privateFolderIds});
+ return snapshot;
 }
 export function assertPrivateFile(file){
  if(file.trashed!==false||file.shared!==false||file.driveId||file.mimeType!=='text/plain'||file.appProperties?.libriIntelligence!==MARKER||file.ownedByMe!==true||!Array.isArray(file.permissions)||file.permissions.length!==1||file.permissions[0].type!=='user'||file.permissions[0].role!=='owner')throw Error('Arquivo não é privado e exclusivo desta integração');
@@ -198,7 +201,24 @@ async function driveBridge(env,mode,snapshot,request=fetch){
  if(!file?.id)throw Error('Inicialize o arquivo privado primeiro');
  const verify=()=>jsonRequest(base+'/'+encodeURIComponent(file.id)+'?fields='+fields,{headers:auth},request);
  assertPrivateFile(await verify());
- if(mode==='preflight'||mode==='validate'){console.log('Google OAuth e arquivo privado: verificados.');return;}
+ if(mode==='preflight'||mode==='validate'||mode==='read_evidence'){
+  console.log('Google OAuth e arquivo privado: verificados.');
+  const id=env.LIBRI_MARKETING_EVIDENCE_FILE_ID;
+  if(!id||mode==='preflight')return {evidence:parseMarketingEvidence(null),privateFolderIds:new Set()};
+  if(!/^[A-Za-z0-9_-]{1,80}$/.test(id)||id===file.id)throw Error('Fonte de marketing inválida');
+  const meta=await jsonRequest(base+'/'+encodeURIComponent(id)+'?fields='+fields,{headers:auth},request);
+  const ownerOnly=x=>x.trashed===false&&x.shared===false&&!x.driveId&&x.ownedByMe===true&&Array.isArray(x.permissions)&&x.permissions.length===1&&x.permissions[0].type==='user'&&x.permissions[0].role==='owner';
+  if(!ownerOnly(meta)||meta.mimeType!=='text/plain'||meta.appProperties?.libriMarketingEvidence!=='libri-marketing-evidence-v1')throw Error('Fonte de marketing não privada ou não autorizada');
+  const response=await request(base+'/'+encodeURIComponent(id)+'?alt=media',{headers:auth,redirect:'error',signal:AbortSignal.timeout(30000)});
+  if(!response.ok)throw Error('Falha na leitura da fonte de marketing');
+  const body=await response.text();if(body.length>1000000)throw Error('Fonte de marketing excede limite');
+  const evidence=parseMarketingEvidence(JSON.parse(body)),privateFolderIds=new Set();
+  // Folder access remains restricted to drive.file; never broaden OAuth or share a folder.
+  for(const folderId of [...new Set([...evidence.rows.values()].map(x=>x.folder_candidate).filter(Boolean))].slice(0,100)){
+   try{const folder=await jsonRequest(base+'/'+encodeURIComponent(folderId)+'?fields='+fields,{headers:auth},request);if(ownerOnly(folder)&&folder.mimeType==='application/vnd.google-apps.folder')privateFolderIds.add(folderId);}catch{/* unavailable, never export an unverified reference */}
+  }
+  return {evidence,privateFolderIds};
+ }
  const response=await request('https://www.googleapis.com/upload/drive/v3/files/'+encodeURIComponent(file.id)+'?uploadType=media',{method:'PATCH',headers:{...auth,'Content-Type':'text/plain; charset=UTF-8'},body:JSON.stringify(snapshot,null,2),redirect:'error',signal:AbortSignal.timeout(30000)});
  if(!response.ok)throw Error('Falha ao atualizar arquivo privado');
  assertPrivateFile(await verify());
@@ -223,11 +243,11 @@ export async function main(env=process.env,{request=fetch}={}){
  if(mode==='validate'){
   // Manual dry-run: require the existing private destination, then build in memory.
   // No Drive write, artifact upload, data values or record counts in public logs.
-  await driveBridge(env,mode,null,request);
+  const marketingSources=await driveBridge(env,mode,null,request);
   console.log('Homologação: verificando consultas completas sem exportação.');
   const db=readOnlyD1({account:env.LIBRI_CF_ACCOUNT_ID,database:env.LIBRI_CF_DATABASE_ID,token:env.LIBRI_CF_D1_READ_TOKEN,request});
-  const candidate=await buildSnapshot(db,{salt:env.LIBRI_CUSTOMER_PSEUDONYM_KEY});
-  if(candidate.environment!=='production'||!Array.isArray(candidate.orders)||!candidate.finance?.current_month||!candidate.finance?.last_30_days||candidate.orders.some(o=>o.portfolio_eligibility!==false||o.portfolio_permission!=='unverified'))throw Error('Validação do instantâneo falhou');
+  const candidate=await buildSnapshot(db,{salt:env.LIBRI_CUSTOMER_PSEUDONYM_KEY,...marketingSources});
+  if(candidate.environment!=='production'||!Array.isArray(candidate.orders)||!candidate.finance?.current_month||!candidate.finance?.last_30_days||candidate.orders.some(o=>o.portfolio_eligibility!==false||o.portfolio_permission!=='unverified')||candidate.marketing?.orders.length!==candidate.orders.length||candidate.marketing.orders.some(o=>o.authorization.publication_eligible!==false))throw Error('Validação do instantâneo falhou');
   console.log('Homologação: consultas e estrutura aprovadas; nenhuma exportação ou gravação no Drive. Linhas lidas no D1: '+db.getRowsRead());
   return;
  }
@@ -238,7 +258,8 @@ export async function main(env=process.env,{request=fetch}={}){
  }else{
   if(env.LIBRI_INTELLIGENCE_ENABLED!=='true')throw Error('Produção desativada');
   const db=readOnlyD1({account:env.LIBRI_CF_ACCOUNT_ID,database:env.LIBRI_CF_DATABASE_ID,token:env.LIBRI_CF_D1_READ_TOKEN,request});
-  snapshot=await buildSnapshot(db,{salt:env.LIBRI_CUSTOMER_PSEUDONYM_KEY});
+  const marketingSources=await driveBridge(env,'read_evidence',null,request);
+  snapshot=await buildSnapshot(db,{salt:env.LIBRI_CUSTOMER_PSEUDONYM_KEY,...marketingSources});
  }
  await driveBridge(env,mode,snapshot,request);
  console.log('Libri Intelligence: atualização e leitura de confirmação concluídas.');

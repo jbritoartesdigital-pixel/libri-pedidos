@@ -162,6 +162,24 @@ async function checkout(p){
  assert.match(p.url(),/\/loja$/);
 }
 try{
+ const commercial=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
+ await commercial.addInitScript(()=>localStorage.setItem('libriPrivacyV1','deny'));
+ await commercial.route('**/*',route=>route.request().url().startsWith(origin+'/')?route.continue():route.abort());
+ const cp=await commercial.newPage();cp.on('pageerror',e=>errors.push(e.message));
+ await cp.goto(origin+'/loja?modelo=cinematic_video');await cp.locator('[data-action="welcome-skip"]').click();
+ await click(cp,'event','birthday');await cp.locator('[data-action="custom-scenes"]').waitFor();
+ assert.equal(await cp.evaluate(()=>JSON.parse(localStorage.getItem('libriV3Draft')).productCode),'cinematic_video');
+ assert.equal(await cp.evaluate(()=>JSON.parse(localStorage.getItem('libriV3Draft')).variantCode),'');
+ assert.equal(await cp.locator('[data-action="creation"]').count(),0);
+ assert.equal(new URL(cp.url()).searchParams.has('modelo'),false);await commercial.close();
+ const samples=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
+ await samples.addInitScript(()=>localStorage.setItem('libriPrivacyV1','deny'));
+ await samples.route('**/*',route=>route.request().url().startsWith(origin+'/')?route.continue():route.abort());
+ const ep=await samples.newPage();ep.on('pageerror',e=>errors.push(e.message));
+ await ep.goto(origin+'/loja?modelo=book&ver=exemplos');await ep.locator('[data-action="welcome-skip"]').click();
+ assert.equal(await ep.locator('[data-action="event"]').count(),1);await click(ep,'event','wedding');
+ await ep.locator('#v3-example-title').waitFor();await click(ep,'close-modal');
+ await ep.locator('[data-format="book"]').waitFor();assert.equal(await ep.locator('[data-format="book"] [data-action="product"]').getAttribute('aria-pressed'),'true');await samples.close();
  const loadContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
  await loadContext.addInitScript(()=>localStorage.setItem('libriPrivacyV1','deny'));
  const loadPage=await loadContext.newPage();

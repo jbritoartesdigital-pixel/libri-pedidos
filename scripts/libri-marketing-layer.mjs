@@ -1,5 +1,6 @@
 // Private marketing projection. No writes, no raw briefings, no public URLs.
 const code=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,80}$/.test(v)?v:null;
+const catalogCode=v=>typeof v==='string'&&/^[A-Za-z0-9_:-]{1,80}$/.test(v)?v:null;
 const norm=v=>typeof v==='string'?v.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim():'';
 const isoDay=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v))?v:null;
 const shift=(d,n)=>new Date(Date.parse(d+'T12:00:00Z')+n*86400000).toISOString().slice(0,10);
@@ -73,6 +74,23 @@ export function parseMarketingEvidence(payload){
  }
  return {status:'structured_evidence_connected',rows};
 }
+// Decode the existing official report only, never reconstruct revenue from incomplete order rows.
+export function productIndicators(report){
+ if(typeof report!=='string')return {status:'unavailable',products:[]};
+ const lines=report.split('\n'),start=lines.indexOf('PRODUTOS CONTRATADOS (primeiro pagamento no período)'),end=lines.findIndex((l,i)=>i>start&&l==='ADICIONAIS E COMPLEMENTOS');
+ if(start<0||end<=start)return {status:'unavailable',products:[]};
+ const rows=lines.slice(start+1,end).filter(l=>l.includes('contratação(ões) |'));
+ const products=[];
+ for(const line of rows){
+  const m=line.match(/^(.{1,150}): (\d+) contratação\(ões\) \| (-?)R\$\s*([\d.]+),(\d{2})$/);
+  if(!m)return {status:'unavailable',products:[]};
+  const count=Number(m[2]),cents=(Number(m[4].replace(/\./g,''))*100+Number(m[5]))*(m[3]?-1:1);
+  if(!Number.isSafeInteger(count)||!Number.isSafeInteger(cents))return {status:'unavailable',products:[]};
+  products.push({product_name:m[1],contracts:count,contracted_cents:cents,average_contract_cents:count?Math.round(cents/count):null});
+ }
+ if(!rows.length&&!lines.slice(start+1,end).includes('Sem contratações registradas.'))return {status:'unavailable',products:[]};
+ return {status:'official_report',products,notice:'Pedidos combinados podem contar em mais de um produto; valores seguem a alocação oficial.'};
+}
 export function buildMarketingLayer({orders,rawOrders,rawItems,capacity,finance,today,classifyTheme,evidence=parseMarketingEvidence(null),privateFolderIds=new Set()}){
  const rawByCode=new Map(rawOrders.map(x=>[x.order_code,x]));
  const marketingOrders=orders.map(o=>{
@@ -86,7 +104,7 @@ export function buildMarketingLayer({orders,rawOrders,rawItems,capacity,finance,
    theme_exact:theme.value,theme_category:category||null,theme_status:theme.status,theme_sources:theme.sources,
    celebrated_age:ageField.value,age_status:ageField.status,age_sources:ageField.sources,
    event_time:timeField.value,event_time_status:timeField.status,event_time_sources:timeField.sources,timezone:'America/Sao_Paulo',
-   contracted_items:rawItems.filter(x=>x.order_id===raw.id).map(x=>({type:code(x.item_type),code:code(x.item_code),product:code(x.product_code),variant:code(x.variant_code),format:allowedFormat(x.format)||allowedFormat(raw.legacy_format),scene_count:integer(x.scene_count),quantity:integer(x.quantity),service_family:code(x.service_family)})),
+   contracted_items:rawItems.filter(x=>x.order_id===raw.id).map(x=>({type:code(x.item_type),code:catalogCode(x.item_code),product:code(x.product_code),variant:code(x.variant_code),format:allowedFormat(x.format)||(x.item_type==='product'?allowedFormat(raw.legacy_format):null),scene_count:integer(x.scene_count),quantity:integer(x.quantity),service_family:code(x.service_family)})),
    services:o.services.map(s=>({family:s.family,product:s.product,variant:s.variant,production_status:s.production_status,delivered_at:s.delivered_at})),
    delivery_status:delivery({...o,cancelled:!!raw.cancellation}),operational_briefing_status:o.operational_briefing_status,paid_awaiting_briefing:o.paid_awaiting_briefing,
    sales_origin:{registration_source:['store','manual_whatsapp'].includes(raw.source)?raw.source:null,marketing_channel:null,campaign:null,attribution_status:'not_identified'},
@@ -100,5 +118,5 @@ export function buildMarketingLayer({orders,rawOrders,rawItems,capacity,finance,
  const calendar=(start,end)=>eligible.filter(o=>o.event_date>=start&&o.event_date<=end).sort((a,b)=>a.event_date.localeCompare(b.event_date)||(a.event_time||'99:99').localeCompare(b.event_time||'99:99')||a.order_code.localeCompare(b.order_code)).map(o=>({order_code:o.order_code,event_date:o.event_date,event_time:o.event_time,theme_exact:o.theme_exact,theme_category:o.theme_category,celebrated_age:o.celebrated_age,event_type:o.event_type,delivery_status:o.delivery_status,publication_eligible:false}));
  return {schema:'libri-marketing-v1',orders:marketingOrders,coverage:{evidence_source:evidence.status,theme_exact:marketingOrders.filter(o=>o.theme_exact!==null).length,theme_category:marketingOrders.filter(o=>o.theme_category!==null).length,ages:marketingOrders.filter(o=>o.celebrated_age!==null).length,event_times:marketingOrders.filter(o=>o.event_time!==null).length,confirmed_private_folders:marketingOrders.filter(o=>o.materials.private_folder_id).length,publication_history:marketingOrders.filter(o=>o.publication_history.items.length).length,verified_publication_permissions:0},
   event_calendar:{upcoming:{from:today,to:upcomingEnd,events:calendar(today,upcomingEnd)},recent:{from:recentStart,to:shift(today,-1),events:calendar(recentStart,shift(today,-1))},notice:'Datas cadastradas, não comprovação de realização; cancelados excluídos.'},
-  capacity,commercial_indicators:{basis:'official_commercial_report',...finance},notice:'Uso interno exclusivo. Aprovação, entrega e publicação anterior não comprovam consentimento. Nenhum conteúdo pode ser publicado automaticamente.'};
+  capacity,commercial_indicators:{basis:'official_commercial_report',current_month:productIndicators(finance.current_month),last_30_days:productIndicators(finance.last_30_days)},notice:'Uso interno exclusivo. Aprovação, entrega e publicação anterior não comprovam consentimento. Nenhum conteúdo pode ser publicado automaticamente.'};
 }

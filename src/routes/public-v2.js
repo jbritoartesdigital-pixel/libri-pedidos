@@ -483,6 +483,21 @@ export async function handlePublicV2Api(
     });
   }
 
+  // Public commercial projection: read-only prices from the same active catalogue.
+  // No operational settings, internal capacity, discounts or customer data.
+  if (method === 'GET' && path === '/api/v2/commercial-catalog') {
+    const codes = new Set(['cinematic_video','cinematic_interactive','interactive_essential','interactive_gif','interactive_animated','book','infinite']);
+    const catalog = await loadV2Catalog(env.DB);
+    const products = catalog.products.filter(p=>codes.has(p.code)&&p.variants.length).map(p=>({
+      code:p.code, name:p.name, shortDescription:p.shortDescription, pricingMode:p.pricingMode,
+      variants:p.variants.map(v=>({code:v.code,label:v.label,sceneCount:v.sceneCount,priceCents:v.priceCents}))
+    }));
+    const origin=request.headers.get('origin');
+    const headers={Vary:'Origin'};
+    if(origin==='https://libriconvites.com.br'||origin==='https://www.libriconvites.com.br')headers['Access-Control-Allow-Origin']=origin;
+    return json({ok:true,products},200,headers);
+  }
+
   /* ==================================================
      CATÁLOGO V2
   ================================================== */

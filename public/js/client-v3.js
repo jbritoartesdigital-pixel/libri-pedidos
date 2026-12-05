@@ -2,6 +2,7 @@ import {trackStoreStage,setJourneyName} from './store-funnel.js';
 import {mountStorePrivacy} from './store-privacy.js';
 import {pendingV3CheckoutKey,mountV3PaymentRecovery} from './client-v3-payment-recovery.js?v=79';
 import { mountV3Checkout } from './client-v3-checkout.js?v=102';
+import {commercialEntryCode, commercialEventAllowed} from './client-v3-commercial-entry.js?v=1';
 // Loja integrada: catálogo, cotações e checkout validados no servidor.
 const root = document.getElementById('v3-app');
 const modalRoot = document.getElementById('v3-modal');
@@ -80,7 +81,7 @@ try {
 if (!state || typeof state !== 'object') state = {};
 state = {
   eventType: '', creation: '', intent: '', productCode: '', variantCode: '',
-  addonCodes: [], ateliePackage: '', step: 'event', offerFinished: false, dismissed: [], cartItems: [],
+  addonCodes: [], ateliePackage: '', step: 'event', offerFinished: false, dismissed: [], cartItems: [], entryProductCode: '', entryViewExamples: false,
   ...state
 };
 if (!Array.isArray(state.addonCodes)) state.addonCodes = [];
@@ -263,9 +264,23 @@ function renderWelcome(){
   root.querySelector('#v3-welcome-form').addEventListener('submit',event=>{event.preventDefault();finishWelcome(root.querySelector('#v3-welcome-name').value);});
 }
 function renderEvent() {
-  panel(personalTitle('qual é o seu evento?'), '',
-    '<div class="v3-grid">' + EVENTS.map(item => choice(item[0],item[1],item[2],state.eventType,'event')).join('') + '</div>',
-    '',0);
+  const entry=state.entryProductCode;
+  const entries=entry?EVENTS.filter(item=>commercialEventAllowed(entry,item[0])):EVENTS;
+  panel(personalTitle('qual é o seu evento?'), entry?'Você escolheu '+PRODUCTS[entry].title+'. Informe a celebração para continuar.':'',
+    '<div class="v3-grid">' + entries.map(item => choice(item[0],item[1],item[2],state.eventType,'event')).join('') + '</div>',
+    entry?'<button type="button" class="v3-btn v3-btn-text" data-action="cancel-commercial-entry">Escolher outro formato</button>':'',0);
+}
+async function continueCommercialEntry(){
+  const code=state.entryProductCode,product=getProduct(code),viewExamples=state.entryViewExamples;
+  state.entryViewExamples=false;
+  if(!code||!product||!commercialEventAllowed(code,state.eventType)){state.entryProductCode='';await go('creation');return;}
+  state.entryProductCode='';
+  state.creation='invitation';state.intent=SCENE_PRODUCTS.has(code)?'story':'simple';state.productCode=code;
+  state.variantCode=product.pricingMode==='scene_count'?'':product.variants[0]?.code||'';
+  state.addonCodes=[];state.addonQuestion=0;state.offerFinished=false;state.dismissed=[];
+  quote=null;liveQuoteKey='';customScenes=false;
+  if(viewExamples){await go('format');await showExamples(code);return;}
+  await go(SCENE_PRODUCTS.has(code)?'scenes':'extras');
 }
 function renderEventSubtype(){
  const options=EVENT_SUBTYPES[state.eventType]||[];
@@ -781,8 +796,9 @@ async function handleStoreClick(event) {
     if(action==='skip-intro'){sessionStorage.setItem('libriV3IntroSeen','1');render();return;}
     if(action==='welcome-skip'){finishWelcome();return;}
     if(action==='retry'){await init();return;}
-    if(action==='event'){if(!EVENTS.some(x=>x[0]===value))return;if(state.eventType===value){await go(EVENT_SUBTYPES[value]?'event-subtype':'creation');return;}if(state.eventType!==value&&state.cartItems.length&&!window.confirm('Alterar o tipo de evento? Os serviços serão mantidos no carrinho, mas os valores e as condições precisarão ser conferidos novamente.'))return;state.eventType=value;state.eventSubtype='';state.creation='';state.ateliePackage='';state.intent='';state.productCode='';state.variantCode='';state.addonCodes=[];state.addonQuestion=0;quote=null;liveQuoteKey='';await go(EVENT_SUBTYPES[value]?'event-subtype':'creation');return;}
-    if(action==='event-subtype'){if(!(EVENT_SUBTYPES[state.eventType]||[]).some(x=>x[0]===value))return;state.eventSubtype=value;await go('creation');return;}
+    if(action==='cancel-commercial-entry'){state.entryProductCode='';state.entryViewExamples=false;await go('event');return;}
+    if(action==='event'){if(!EVENTS.some(x=>x[0]===value)||state.entryProductCode&&!commercialEventAllowed(state.entryProductCode,value))return;if(state.eventType===value){if(state.entryProductCode&&!EVENT_SUBTYPES[value]){await continueCommercialEntry();return;}await go(EVENT_SUBTYPES[value]?'event-subtype':'creation');return;}if(state.eventType!==value&&state.cartItems.length&&!window.confirm('Alterar o tipo de evento? Os serviços serão mantidos no carrinho, mas os valores e as condições precisarão ser conferidos novamente.'))return;state.eventType=value;state.eventSubtype='';state.creation='';state.ateliePackage='';state.intent='';state.productCode='';state.variantCode='';state.addonCodes=[];state.addonQuestion=0;quote=null;liveQuoteKey='';if(state.entryProductCode&&!EVENT_SUBTYPES[value]){await continueCommercialEntry();return;}await go(EVENT_SUBTYPES[value]?'event-subtype':'creation');return;}
+    if(action==='event-subtype'){if(!(EVENT_SUBTYPES[state.eventType]||[]).some(x=>x[0]===value))return;state.eventSubtype=value;if(state.entryProductCode){await continueCommercialEntry();return;}await go('creation');return;}
     if(action==='creation'){if(!['invitation','identity','retrospective'].includes(value))return;if(state.creation!==value)state.ateliePackage='';state.creation=value;await go(value==='invitation'?'intent':value==='identity'?'atelie':'unready');return;}
     if(action==='atelie-package'){if(!ateliePackages.some(p=>p.code===value))return;state.ateliePackage=value;await go('atelie-detail');return;}
     if(action==='atelie-detail'){if(state.ateliePackage)await go('atelie-detail');return;}
@@ -948,6 +964,19 @@ async function init({skipRecovery=false}={}) {
   retrosPackages=retrospective.packages || [];
   if(state.ateliePackage && !ateliePackages.some(p=>p.code===state.ateliePackage)) state.ateliePackage='';
   if(!catalog?.products?.length)throw new Error('O catálogo está indisponível. Confira a loja atual.');
+  if(state.entryProductCode&&!commercialEntryCode(state.entryProductCode,catalog.products))state.entryProductCode='';
+  const entryUrl=new URL(location.href);
+  const requested=commercialEntryCode(entryUrl.searchParams.get('modelo'),catalog.products);
+  if(entryUrl.searchParams.has('modelo')){
+    // Recovery has already run above; never discard a pending payment or cart.
+    const hasDraft=!!(state.productCode||state.ateliePackage||state.cartItems.length);
+    if(requested&&(!hasDraft||window.confirm('Abrir o modelo escolhido na Central? A configuração em andamento será reiniciada, mas os serviços do carrinho serão mantidos.'))){
+      state.entryProductCode=requested;state.entryViewExamples=entryUrl.searchParams.get('ver')==='exemplos';state.step='event';state.creation='';state.intent='';state.productCode='';state.variantCode='';state.addonCodes=[];state.ateliePackage='';state.addonQuestion=0;state.offerFinished=false;state.dismissed=[];
+      quote=null;liveQuoteKey='';save();
+    }
+    entryUrl.searchParams.delete('modelo');entryUrl.searchParams.delete('ver');
+    history.replaceState(history.state,'',entryUrl.pathname+entryUrl.search+entryUrl.hash);
+  }
   // Um código de produto desativado nunca deve ficar selecionado em rascunhos antigos.
   if(state.productCode&&!getProduct(state.productCode)){
     state.productCode='';state.variantCode='';state.addonCodes=[];state.step='format';
@@ -957,6 +986,7 @@ async function init({skipRecovery=false}={}) {
     state.step=SCENE_PRODUCTS.has(state.productCode)?'scenes':'format';
   }
   if(!state.eventType)state.step='event';
+  if(state.entryProductCode&&state.step!=='event-subtype')state.step='event';
   if(state.step==='cart'||state.step==='atelie-checkout'){await openCart();return;}
   if(state.step==='extras'||state.step==='review'){await go(state.step);return;}
   if(state.productCode&&state.variantCode&&['format','scenes'].includes(state.step))await refreshQuote();

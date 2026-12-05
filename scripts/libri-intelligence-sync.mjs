@@ -106,6 +106,29 @@ export function readOnlyD1({account,database,token,request=fetch,maxReads=MAX_RE
  }};
 }
 const read=(db,sql,...params)=>db.prepare(sql).bind(...params).all().then(x=>x.results);
+// Deliberately separate identity index: never add names to order or marketing rows.
+export function buildPrivateCustomerIndex(rawOrders,exportedOrders){
+ const byCode=new Map(rawOrders.map(o=>[o.order_code,o]));
+ const customers=new Map();
+ for(const order of exportedOrders){
+  const raw=byCode.get(order.order_code);
+  if(!raw||!order.customer_ref)continue;
+  const ref=order.customer_ref;
+  const name=typeof raw.private_customer==='string'?raw.private_customer.normalize('NFC').trim().replace(/\s+/gu,' '):'';
+  // Dedicated customer name only; reject phone, email, document and instruction-like fields.
+  const valid=name.length>=2&&name.length<=150&&/^[\p{L}\p{M}][\p{L}\p{M} .’'-]*$/u.test(name)&&!/\b(?:whatsapp|telefone|cpf|email|endereco|cliente sem nome|nao informado|não informado)\b/iu.test(name);
+  const candidate=valid?name:null;
+  if(!customers.has(ref))customers.set(ref,{customer_ref:ref,customer_name:candidate,instagram_handle:null,order_codes:[]});
+  const row=customers.get(ref);
+  if(row.customer_name!==candidate)row.customer_name=null;
+  if(order.order_code&&!row.order_codes.includes(order.order_code))row.order_codes.push(order.order_code);
+ }
+ const rows=[...customers.values()];
+ const key=v=>v?.normalize('NFD').replace(/\p{M}/gu,'').toLocaleLowerCase('pt-BR').replace(/[^\p{L}]+/gu,' ').trim()||null;
+ const counts=new Map();
+ for(const r of rows){const k=key(r.customer_name);if(k)counts.set(k,(counts.get(k)||0)+1);}
+ return {schema:'libri-private-customer-matching-v1',purpose:'internal_follower_matching_only',source:'v2_customers.name_current',instagram_source:'no_verified_customer_handle_field',notice:'Dados pessoais, uso interno restrito. Nome cadastrado da contratante, não do aniversariante. Coincidência de nome é hipótese, não identidade confirmada. Não autoriza contato, publicação ou segmentação de anúncios. Não compartilhar esta seção.',customers:rows.map(r=>({...r,name_status:r.customer_name?(counts.get(key(r.customer_name))>1?'homonym_review':'recorded_unverified_identity'):'missing_or_withheld',match_status:'not_matched'}))};
+}
 export async function buildSnapshot(db,{now=new Date(),salt,evidence=parseMarketingEvidence(null),privateFolderIds=new Set()}={}){
  if(typeof salt!=='string'||salt.length<32)throw Error('Chave de pseudonimização ausente');
  const today=todaySP(now),start=shift(today,-179),capacityEnd=shift(today,29),startTime=start+'T00:00:00-03:00';
@@ -161,7 +184,7 @@ export async function buildSnapshot(db,{now=new Date(),salt,evidence=parseMarket
  const snapshot={
   schema:MARKER,environment:'production',generated_at:now.toISOString(),timezone:'America/Sao_Paulo',
   coverage:{orders_start:start,event_date_from:start,orders_max:MAX_ORDERS,capacity_start:today,capacity_end:capacityEnd,funnel_days:30},
-  limitations:['Dados internos pseudonimizados; não publicar nem contatar clientes.','Consentimento específico de divulgação não validado: nenhum pedido elegível.','Campo theme original mantém classificação controlada; marketing.theme_exact usa apenas rótulos curtos dos campos dedicados, com bloqueio de nomes conhecidos e padrões de dados pessoais. Não exporta briefing livre; casos conflitantes ou inválidos ficam nulos. Uso interno somente.','Aprovação V2/V3 da última prévia registrada não é autorização de divulgação. Nomes, fotos, contatos, links e briefing integral omitidos.','Tempo de produção V3 mede intervalo corrido entre início registrado e entrega, não horas trabalhadas. Custos configurados são estimativas atuais, não custos reais ou históricos.','Origem de venda por canal/campanha não registrada no funil consultado.','Status financeiro por pedido inclui apenas pagamentos originais; complementos e devoluções V3 constam no relatório oficial.','Agenda segue a capacidade padrão do sistema e as alocações/reservas vigentes; não é promessa de entrega e deve ser conferida no Admin.','Jornadas anônimas não são orçamentos identificados nem autorização de contato.','Consulta por períodos financeiros apenas mês corrente e últimos 30 dias neste piloto.','Para pendências de briefing, usar paid_awaiting_briefing e reconciliation.paid_briefing_pending_order_codes; briefing_status é histórico bruto, não fila operacional. V3 usa serviços ativos, não o status do pedido-pai. Fechados, bloqueados e desconhecidos não são pendências confirmadas.','Instantâneo não transacional; conferir Admin antes de agir.'],
+  limitations:['Pedidos e marketing pseudonimizados. A seção private_customer_matching contém nomes cadastrados, exclusivamente para conciliação interna com seguidores; não compartilhar, publicar ou contatar clientes.','Consentimento específico de divulgação não validado: nenhum pedido elegível.','Campo theme original mantém classificação controlada; marketing.theme_exact usa apenas rótulos curtos dos campos dedicados, com bloqueio de nomes conhecidos e padrões de dados pessoais. Não exporta briefing livre; casos conflitantes ou inválidos ficam nulos. Uso interno somente.','Aprovação V2/V3 não é autorização de divulgação. Nomes de aniversariantes, fotos, telefones, emails, documentos, endereços, links e briefing integral omitidos. Nomes de contratantes somente na seção privada autorizada.','Tempo de produção V3 mede intervalo corrido entre início registrado e entrega, não horas trabalhadas. Custos configurados são estimativas atuais, não custos reais ou históricos.','Origem de venda por canal/campanha não registrada no funil consultado.','Status financeiro por pedido inclui apenas pagamentos originais; complementos e devoluções V3 constam no relatório oficial.','Agenda segue a capacidade padrão do sistema e as alocações/reservas vigentes; não é promessa de entrega e deve ser conferida no Admin.','Jornadas anônimas não são orçamentos identificados nem autorização de contato.','Consulta por períodos financeiros apenas mês corrente e últimos 30 dias neste piloto.','Para pendências de briefing, usar paid_awaiting_briefing e reconciliation.paid_briefing_pending_order_codes; briefing_status é histórico bruto, não fila operacional. V3 usa serviços ativos, não o status do pedido-pai. Fechados, bloqueados e desconhecidos não são pendências confirmadas.','Instantâneo não transacional; conferir Admin antes de agir.'],
   orders:orders.map(o=>{
    const total=integer(o.total_cents),paid=integer(o.original_paid_cents);
    const orderServices=services.filter(s=>s.order_id===o.id),operationalState=operationalBriefingState(o,orderServices);
@@ -175,6 +198,7 @@ export async function buildSnapshot(db,{now=new Date(),salt,evidence=parseMarket
   finance:{current_month:month.text,last_30_days:last30.text}
  };
  snapshot.marketing=buildMarketingLayer({orders:snapshot.orders,rawOrders:orders,rawItems:items,capacity:agenda,finance:snapshot.finance,today,classifyTheme,evidence,privateFolderIds});
+ snapshot.private_customer_matching=buildPrivateCustomerIndex(orders,snapshot.orders);
  return snapshot;
 }
 export function assertPrivateFile(file){
@@ -247,7 +271,7 @@ export async function main(env=process.env,{request=fetch}={}){
   console.log('Homologação: verificando consultas completas sem exportação.');
   const db=readOnlyD1({account:env.LIBRI_CF_ACCOUNT_ID,database:env.LIBRI_CF_DATABASE_ID,token:env.LIBRI_CF_D1_READ_TOKEN,request});
   const candidate=await buildSnapshot(db,{salt:env.LIBRI_CUSTOMER_PSEUDONYM_KEY,...marketingSources});
-  if(candidate.environment!=='production'||!Array.isArray(candidate.orders)||!candidate.finance?.current_month||!candidate.finance?.last_30_days||candidate.orders.some(o=>o.portfolio_eligibility!==false||o.portfolio_permission!=='unverified')||candidate.marketing?.orders.length!==candidate.orders.length||candidate.marketing.orders.some(o=>o.authorization.publication_eligible!==false))throw Error('Validação do instantâneo falhou');
+  if(candidate.environment!=='production'||!Array.isArray(candidate.orders)||!candidate.finance?.current_month||!candidate.finance?.last_30_days||candidate.orders.some(o=>o.portfolio_eligibility!==false||o.portfolio_permission!=='unverified')||candidate.marketing?.orders.length!==candidate.orders.length||candidate.marketing.orders.some(o=>o.authorization.publication_eligible!==false)||candidate.private_customer_matching?.schema!=='libri-private-customer-matching-v1'||!Array.isArray(candidate.private_customer_matching.customers))throw Error('Validação do instantâneo falhou');
   console.log('Homologação: consultas e estrutura aprovadas; nenhuma exportação ou gravação no Drive. Linhas lidas no D1: '+db.getRowsRead());
   return;
  }

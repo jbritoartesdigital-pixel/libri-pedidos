@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {buildMarketingLayer,parseMarketingEvidence,safeThemeLabel,productIndicators} from '../scripts/libri-marketing-layer.mjs';
-import {assertReadOnly,readOnlyD1,assertPrivateFile,main,classifyTheme,operationalBriefingState,summarizeBriefings,serviceBriefingState} from '../scripts/libri-intelligence-sync.mjs';
+import {assertReadOnly,readOnlyD1,assertPrivateFile,main,classifyTheme,operationalBriefingState,summarizeBriefings,serviceBriefingState,buildPrivateCustomerIndex} from '../scripts/libri-intelligence-sync.mjs';
 
 test('only fixed SELECT and read-only WITH are permitted',()=>{
  for(const sql of ["SELECT id FROM orders WHERE id=?","WITH a AS (SELECT 1 AS n) SELECT n FROM a","SELECT 'update' AS action"])assert.doesNotThrow(()=>assertReadOnly(sql));
@@ -74,8 +74,15 @@ test('migrated SQLite fixture produces a redacted, read-only snapshot',async()=>
  assert.equal(m.materials.private_folder_id,null);assert.equal(m.publication_history.status,'unknown');
  assert.equal(snap.marketing.orders.length,snap.orders.length);
  assert.equal(snap.marketing.event_calendar.upcoming.events[0].order_code,'LIBRI-999999');
- const serialized=JSON.stringify(snap);
+ const identity=snap.private_customer_matching;
+ assert.equal(identity.customers.length,1);
+ assert.deepEqual(identity.customers[0],{customer_ref:exported.customer_ref,customer_name:'FICTITIOUS PRIVATE NAME',instagram_handle:null,order_codes:['LIBRI-999999'],name_status:'recorded_unverified_identity',match_status:'not_matched'});
+ assert.ok(!JSON.stringify(snap.orders).includes('FICTITIOUS PRIVATE NAME'));
+ assert.ok(!JSON.stringify(snap.marketing).includes('FICTITIOUS PRIVATE NAME'));
+ const {private_customer_matching,...withoutIdentity}=snap;
+ const serialized=JSON.stringify(withoutIdentity);
  for(const privateText of ['FICTITIOUS PRIVATE NAME','00000000000','private@example.invalid','private-test-token','FICTITIOUS CHILD','FICTITIOUS PRIVATE ADDRESS','private-preview-key','PRIVATE APPROVAL EVIDENCE','PRIVATE_UNKNOWN_PRODUCT'])assert.ok(!serialized.includes(privateText));
+ for(const privateText of ['00000000000','private@example.invalid','private-test-token','FICTITIOUS CHILD','FICTITIOUS PRIVATE ADDRESS','private-preview-key','PRIVATE APPROVAL EVIDENCE'])assert.ok(!JSON.stringify(identity).includes(privateText));
  assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM v2_payments WHERE order_id=?').get(order).n,1);
  sqlite.close();
 });
@@ -218,4 +225,29 @@ test('authorized private evidence and snapshot round-trip using only simulated D
   const before=uploads;sourceShared=true;
   await assert.rejects(main(env,{request}),/Fonte de marketing não privada/);assert.equal(uploads,before);
  }finally{sqlite.close();}
+});
+
+test('private purchaser index deduplicates by stable customer reference and flags homonyms without inferring Instagram',()=>{
+ const rawOrders=[
+ {order_code:'MOCK-A',private_customer:'  Ána   Silva  ',private_honoree:'CHILD A',email:'private@example.invalid'},
+ {order_code:'MOCK-B',private_customer:'Ána Silva',private_honoree:'CHILD B'},
+ {order_code:'MOCK-C',private_customer:'Ana Silva',private_honoree:'CHILD C'},
+ {order_code:'MOCK-D',private_customer:'contact@example.invalid'},
+ {order_code:'MOCK-E',private_customer:'11999999999'},
+ {order_code:'MOCK-F',private_customer:null},
+ {order_code:'MOCK-G',private_customer:'Ana Souza'},
+ {order_code:'MOCK-H',private_customer:'Different Name'}
+ ];
+ const refs=['REF-A','REF-A','REF-B','REF-C','REF-D','REF-E','REF-F','REF-F'];
+ const orders=rawOrders.map((r,i)=>({order_code:r.order_code,customer_ref:refs[i]}));
+ const result=buildPrivateCustomerIndex(rawOrders,orders);
+ assert.equal(result.customers.length,6);
+ assert.deepEqual(result.customers[0].order_codes,['MOCK-A','MOCK-B']);
+ assert.equal(result.customers[0].customer_name,'Ána Silva');
+ assert.equal(result.customers[0].name_status,'homonym_review');
+ assert.equal(result.customers[1].name_status,'homonym_review');
+ assert.ok(result.customers.slice(2).every(x=>x.customer_name===null&&x.name_status==='missing_or_withheld'));
+ assert.ok(result.customers.every(x=>x.instagram_handle===null&&x.match_status==='not_matched'));
+ const json=JSON.stringify(result);
+ for(const value of ['CHILD A','CHILD B','private@example.invalid','contact@example.invalid','11999999999'])assert.ok(!json.includes(value));
 });

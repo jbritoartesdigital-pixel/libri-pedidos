@@ -81,7 +81,7 @@ try {
 if (!state || typeof state !== 'object') state = {};
 state = {
   eventType: '', creation: '', intent: '', productCode: '', variantCode: '',
-  addonCodes: [], ateliePackage: '', step: 'event', offerFinished: false, dismissed: [], cartItems: [], entryProductCode: '',
+  addonCodes: [], ateliePackage: '', step: 'event', offerFinished: false, dismissed: [], cartItems: [], entryProductCode: '', entryViewExamples: false,
   ...state
 };
 if (!Array.isArray(state.addonCodes)) state.addonCodes = [];
@@ -271,13 +271,15 @@ function renderEvent() {
     entry?'<button type="button" class="v3-btn v3-btn-text" data-action="cancel-commercial-entry">Escolher outro formato</button>':'',0);
 }
 async function continueCommercialEntry(){
-  const code=state.entryProductCode,product=getProduct(code);
+  const code=state.entryProductCode,product=getProduct(code),viewExamples=state.entryViewExamples;
+  state.entryViewExamples=false;
   if(!code||!product||!commercialEventAllowed(code,state.eventType)){state.entryProductCode='';await go('creation');return;}
   state.entryProductCode='';
   state.creation='invitation';state.intent=SCENE_PRODUCTS.has(code)?'story':'simple';state.productCode=code;
   state.variantCode=product.pricingMode==='scene_count'?'':product.variants[0]?.code||'';
   state.addonCodes=[];state.addonQuestion=0;state.offerFinished=false;state.dismissed=[];
   quote=null;liveQuoteKey='';customScenes=false;
+  if(viewExamples){await go('format');await showExamples(code);return;}
   await go(SCENE_PRODUCTS.has(code)?'scenes':'extras');
 }
 function renderEventSubtype(){
@@ -794,7 +796,7 @@ async function handleStoreClick(event) {
     if(action==='skip-intro'){sessionStorage.setItem('libriV3IntroSeen','1');render();return;}
     if(action==='welcome-skip'){finishWelcome();return;}
     if(action==='retry'){await init();return;}
-    if(action==='cancel-commercial-entry'){state.entryProductCode='';await go('event');return;}
+    if(action==='cancel-commercial-entry'){state.entryProductCode='';state.entryViewExamples=false;await go('event');return;}
     if(action==='event'){if(!EVENTS.some(x=>x[0]===value)||state.entryProductCode&&!commercialEventAllowed(state.entryProductCode,value))return;if(state.eventType===value){if(state.entryProductCode&&!EVENT_SUBTYPES[value]){await continueCommercialEntry();return;}await go(EVENT_SUBTYPES[value]?'event-subtype':'creation');return;}if(state.eventType!==value&&state.cartItems.length&&!window.confirm('Alterar o tipo de evento? Os serviços serão mantidos no carrinho, mas os valores e as condições precisarão ser conferidos novamente.'))return;state.eventType=value;state.eventSubtype='';state.creation='';state.ateliePackage='';state.intent='';state.productCode='';state.variantCode='';state.addonCodes=[];state.addonQuestion=0;quote=null;liveQuoteKey='';if(state.entryProductCode&&!EVENT_SUBTYPES[value]){await continueCommercialEntry();return;}await go(EVENT_SUBTYPES[value]?'event-subtype':'creation');return;}
     if(action==='event-subtype'){if(!(EVENT_SUBTYPES[state.eventType]||[]).some(x=>x[0]===value))return;state.eventSubtype=value;if(state.entryProductCode){await continueCommercialEntry();return;}await go('creation');return;}
     if(action==='creation'){if(!['invitation','identity','retrospective'].includes(value))return;if(state.creation!==value)state.ateliePackage='';state.creation=value;await go(value==='invitation'?'intent':value==='identity'?'atelie':'unready');return;}
@@ -969,10 +971,10 @@ async function init({skipRecovery=false}={}) {
     // Recovery has already run above; never discard a pending payment or cart.
     const hasDraft=!!(state.productCode||state.ateliePackage||state.cartItems.length);
     if(requested&&(!hasDraft||window.confirm('Abrir o modelo escolhido na Central? A configuração em andamento será reiniciada, mas os serviços do carrinho serão mantidos.'))){
-      state.entryProductCode=requested;state.step='event';state.creation='';state.intent='';state.productCode='';state.variantCode='';state.addonCodes=[];state.ateliePackage='';state.addonQuestion=0;state.offerFinished=false;state.dismissed=[];
+      state.entryProductCode=requested;state.entryViewExamples=entryUrl.searchParams.get('ver')==='exemplos';state.step='event';state.creation='';state.intent='';state.productCode='';state.variantCode='';state.addonCodes=[];state.ateliePackage='';state.addonQuestion=0;state.offerFinished=false;state.dismissed=[];
       quote=null;liveQuoteKey='';save();
     }
-    entryUrl.searchParams.delete('modelo');
+    entryUrl.searchParams.delete('modelo');entryUrl.searchParams.delete('ver');
     history.replaceState(history.state,'',entryUrl.pathname+entryUrl.search+entryUrl.hash);
   }
   // Um código de produto desativado nunca deve ficar selecionado em rascunhos antigos.

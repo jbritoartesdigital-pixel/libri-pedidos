@@ -216,13 +216,13 @@ jobs:
           fi
         env:
           UI_ONLY: >-
-            ${{ github.event_name == 'push' && (github.event.head_commit.message == 'release: libri-pedidos-v3-integral marketing-report 20261201' || github.event.head_commit.message == 'release: libri-pedidos-v3-integral central-comercial 20261205') }}
+            ${{ github.event_name == 'push' && (github.event.head_commit.message == 'release: libri-pedidos-v3-integral marketing-report 20261201' || startsWith(github.event.head_commit.message, 'release: libri-pedidos-v3-integral central-comercial 20261205')) }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
       - name: Registrar bookmark D1 antes de qualquer migration de produção
         if: >-
-          ${{ !inputs.preflight_only && (github.event_name != 'workflow_dispatch' || inputs.apply_migrations) && !(github.event_name == 'push' && contains(github.event.head_commit.message, '[sem-migracoes]')) && !(github.event_name == 'push' && (github.event.head_commit.message == 'release: libri-pedidos-v3-integral marketing-report 20261201' || github.event.head_commit.message == 'release: libri-pedidos-v3-integral central-comercial 20261205')) }}
+          ${{ !inputs.preflight_only && (github.event_name != 'workflow_dispatch' || inputs.apply_migrations) && !(github.event_name == 'push' && contains(github.event.head_commit.message, '[sem-migracoes]')) && !(github.event_name == 'push' && (github.event.head_commit.message == 'release: libri-pedidos-v3-integral marketing-report 20261201' || startsWith(github.event.head_commit.message, 'release: libri-pedidos-v3-integral central-comercial 20261205'))) }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -240,7 +240,7 @@ jobs:
 
       - name: Criar backup do D1 antes das migrations
         if: >-
-          ${{ !inputs.preflight_only && (github.event_name != 'workflow_dispatch' || inputs.apply_migrations) && !(github.event_name == 'push' && contains(github.event.head_commit.message, '[sem-migracoes]')) && !(github.event_name == 'push' && (github.event.head_commit.message == 'release: libri-pedidos-v3-integral marketing-report 20261201' || github.event.head_commit.message == 'release: libri-pedidos-v3-integral central-comercial 20261205')) }}
+          ${{ !inputs.preflight_only && (github.event_name != 'workflow_dispatch' || inputs.apply_migrations) && !(github.event_name == 'push' && contains(github.event.head_commit.message, '[sem-migracoes]')) && !(github.event_name == 'push' && (github.event.head_commit.message == 'release: libri-pedidos-v3-integral marketing-report 20261201' || startsWith(github.event.head_commit.message, 'release: libri-pedidos-v3-integral central-comercial 20261205'))) }}
         run: |
           npx wrangler d1 export libri-pedidos-db \
             --remote \
@@ -253,7 +253,7 @@ jobs:
       # Se houver segredo de backup opcional, anexar SOMENTE versão cifrada.
       - name: Cifrar backup com AES-256 quando chave estiver disponível
         if: >-
-          ${{ !inputs.preflight_only && (github.event_name != 'workflow_dispatch' || inputs.apply_migrations) && !(github.event_name == 'push' && contains(github.event.head_commit.message, '[sem-migracoes]')) && !(github.event_name == 'push' && (github.event.head_commit.message == 'release: libri-pedidos-v3-integral marketing-report 20261201' || github.event.head_commit.message == 'release: libri-pedidos-v3-integral central-comercial 20261205')) }}
+          ${{ !inputs.preflight_only && (github.event_name != 'workflow_dispatch' || inputs.apply_migrations) && !(github.event_name == 'push' && contains(github.event.head_commit.message, '[sem-migracoes]')) && !(github.event_name == 'push' && (github.event.head_commit.message == 'release: libri-pedidos-v3-integral marketing-report 20261201' || startsWith(github.event.head_commit.message, 'release: libri-pedidos-v3-integral central-comercial 20261205'))) }}
         id: d1_backup
         env:
           BACKUP_PASSWORD: ${{ secrets.LIBRI_D1_BACKUP_PASSWORD }}
@@ -313,7 +313,7 @@ jobs:
 
       - name: Aplicar migrations no D1
         if: >-
-          ${{ !inputs.preflight_only && (github.event_name != 'workflow_dispatch' || inputs.apply_migrations) && !(github.event_name == 'push' && contains(github.event.head_commit.message, '[sem-migracoes]')) && !(github.event_name == 'push' && (github.event.head_commit.message == 'release: libri-pedidos-v3-integral marketing-report 20261201' || github.event.head_commit.message == 'release: libri-pedidos-v3-integral central-comercial 20261205')) }}
+          ${{ !inputs.preflight_only && (github.event_name != 'workflow_dispatch' || inputs.apply_migrations) && !(github.event_name == 'push' && contains(github.event.head_commit.message, '[sem-migracoes]')) && !(github.event_name == 'push' && (github.event.head_commit.message == 'release: libri-pedidos-v3-integral marketing-report 20261201' || startsWith(github.event.head_commit.message, 'release: libri-pedidos-v3-integral central-comercial 20261205'))) }}
         run: npx wrangler d1 migrations apply libri-pedidos-db --remote
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -321,7 +321,7 @@ jobs:
 
       - name: Conferir migrations após aplicação
         if: >-
-          ${{ !inputs.preflight_only && (github.event_name != 'workflow_dispatch' || inputs.apply_migrations) && !(github.event_name == 'push' && contains(github.event.head_commit.message, '[sem-migracoes]')) && !(github.event_name == 'push' && (github.event.head_commit.message == 'release: libri-pedidos-v3-integral marketing-report 20261201' || github.event.head_commit.message == 'release: libri-pedidos-v3-integral central-comercial 20261205')) }}
+          ${{ !inputs.preflight_only && (github.event_name != 'workflow_dispatch' || inputs.apply_migrations) && !(github.event_name == 'push' && contains(github.event.head_commit.message, '[sem-migracoes]')) && !(github.event_name == 'push' && (github.event.head_commit.message == 'release: libri-pedidos-v3-integral marketing-report 20261201' || startsWith(github.event.head_commit.message, 'release: libri-pedidos-v3-integral central-comercial 20261205'))) }}
         run: npx wrangler d1 migrations list libri-pedidos-db --remote
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -329,7 +329,7 @@ jobs:
 
       - name: Liberar catálogo V3 aprovado somente na publicação integral
         if: >-
-          ${{ !inputs.preflight_only && !(github.event_name == 'push' && (github.event.head_commit.message == 'release: libri-pedidos-v3-integral marketing-report 20261201' || github.event.head_commit.message == 'release: libri-pedidos-v3-integral central-comercial 20261205')) }}
+          ${{ !inputs.preflight_only && !(github.event_name == 'push' && (github.event.head_commit.message == 'release: libri-pedidos-v3-integral marketing-report 20261201' || startsWith(github.event.head_commit.message, 'release: libri-pedidos-v3-integral central-comercial 20261205'))) }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -354,6 +354,25 @@ jobs:
       - name: Verificar loja V3 publicada sem criar pedidos ou cobranças
         if: ${{ !inputs.preflight_only }}
         run: node scripts/v3-release-smoke.mjs
+
+      - name: Conferir catálogo comercial publicado sem criar pedidos
+        if: ${{ !inputs.preflight_only && github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release: libri-pedidos-v3-integral central-comercial 20261205') }}
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          const base='https://pedidos.libriconvites.com.br', origin='https://libriconvites.com.br';
+          const get=async path=>{const r=await fetch(base+path,{headers:{origin,'cache-control':'no-cache'},signal:AbortSignal.timeout(20000)});assert.equal(r.status,200,path);return r;};
+          const r=await get('/api/v2/commercial-catalog');
+          assert.equal(r.headers.get('access-control-allow-origin'),origin);
+          assert.equal(r.headers.get('access-control-allow-credentials'),null);
+          const {products}=await r.json(), {catalog}=await (await get('/api/v2/catalog')).json();
+          const allowed=new Set(['cinematic_video','cinematic_interactive','interactive_essential','interactive_gif','interactive_animated','book','infinite']);
+          const expected=catalog.products.filter(p=>allowed.has(p.code)&&p.variants.length).map(p=>({code:p.code,name:p.name,shortDescription:p.shortDescription,pricingMode:p.pricingMode,variants:p.variants.map(v=>({code:v.code,label:v.label,sceneCount:v.sceneCount,priceCents:v.priceCents}))}));
+          assert.ok(expected.length>0);assert.deepEqual(products,expected);
+          assert.match(await (await get('/loja?modelo=cinematic_video')).text(),/client-v3\.js\?v=116/);
+          assert.match(await (await get('/js/client-v3.js?v=116')).text(),/commercialEntryCode/);
+          console.log('Catálogo comercial: '+products.length+' formatos ativos, preços iguais à loja, CORS e entrada V3 conferidos. Sem pedidos nem cobranças.');
+          NODE
 
       - name: Verificar status público Black Libri sem usar dados de clientes
         if: ${{ !inputs.preflight_only }}

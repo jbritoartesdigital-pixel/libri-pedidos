@@ -23,3 +23,27 @@ test('commercial projection is read-only and allows only the institutional origi
  assert.match(code,/https:\/\/libriconvites\.com\.br/);
  assert.doesNotMatch(code,/pointsUnits|INSERT|UPDATE|DELETE|Access-Control-Allow-Credentials/);
 });
+
+import worker from '../src/index.js';
+import {database} from './helpers.mjs';
+test('live catalogue projection reflects the active database, never internal settings or customers',async()=>{
+ const DB=database(),env={DB},ctx={waitUntil(){}};
+ try{
+  const get=async origin=>worker.fetch(new Request('https://test/api/v2/commercial-catalog',{headers:{origin}}),env,ctx);
+  let response=await get('https://libriconvites.com.br');assert.equal(response.status,200);
+  assert.equal(response.headers.get('access-control-allow-origin'),'https://libriconvites.com.br');
+  assert.equal(response.headers.get('access-control-allow-credentials'),null);
+  const data=await response.json();
+  assert.equal(data.products.length,7);
+  assert.deepEqual(Object.keys(data).sort(),['ok','products']);
+  const essential=data.products.find(p=>p.code==='interactive_essential');
+  assert.equal(essential.variants[0].priceCents,3500);
+  assert.deepEqual(Object.keys(essential.variants[0]).sort(),['code','label','priceCents','sceneCount']);
+  DB.sqlite.prepare("UPDATE v2_product_variants SET price_cents=4321 WHERE code='interactive_essential_default'").run();
+  const changed=await (await get('https://libriconvites.com.br')).json();
+  assert.equal(changed.products.find(p=>p.code==='interactive_essential').variants[0].priceCents,4321);
+  response=await get('https://untrusted.example');assert.equal(response.headers.get('access-control-allow-origin'),null);
+  assert.equal(DB.sqlite.prepare('SELECT COUNT(*) AS n FROM v2_orders').get().n,0);
+  assert.equal(DB.sqlite.prepare('SELECT COUNT(*) AS n FROM v2_payments').get().n,0);
+ }finally{DB.sqlite.close();}
+});

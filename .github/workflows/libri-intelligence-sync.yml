@@ -44,4 +44,5 @@ jobs:
           LIBRI_GOOGLE_CLIENT_SECRET: ${{ secrets.LIBRI_GOOGLE_CLIENT_SECRET }}
           LIBRI_GOOGLE_REFRESH_TOKEN: ${{ secrets.LIBRI_GOOGLE_REFRESH_TOKEN }}
           LIBRI_CUSTOMER_PSEUDONYM_KEY: ${{ secrets.LIBRI_CUSTOMER_PSEUDONYM_KEY }}
+          LIBRI_MARKETING_EVIDENCE_FILE_ID: ${{ vars.LIBRI_MARKETING_EVIDENCE_FILE_ID }}
         run: node scripts/libri-intelligence-sync.mjs

@@ -356,7 +356,8 @@ jobs:
         run: node scripts/v3-release-smoke.mjs
 
       - name: Conferir catálogo comercial publicado sem criar pedidos
-        if: ${{ !inputs.preflight_only && github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release: libri-pedidos-v3-integral central-comercial 20261205') }}
+        if: >-
+          ${{ !inputs.preflight_only && github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release: libri-pedidos-v3-integral central-comercial 20261205') }}
         run: |
           node --input-type=module <<'NODE'
           import assert from 'node:assert/strict';

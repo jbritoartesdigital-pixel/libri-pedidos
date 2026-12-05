@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {buildMarketingLayer,parseMarketingEvidence,safeThemeLabel} from '../scripts/libri-marketing-layer.mjs';
+import {buildMarketingLayer,parseMarketingEvidence,safeThemeLabel,productIndicators} from '../scripts/libri-marketing-layer.mjs';
 import {assertReadOnly,readOnlyD1,assertPrivateFile,main,classifyTheme,operationalBriefingState,summarizeBriefings,serviceBriefingState} from '../scripts/libri-intelligence-sync.mjs';
 
 test('only fixed SELECT and read-only WITH are permitted',()=>{
@@ -172,4 +172,50 @@ test('marketing projection withholds names, contact data, conflicting fields and
  const result=buildMarketingLayer({orders:[row],rawOrders:[{order_code:'TEST',shared_theme:'Safari',legacy_theme:'Cinderela',shared_age:4,legacy_age:5,shared_time:'19:00',legacy_time:'20:00'}],rawItems:[],capacity:[],finance:{},today:'2026-12-05',classifyTheme:()=>({theme:null})});
  const out=result.orders[0];assert.equal(out.theme_exact,null);assert.equal(out.theme_status,'conflict');assert.equal(out.celebrated_age,null);assert.equal(out.event_time,null);
  assert.equal(out.delivery_status,'partially_delivered');assert.equal(out.authorization.status,'unverified');assert.equal(out.publication_history.status,'unknown');
+});
+
+test('official per-product indicators keep contractual allocation, cents and no-sales semantics',()=>{
+ const report=['PRODUTOS CONTRATADOS (primeiro pagamento no período)','Produto A: 2 contratação(ões) | R$ 1.234,50','Produto B: 1 contratação(ões) | R$ 99,90','','ADICIONAIS E COMPLEMENTOS'].join('\n');
+ const p=productIndicators(report);
+ assert.equal(p.status,'official_report');assert.deepEqual(p.products,[{product_name:'Produto A',contracts:2,contracted_cents:123450,average_contract_cents:61725},{product_name:'Produto B',contracts:1,contracted_cents:9990,average_contract_cents:9990}]);
+ assert.equal(productIndicators('bad').status,'unavailable');
+ assert.deepEqual(productIndicators(['PRODUTOS CONTRATADOS (primeiro pagamento no período)','Sem contratações registradas.','ADICIONAIS E COMPLEMENTOS'].join('\n')).products,[]);
+});
+test('authorized private evidence and snapshot round-trip using only simulated Drive',async()=>{
+ const {database}=await import('./helpers.mjs');
+ const {sqlite}=database();
+ const dest={id:'mock-destination',trashed:false,shared:false,ownedByMe:true,mimeType:'text/plain',appProperties:{libriIntelligence:'libri-intelligence-v1'},permissions:[{type:'user',role:'owner'}]};
+ const source={...dest,id:'mock-source',appProperties:{libriMarketingEvidence:'libri-marketing-evidence-v1'}};
+ const privateFolder={...dest,id:'mock-folder',mimeType:'application/vnd.google-apps.folder'};
+ const evidence={schema:'libri-marketing-evidence-v1',orders:[{order_code:'MOCK-05',final_material_folder_id:'mock-folder'},{order_code:'MOCK-06',final_material_folder_id:'mock-shared-folder'}]};
+ const env={LIBRI_INTELLIGENCE_MODE:'live',LIBRI_INTELLIGENCE_ENABLED:'true',LIBRI_MARKETING_EVIDENCE_FILE_ID:source.id,LIBRI_GOOGLE_CLIENT_ID:'fake',LIBRI_GOOGLE_CLIENT_SECRET:'fake',LIBRI_GOOGLE_REFRESH_TOKEN:'fake',LIBRI_CF_ACCOUNT_ID:'a'.repeat(32),LIBRI_CF_DATABASE_ID:'00000000-0000-0000-0000-000000000000',LIBRI_CF_D1_READ_TOKEN:'fake',LIBRI_CUSTOMER_PSEUDONYM_KEY:'test-key-'.repeat(5)};
+ let uploads=0,uploaded='',corrupt=false,sourceShared=false;
+ const request=async(url,opts)=>{
+  if(url==='https://oauth2.googleapis.com/token')return Response.json({access_token:'fake',scope:'https://www.googleapis.com/auth/drive.file'});
+  if(url.startsWith('https://www.googleapis.com/upload/drive/v3/files/')){
+   assert.equal(opts.method,'PATCH');assert.match(url,/mock-destination/);uploads++;uploaded=opts.body;return Response.json({id:dest.id});
+  }
+  if(url.startsWith('https://www.googleapis.com/drive/v3/files')){
+   assert.equal(opts.method??'GET','GET');
+   if(url.includes('/mock-source?alt=media'))return Response.json(evidence);
+   if(url.includes('/mock-source?'))return Response.json({...source,shared:sourceShared});
+   if(url.includes('/mock-folder?'))return Response.json(privateFolder);
+   if(url.includes('/mock-shared-folder?'))return Response.json({...privateFolder,shared:true});
+   if(url.includes('/mock-destination?alt=media'))return new Response(corrupt?'tampered':uploaded);
+   if(url.includes('/mock-destination?'))return Response.json(dest);
+   return Response.json({files:[dest]});
+  }
+  assert.match(url,/^https:\/\/api\.cloudflare\.com\//);
+  const {sql,params}=JSON.parse(opts.body);assertReadOnly(sql);
+  return Response.json({success:true,result:[{success:true,meta:{rows_read:1},results:sqlite.prepare(sql).all(...params)}]});
+ };
+ try{
+  await main({...env,LIBRI_INTELLIGENCE_MODE:'validate'},{request});
+  assert.equal(uploads,0);
+  await main(env,{request});assert.equal(uploads,1);
+  assert.equal(JSON.parse(uploaded).marketing.coverage.evidence_source,'structured_evidence_connected');
+  corrupt=true;await assert.rejects(main(env,{request}),/Leitura de confirmação falhou/);
+  const before=uploads;sourceShared=true;
+  await assert.rejects(main(env,{request}),/Fonte de marketing não privada/);assert.equal(uploads,before);
+ }finally{sqlite.close();}
 });

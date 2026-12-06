@@ -55,7 +55,7 @@ test('resumo compacto apresenta um Save the Date e um grupo de retrospectivas', 
   assert.match(html,/Save the Date/);
   assert.match(html,/A partir de R\$ 20\.00/);
   assert.match(html,/Retrospectiva/);
-  assert.match(html,/A partir de R\$ 100\.00/);
+  assert.match(html,/A partir de R\$ 89\.00/);
   assert.match(html,/70 fotos/);
   assert.match(html,/250 fotos/);
   assert.match(html,/id="manualMomentsExtraRow"/);

@@ -1,3 +1,4 @@
+# Release 06/12/2026: seis pacotes de retrospectiva, migration 0068, backup e gates completos.
 # Release Central Comercial: manutenção sem ativação de catálogo, exige zero migrations pendentes.
 # Release V137: corrigir período financeiro UTC/Brasília, preservar gates.
 # Release V136: restaurar registro Pix V3, gates e dados preservados.

@@ -11,6 +11,9 @@ test('approved extras are family scoped, quantity priced and exclude included fe
   assert.equal(items.reduce((n,x)=>n+x.totalPointsUnits,0),350);
   assert.ok(!listV3Extras('retrospectiva','retrospectiva_250').some(x=>['retro_narration','retro_trailer','retro_captions'].includes(x.code)));
   assert.ok(listV3Extras('retrospectiva','retrospectiva_070').some(x=>x.code==='retro_captions'));
+  const mini=listV3Extras('retrospectiva','retrospectiva_050');
+  assert.equal(mini.find(x=>x.code==='retro_captions').priceCents,2500);
+  assert.ok(!mini.some(x=>['retro_animation','retro_narration','retro_revision'].includes(x.code)));
   assert.throws(()=>quoteV3Extras('convite','interactive_essential',[{code:'atelie_pose',quantity:1}]),/incompatível/);
   assert.throws(()=>quoteV3Extras('identidade_visual','atelie_essencia',[{code:'atelie_pose',quantity:0}]),/Quantidade/);
   assert.throws(()=>quoteV3Extras('identidade_visual','atelie_essencia',[{code:'atelie_pose',quantity:1},{code:'atelie_pose',quantity:1}]),/Quantidade/);

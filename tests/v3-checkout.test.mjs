@@ -41,7 +41,7 @@ test('checkout creates one order and one provider charge and refuses changed ret
   const response=await call();
   assert.equal(response.status,200);
   const value=await response.json();
-  assert.equal(value.totalCents,14900);
+  assert.equal(value.totalCents,11900);
   assert.match(value.publicToken,/^ord_[a-f0-9]{36}$/);
   assert.equal(value.customerAreaPath,'/meu-pedido/'+value.publicToken);
   const second=await call();
@@ -130,21 +130,21 @@ test('recovery fails closed for unmatched capacity holds',async t=>{
 test('coupon chosen at checkout is snapshotted and redeemed only once on approval',async t=>{
  const {DB,body,env,call}=await setup(),mp=providerMock(t);
  DB.sqlite.exec("INSERT INTO v2_coupons(code,discount_type,discount_value) VALUES('RETRO10','percent',10)");
- const payload={...body,couponCode:'retro10',expectedTotalCents:13410};
+ const payload={...body,couponCode:'retro10',expectedTotalCents:10710};
  const response=await call(payload);assert.equal(response.status,200);
- const value=await response.json();assert.equal(value.totalCents,13410);
+ const value=await response.json();assert.equal(value.totalCents,10710);
  const p=DB.sqlite.prepare('SELECT coupon_discount_cents,combo_discount_cents,pricing_snapshot_json FROM v2_order_pricing').get();
- assert.equal(p.coupon_discount_cents,1490);assert.equal(p.combo_discount_cents,0);
+ assert.equal(p.coupon_discount_cents,1190);assert.equal(p.combo_discount_cents,0);
  assert.equal(JSON.parse(p.pricing_snapshot_json).coupon.code,'RETRO10');
  assert.equal(DB.sqlite.prepare('SELECT COUNT(*) AS n FROM v2_coupon_uses').get().n,0);
  DB.sqlite.exec("UPDATE v2_coupons SET active=0 WHERE code='RETRO10'");
- assert.equal((await (await call(payload)).json()).totalCents,13410);
+ assert.equal((await (await call(payload)).json()).totalCents,10710);
  assert.equal(mp.posts,1);
  mp.approve(value.providerOrderId);
  assert.equal((await (await call({clientRequestId:body.clientRequestId},env,'recover')).json()).state,'paid');
  await call({clientRequestId:body.clientRequestId},env,'recover');
  assert.equal(DB.sqlite.prepare('SELECT COUNT(*) AS n FROM v2_coupon_uses').get().n,1);
- assert.equal(DB.sqlite.prepare('SELECT discount_cents FROM v2_coupon_uses').get().discount_cents,1490);
+ assert.equal(DB.sqlite.prepare('SELECT discount_cents FROM v2_coupon_uses').get().discount_cents,1190);
 });
 
 import {couponUsageCount,reserveCheckoutCoupon,bindCheckoutCouponProvider,releaseCheckoutCouponAfterTerminal} from '../src/lib/shared-coupon-reservations.js';
@@ -152,7 +152,7 @@ test('limited coupon reserves one slot across checkout attempts, releases only v
  const {DB,body,env,call}=await setup(),mp=providerMock(t);
  DB.sqlite.exec("INSERT INTO v2_coupons(code,discount_type,discount_value,max_uses) VALUES('ONLYONE','percent',10,1)");
  const id=DB.sqlite.prepare("SELECT id FROM v2_coupons WHERE code='ONLYONE'").get().id;
- const payload={...body,couponCode:'ONLYONE',expectedTotalCents:13410};
+ const payload={...body,couponCode:'ONLYONE',expectedTotalCents:10710};
  const first=await call(payload);assert.equal(first.status,200);
  const result=await first.json();
  assert.equal(await couponUsageCount(DB,id),1);
@@ -182,9 +182,9 @@ test('shared ledger atomically rejects concurrent checkout for a per-customer li
  const {DB,body,env,call}=await setup();
  const mp=providerMock(t);
  DB.sqlite.exec("INSERT INTO v2_coupons(code,discount_type,discount_value,max_uses_per_customer) VALUES('ONCE','percent',10,1)");
- const first=await call({...body,couponCode:'ONCE',expectedTotalCents:13410});
+ const first=await call({...body,couponCode:'ONCE',expectedTotalCents:10710});
  assert.equal(first.status,200);
- const second=await call({...body,clientRequestId:randomToken(),couponCode:'ONCE',expectedTotalCents:13410});
+ const second=await call({...body,clientRequestId:randomToken(),couponCode:'ONCE',expectedTotalCents:10710});
  assert.equal(second.status,422);
  assert.equal(mp.posts,1);
  const row=DB.sqlite.prepare('SELECT * FROM v3_coupon_reservations').get();

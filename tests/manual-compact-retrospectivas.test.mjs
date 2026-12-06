@@ -22,18 +22,19 @@ async function manual(DB, percent=50) {
   return getV2ManualOrderForCustomer(DB,c.order.publicToken);
 }
 
-test('catálogo das retrospectivas corresponde aos cinco pacotes aprovados', async () => {
+test('catálogo das retrospectivas corresponde aos seis pacotes aprovados', async () => {
   const DB=database();
   const catalog=await loadV2Catalog(DB);
   const retros=catalog.addons.filter(a=>a.group==='retrospectiva');
   assert.deepEqual(retros.map(a=>[a.code,a.priceCents,a.config.maxPhotos,a.config.maxVideos,a.config.captions]),[
-    ['retro_070',10000,70,5,false],
-    ['retro_100',15000,100,10,false],
-    ['retro_150',20000,150,10,true],
-    ['retro_200',25000,200,10,true],
-    ['retro_250',30000,250,10,true],
+    ['retro_050',8900,50,5,false],
+    ['retro_070',11900,70,5,false],
+    ['retro_100',16900,100,7,false],
+    ['retro_150',23900,150,10,true],
+    ['retro_200',30900,200,10,true],
+    ['retro_250',37900,250,10,true],
   ]);
-  assert.deepEqual(retros.map(a=>a.pointsUnits),[200,300,400,500,600]);
+  assert.deepEqual(retros.map(a=>a.pointsUnits),[200,200,300,400,500,600]);
   assert.ok(retros.every(a=>a.config.fulfillment==='manual'));
 });
 
@@ -46,8 +47,8 @@ test('resumo compacto apresenta um Save the Date e um grupo de retrospectivas', 
   const retro=groups.find(g=>g.key==='retrospectiva');
   assert.equal(save.options.length,2);
   assert.equal(save.minPriceCents,2000);
-  assert.equal(retro.options.length,5);
-  assert.equal(retro.minPriceCents,10000);
+  assert.equal(retro.options.length,6);
+  assert.equal(retro.minPriceCents,8900);
   const html=compactManualAddonsHtml(offer.available,[],[],money,esc);
   assert.equal((html.match(/data-manual-addon-group="save_the_date"/g)||[]).length,4);
   assert.equal((html.match(/<summary>/g)||[]).length,4);
@@ -86,9 +87,9 @@ test('retrospectiva adiciona o preço correto e preserva a autorização de 50%'
   const DB=database(), mp=providerMock(t), order=await manual(DB);
   const original=order.pricing.totalCents;
   const quote=await quoteManualClientAddons(DB,order,['retro_100']);
-  assert.equal(quote.totalCents,original+15000);
+  assert.equal(quote.totalCents,original+16900);
   assert.equal(quote.depositPercent,50);
-  assert.equal(quote.depositCents,Math.round((original+15000)/2));
+  assert.equal(quote.depositCents,Math.round((original+16900)/2));
   assert.equal(quote.balanceCents,quote.totalCents-quote.depositCents);
   assert.equal((await getV2ManualOrderForCustomer(DB,order.token)).pricing.totalCents,original);
   const payment=await startV2ManualOrderPayment(request,env(DB),order.token,{

@@ -11,7 +11,7 @@ if(!main.includes('id="v3-app"'))throw Error('Loja principal ainda não é V3.')
 const legacy=await (await request('/pedido?versao=2')).text();
 if(legacy.includes('id="v3-app"')||!legacy.includes('client-v2.js'))throw Error('Compatibilidade da loja anterior não confirmada.');
 const [atelie,retro]=await Promise.all([request('/api/v2/atelie/catalog').then(r=>r.json()),request('/api/v3/retrospectivas/catalog').then(r=>r.json())]);
-if(atelie.packages.filter(p=>p.purchaseAvailable).length!==3||retro.packages.filter(p=>p.purchaseAvailable).length!==5)throw Error('Catálogo incompleto.');
+if(atelie.packages.filter(p=>p.purchaseAvailable).length!==3||retro.packages.filter(p=>p.purchaseAvailable).length!==6)throw Error('Catálogo incompleto.');
 const items=['interactive_essential','atelie_essencia','retrospectiva_070'].map(productCode=>({productCode,variantCode:productCode+'_default',addonCodes:[]}));
 const terms=await (await request('/api/v3/cart/terms',{items,eventType:'birthday',paymentMethod:'pix'})).json();
 if(terms.checkoutEnabled!==true||!terms.terms?.general?.version||terms.terms.services.length!==2)throw Error('Checkout V3 ou aceites não disponíveis.');

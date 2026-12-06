@@ -565,7 +565,7 @@ test('new service is created only after verified payment, preserves original ser
  assert.equal(first.requiresWindow,true);assert.ok(first.options.length);
  const selected={...input,deliveryWindow:first.options[0]};
  const q=await previewV3Supplement(db,token,family,selected);
- assert.equal(q.totalCents,14900);assert.equal(q.pointsUnits,200);
+ assert.equal(q.totalCents,11900);assert.equal(q.pointsUnits,200);
  const next=await createV3Supplement(db,token,family,{...selected,requestKey:'c'.repeat(36),expectedTotalCents:q.totalCents});
  await decideV3Supplement(db,token,family,next.id,{action:'accept',confirmed:true,termsAccepted:true,expectedTotalCents:q.totalCents});
  assert.equal(db.sqlite.prepare("SELECT COUNT(*) AS n FROM v3_order_services WHERE order_id=?").get(order.orderId).n,2);
@@ -579,7 +579,7 @@ test('new service is created only after verified payment, preserves original ser
  assert.equal(added.origin_supplement_id,next.id);assert.equal(added.briefing_status,'available');assert.equal(added.production_status,'pending');assert.equal(added.points_units,200);
  assert.deepEqual(db.sqlite.prepare('SELECT * FROM v3_order_services WHERE id=?').get(serviceBefore.id),serviceBefore);
  const b=await getV3ModularBriefing(db,token);
- assert.equal(b.financial.paidSupplementCents,14900);assert.ok(b.modules.some(m=>m.module==='retrospectiva'&&m.editable));
+ assert.equal(b.financial.paidSupplementCents,11900);assert.ok(b.modules.some(m=>m.module==='retrospectiva'&&m.editable));
  assert.equal((await prepareV3Payment(request,env,order.orderId)).alreadyPaid,true);
  await syncMercadoPagoOrder(env,'ORD1');
  assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS n FROM v3_order_services WHERE order_id=?').get(order.orderId).n,3);

@@ -16,7 +16,7 @@ const base={eventType:'birthday',paymentMethod:'pix'};
 test('standalone and three-family retro quotes use approved prices, never legacy add-on',async()=>{
   const db=database();
   const q=await quoteV3Cart(db,{...base,items:[retro]});
-  assert.equal(q.totalCents,21900);
+  assert.equal(q.totalCents,18900);
   assert.equal(q.pointsUnits,400);
   assert.equal(q.productionDays,15);
   assert.equal(q.canCheckout,false);
@@ -26,8 +26,8 @@ test('standalone and three-family retro quotes use approved prices, never legacy
   const atelie={productCode:'atelie_essencia',variantCode:'atelie_essencia_default',addonCodes:[]};
   const all=await quoteV3Cart(db,{...base,items:[invitation,atelie,retro]});
   assert.equal(all.combinedDiscountPercent,10);
-  assert.equal(all.combinedDiscountCents,3430);
-  assert.equal(all.totalCents,37870);
+  assert.equal(all.combinedDiscountCents,3130);
+  assert.equal(all.totalCents,35170);
   assert.equal(all.pointsUnits,800);
   await assert.rejects(quoteV3Cart(db,{...base,items:[{...invitation,addonCodes:['retro_070']},retro]}),/duplicado/);
   assert.equal(db.sqlite.prepare("SELECT COUNT(*) AS n FROM v2_products WHERE code LIKE 'retrospectiva_%'").get().n,0);
@@ -46,7 +46,7 @@ test('standalone order gated by sale flag, paid once and material receipt checks
   const order=await createV3OrderRecords(db,input);
   const env={DB:db,MERCADO_PAGO_ACCESS_TOKEN:'TEST-token'};
   const pay=await prepareV3Payment(new Request('https://test/internal-v3'),env,order.orderId);
-  assert.equal(pay.totalCents,21900);
+  assert.equal(pay.totalCents,18900);
   assert.equal((await getV3ModularBriefing(db,order.publicToken)).locked,true);
   mp.approve(pay.providerOrderId);await syncMercadoPagoOrder(env,pay.providerOrderId);
   const brief=await getV3ModularBriefing(db,order.publicToken);

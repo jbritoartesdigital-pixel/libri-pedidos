@@ -51,7 +51,7 @@ export async function suggestV3Upgrade(db,{family,productCode,variantCode,quote,
 
 async function suggestRetroUpgrade(db,{family,productCode,variantCode,quote,extras}){
   const rows=(await db.prepare("SELECT * FROM v3_retrospective_packages WHERE scope_approved=1 AND revision_limit IS NOT NULL AND specific_terms!=''").all()).results||[];
-  const packages=rows.filter(r=>/^RETRO_(070|100|150|200|250)$/.test(r.code)).map(r=>{
+  const packages=rows.filter(r=>/^RETRO_(050|070|100|150|200|250)$/.test(r.code)).map(r=>{
     const rank=['RETRO_070','RETRO_100','RETRO_150','RETRO_200','RETRO_250'].indexOf(r.code);
     return {productCode:'retrospectiva_'+r.code.slice(6),variantCode:'retrospectiva_'+r.code.slice(6)+'_default',name:r.name,priceCents:r.price_cents,
       maxPhotos:r.max_photos,maxVideos:r.max_videos,maxTotalVideoSeconds:r.max_total_video_seconds,

@@ -21,6 +21,7 @@ const SEARCH_MODEL_TYPES = [
   ['atelie_essencia', 'Identidade Visual · Essência'],
   ['atelie_encanto', 'Identidade Visual · Encanto'],
   ['atelie_universo', 'Identidade Visual · Universo'],
+  ['retrospectiva_050','Retrospectiva · 50 fotos'],
   ['retrospectiva_070','Retrospectiva · 70 fotos'],
   ['retrospectiva_100','Retrospectiva · 100 fotos'],
   ['retrospectiva_150','Retrospectiva · 150 fotos'],

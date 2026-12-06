@@ -46,6 +46,6 @@ test('retro upgrade preserves extra video blocks when higher package cannot cove
   const candidate={priceCents:19900,productCode:'retrospectiva_100',variantCode:'retrospectiva_100_default',name:'Recordações',maxPhotos:100,maxVideos:10,maxTotalVideoSeconds:300,counts:{retro_captions:1}};
   const extras=quoteV3Extras('retrospectiva','retrospectiva_070',[{code:'retro_more_photos',quantity:1},{code:'retro_more_videos',quantity:1},{code:'retro_captions',quantity:1}]);
   const suggestion=compareV3Upgrade({family:'retrospectiva',current,candidates:[candidate],extras});
-  assert.equal(suggestion.savingsCents,1500);
+  assert.equal(suggestion.savingsCents,1000);
   assert.deepEqual(suggestion.extras,[{code:'retro_more_videos',quantity:1}]);
 });

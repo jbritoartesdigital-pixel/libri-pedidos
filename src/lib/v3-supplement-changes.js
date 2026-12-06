@@ -2,7 +2,7 @@ import {quoteV3Cart} from './v3-cart-quote.js';
 import {priceWithCardProcessingFee} from './v2-payment-pricing.js';
 import {findV2DeliveryOptions,validateV2DeliveryWindow} from './v2-agenda.js';
 const fail=(message,status=422)=>{throw Object.assign(new Error(message),{status});};
-const rank={identidade_visual:['atelie_essencia','atelie_encanto','atelie_universo'],retrospectiva:['retrospectiva_070','retrospectiva_100','retrospectiva_150','retrospectiva_200','retrospectiva_250']};
+const rank={identidade_visual:['atelie_essencia','atelie_encanto','atelie_universo'],retrospectiva:['retrospectiva_050','retrospectiva_070','retrospectiva_100','retrospectiva_150','retrospectiva_200','retrospectiva_250']};
 const counts=[
  {atelie_pose:3,atelie_monogram:1,atelie_pattern:1,atelie_element:2,atelie_stationery:0,atelie_revision:1},
  {atelie_pose:4,atelie_monogram:1,atelie_pattern:2,atelie_element:5,atelie_stationery:2,atelie_revision:1},
@@ -23,7 +23,7 @@ function covered(family,old,next,code){
  const a=rank[family]?.indexOf(old.product.code),b=rank[family]?.indexOf(next.product.code);
  if(family==='identidade_visual')return Math.max(0,(counts[b]?.[code]||0)-(counts[a]?.[code]||0));
  const x=old.variant.config.retrospective,y=next.variant.config.retrospective;
- const number={retro_more_photos:Math.floor((y.maxPhotos-x.maxPhotos)/25),retro_more_videos:Math.min(Math.floor((y.maxVideos-x.maxVideos)/5),Math.floor((y.maxTotalVideoSeconds-x.maxTotalVideoSeconds)/300)),retro_captions:Number(y.captionsIncluded)-Number(x.captionsIncluded),retro_animation:Math.max(0,b-1)-Math.max(0,a-1),retro_narration:Number(b>=3)-Number(a>=3),retro_trailer:Number(b>=4)-Number(a>=4),retro_revision:y.revisionLimit-x.revisionLimit};
+ const number={retro_more_photos:Math.floor((y.maxPhotos-x.maxPhotos)/25),retro_more_videos:Math.min(Math.floor((y.maxVideos-x.maxVideos)/5),Math.floor((y.maxTotalVideoSeconds-x.maxTotalVideoSeconds)/300)),retro_captions:Number(y.captionsIncluded)-Number(x.captionsIncluded),retro_animation:Math.max(0,b-2)-Math.max(0,a-2),retro_narration:Number(b>=4)-Number(a>=4),retro_trailer:Number(b>=5)-Number(a>=5),retro_revision:y.revisionLimit-x.revisionLimit};
  return Math.max(0,number[code]||0);
 }
 export function retainedUpgradeExtras(family,old,next){
@@ -56,7 +56,7 @@ export async function quoteV3Change(db,ctx,s,input){
   if(s.production_status!=='ready'||!codes||codes.indexOf(old.product.code)<0||codes.indexOf(productCode)<=codes.indexOf(old.product.code)||target!==s.family)fail('Upgrade disponível apenas antes de iniciar a produção, para um pacote superior da mesma linha.',409);
  }else{
   if(ctx.services.some(x=>x.family===target))fail('Esta linha já foi contratada.',409);
-  if(target==='retrospectiva'&&ctx.services.some(x=>(x.snapshot.addons||[]).some(a=>/^retro_(070|100|150|200|250)$/.test(a.code))))fail('Já existe uma retrospectiva contratada como adicional.',409);
+  if(target==='retrospectiva'&&ctx.services.some(x=>(x.snapshot.addons||[]).some(a=>/^retro_(050|070|100|150|200|250)$/.test(a.code))))fail('Já existe uma retrospectiva contratada como adicional.',409);
  }
  const q=await quoteV3Cart(db,{items:[{productCode,variantCode,addonCodes:[]}],eventType:ctx.order.event_type,paymentMethod:'pix'},{includeSnapshots:true,requireSale:true});
  const line=q.items[0],snapshot=line.commercialSnapshot;

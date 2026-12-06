@@ -65,7 +65,7 @@ export async function quoteV3Cart(db, cart={}, {includeSnapshots=false,requireSa
     throw new V3CartValidationError('Descontos combinados ainda não estão disponíveis para carrinhos com vários serviços.','cart_promotion_pending');
   // Não cobrar a mesma retrospectiva como produto principal e adicional de convite.
   if(items.some(item=>item.family==='retrospectiva') &&
-    items.some(item=>item.addonCodes.some(code=>/^retro_(070|100|150|200|250)$/.test(code))))
+    items.some(item=>item.addonCodes.some(code=>/^retro_(050|070|100|150|200|250)$/.test(code))))
     throw new V3CartValidationError('Retrospectiva já selecionada como produto principal. Retire o adicional duplicado.','cart_duplicate_retrospective');
   if(cart.paymentMethod && !['pix','card'].includes(cart.paymentMethod))
     throw new V3CartValidationError('Método de pagamento inválido.');

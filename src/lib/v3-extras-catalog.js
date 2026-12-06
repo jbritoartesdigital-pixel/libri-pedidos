@@ -19,20 +19,17 @@ export const V3_EXTRAS=Object.freeze({
     extra('retro_more_videos','Mais 5 vídeos de até 1 minuto cada',3500,100,'Materiais'),
     extra('retro_long_video','Seleção e recorte de até 10 minutos de material bruto',4000,100,'Materiais'),
     extra('retro_photo_order','Organização de até 100 fotos',3500,100,'Materiais'),
-    extra('retro_animation','Animação temática exclusiva extra',4500,100,'Edição'),
-    extra('retro_narration','Narração personalizada',4000,100,'Edição',1),
     extra('retro_trailer','Trailer vertical para Stories',3500,100,'Edição',1),
-    extra('retro_captions','Legendas personalizadas',3000,100,'Edição',1),
-    extra('retro_revision','Rodada de revisão extra',3000,100,'Ajustes')
+    extra('retro_captions','Legendas personalizadas',2500,100,'Edição',1),
   ])
 });
-const retroRank=code=>['070','100','150','200','250'].indexOf(String(code).replace(/^retrospectiva_|^RETRO_/,''));
+const retroRank=code=>['050','070','100','150','200','250'].indexOf(String(code).replace(/^retrospectiva_|^RETRO_/,''));
 export function listV3Extras(family,productCode){
   if(family==='identidade_visual'&&!/^atelie_(essencia|encanto|universo)$/.test(productCode||''))return [];
   if(family==='retrospectiva'){
     const rank=retroRank(productCode);
     if(rank<0)return [];
-    return V3_EXTRAS.retrospectiva.filter(x=>!(rank>=1&&x.code==='retro_captions')&&!(rank>=3&&x.code==='retro_narration')&&!(rank>=4&&x.code==='retro_trailer'));
+    return V3_EXTRAS.retrospectiva.filter(x=>!(rank>=2&&x.code==='retro_captions')&&!(rank>=5&&x.code==='retro_trailer'));
   }
   return V3_EXTRAS[family]||[];
 }

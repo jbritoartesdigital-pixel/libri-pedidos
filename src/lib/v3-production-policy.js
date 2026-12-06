@@ -11,7 +11,7 @@ export function productionDaysForQuote(quote = {}) {
   const retrospectiveAddon = Array.isArray(quote?.addons) &&
     quote.addons.some(addon =>
       addon?.group === 'retrospectiva' ||
-      /^retro_(?:070|100|150|200|250)$/.test(String(addon?.code || '')) ||
+      /^retro_(?:050|070|100|150|200|250)$/.test(String(addon?.code || '')) ||
       Boolean(addon?.config?.retroPackageCode)
     );
   return atelie || retrospectiveMain || retrospectiveAddon

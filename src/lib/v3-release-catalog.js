@@ -1,6 +1,6 @@
 import {ATELIE_V41_APPROVED_CATALOG,ATELIE_V41_COMMON_TERMS} from './v3-atelie-v41-commercial-catalog.js';
 import {verifyAtelieRelease,atelieActivationStatements} from './v3-atelie-release.js';
-const retroSpecs=[['RETRO_070',14900,200,1,70,5,180,0],['RETRO_100',19900,300,1,100,10,300,1],['RETRO_150',26900,500,1,150,10,360,1],['RETRO_200',32900,700,2,200,10,480,1],['RETRO_250',39900,900,2,250,10,600,1]];
+const retroSpecs=[['RETRO_050',8900,200,1,50,5,180,0],['RETRO_070',11900,200,1,70,5,180,0],['RETRO_100',16900,300,1,100,7,300,1],['RETRO_150',23900,500,1,150,10,360,1],['RETRO_200',30900,700,2,200,10,480,1],['RETRO_250',37900,900,2,250,10,600,1]];
 const list=s=>JSON.parse(s);
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const fail=code=>{throw Error('Catálogo aprovado divergente: '+code+'. Nenhuma alteração automática autorizada.');};
@@ -10,7 +10,7 @@ const retroFields=['price_cents','points_units','revision_limit','scope_approved
 export async function activateApprovedV3Catalog(db,{apply=false}={}){
  const rowsA=(await db.prepare('SELECT * FROM v3_atelie_packages ORDER BY code').all()).results||[];
  const rowsR=(await db.prepare('SELECT * FROM v3_retrospective_packages ORDER BY code').all()).results||[];
- if(rowsA.length!==3||rowsR.length!==5)fail('quantidade de pacotes');
+ if(rowsA.length!==3||rowsR.length!==6)fail('quantidade de pacotes');
  const guards=[],writes=[];
  for(const row of rowsA){
   const spec=ATELIE_V41_APPROVED_CATALOG[row.code];
@@ -34,5 +34,5 @@ export async function activateApprovedV3Catalog(db,{apply=false}={}){
   const check=await activateApprovedV3Catalog(db);
   if(check.pending!==0)throw Error('Ativação não confirmada; não publicar Worker.');
  }
- return {atelie:3,retrospectivas:5,pending:apply?0:rowsA.filter(r=>!r.sale_enabled).length+rowsR.filter(r=>!r.sale_enabled).length,applied:apply};
+ return {atelie:3,retrospectivas:6,pending:apply?0:rowsA.filter(r=>!r.sale_enabled).length+rowsR.filter(r=>!r.sale_enabled).length,applied:apply};
 }

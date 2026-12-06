@@ -31,7 +31,7 @@ export async function listV3RetrospectivePackages(db,{admin=false}={}) {
 }
 
 export async function quoteV3Retrospective(db,item,{requireSale=false}={}){
-  const match=String(item.productCode||'').match(/^retrospectiva_(070|100|150|200|250)$/);
+  const match=String(item.productCode||'').match(/^retrospectiva_(050|070|100|150|200|250)$/);
   if(!match||item.variantCode!==item.productCode+'_default'||item.addonCodes?.length||item.comboCode)
     throw new Error('Pacote ou adicionais da retrospectiva inválidos.');
   const row=await db.prepare('SELECT * FROM v3_retrospective_packages WHERE code=?').bind('RETRO_'+match[1]).first();

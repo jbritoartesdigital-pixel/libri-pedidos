@@ -563,3 +563,7 @@ html .v97-checkout .v3-term-row label{padding-top:2px;font-size:12px;align-items
 html .v97-checkout #v3-unified-checkout>fieldset{padding-bottom:0!important}
 html .v97-checkout .v3-action-row{margin-top:2px;padding-top:2px;gap:5px}
 @media(max-width:699px){html body .v3-stage-cart .v105-cart-layout{gap:5px}html body .v3-stage-cart .v105-cart-item{padding:8px;gap:4px}html body .v3-stage-cart .v3-cart-scroll{padding-bottom:0}}
+
+/* Seis pacotes: preservar os alvos de toque e o acesso às opções em telas baixas. */
+.v3-stage-unready .v3-stage-body{overflow-y:auto;min-height:0}
+@media(max-width:600px){html .v101-retro-row{padding-block:2px;min-height:48px}html .v101-retro-list{gap:4px}html .v101-retro-copy strong{font-size:17px}}

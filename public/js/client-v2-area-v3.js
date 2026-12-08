@@ -10,6 +10,9 @@ function safeWhatsApp(value){try{const u=new URL(value);return u.protocol==='htt
 function safePayment(value){try{const u=new URL(value);return u.protocol==='https:'&&/(^|\.)mercadopago\.com(\.br)?$/.test(u.hostname)?u.href:null;}catch{return null;}}
 export function renderMomentsUpgrades(area){
   if(area.locked||area.cancellation)return '';
+  if((area.supplements||[]).some(x=>x.kind==='moments_upgrade'&&['offered','accepted','payment_pending','review'].includes(x.status)))return '';
+  const automatic=area.automaticMomentsUpgrades||[];
+  if(automatic.length)return '<section class="card v3-client-service" data-moments-upgrades><h3>Amplie seu álbum da festa</h3><p>Pague apenas a diferença. A ampliação é aplicada após a confirmação do pagamento.</p>'+automatic.map(x=>'<article><p><strong>Até '+esc(x.photoLimit)+' fotos · '+esc(x.availabilityDays)+' dias</strong></p><button type="button" class="btn primary" data-moments-buy="'+esc(x.code)+'" data-method="pix">Pix · '+money(x.differenceCents)+'</button> <button type="button" class="btn secondary" data-moments-buy="'+esc(x.code)+'" data-method="card">Cartão · '+money(x.cardTotalCents)+'</button></article>').join('')+'</section>';
   const options=(area.momentsUpgrades||[]).filter(x=>safeWhatsApp(x.requestUrl));
   if(!options.length)return '';
   return '<section class="card v3-client-service" data-moments-upgrades><h3>Amplie seu álbum da festa</h3><p>Mais espaço para guardar os registros dos convidados. Pague apenas a diferença do plano contratado.</p>'+options.map(x=>'<article><p><strong>Até '+esc(x.photoLimit)+' fotos · '+esc(x.availabilityDays)+' dias</strong></p><p>Diferença: '+money(x.differenceCents)+'</p><a class="btn secondary" href="'+esc(safeWhatsApp(x.requestUrl))+'" target="_blank" rel="noopener noreferrer">Solicitar ampliação</a></article>').join('')+'<small>O valor e a disponibilidade serão confirmados pela Libri antes da cobrança. A solicitação não altera seu álbum automaticamente.</small></section>';
@@ -188,11 +191,25 @@ export async function startV3CustomerArea(root,{token,initial,api}){
   function supplementHtml(s){
     const offers=(area.supplements||[]).filter(x=>x.family===s.family);
     const statuses={offered:'Aguardando sua decisão',accepted:'Proposta aceita',declined:'Recusada',cancelled:'Cancelada',payment_pending:'Pagamento pendente',paid:'Pago',review:'Em conferência'};
-    return offers.map(x=>'<section class="card"><h4>'+esc(x.kind==='upgrade'?'Upgrade de pacote':x.kind==='new_service'?'Novo serviço':'Proposta complementar')+'</h4><p>'+esc(statuses[x.status]||'Em acompanhamento')+'</p>'+x.items.map(i=>'<p>'+esc(i.quantity)+' × '+esc(i.name)+' · '+money(i.totalCents)+'</p>').join('')+(x.note?'<p>'+esc(x.note)+'</p>':'')+(x.cardFeeCents?'<p>Taxa de cartão: '+money(x.cardFeeCents)+'</p>':'')+'<p><strong>Total adicional: '+money(x.totalCents)+'</strong> · '+(x.paymentMethod==='pix'?'Pix integral':'Cartão integral')+'</p><p>O pedido original permanece inalterado até pagamento confirmado e conferência da agenda.</p>'+
+    return offers.map(x=>'<section class="card"><h4>'+esc(x.kind==='moments_upgrade'?'Ampliação do álbum':x.kind==='upgrade'?'Upgrade de pacote':x.kind==='new_service'?'Novo serviço':'Proposta complementar')+'</h4><p>'+esc(statuses[x.status]||'Em acompanhamento')+'</p>'+x.items.map(i=>'<p>'+esc(i.quantity)+' × '+esc(i.name)+' · '+money(i.totalCents)+'</p>').join('')+(x.note?'<p>'+esc(x.note)+'</p>':'')+(x.cardFeeCents?'<p>Taxa de cartão: '+money(x.cardFeeCents)+'</p>':'')+'<p><strong>Total adicional: '+money(x.totalCents)+'</strong> · '+(x.paymentMethod==='pix'?'Pix integral':'Cartão integral')+'</p><p>O pedido original permanece inalterado até pagamento confirmado e conferência da agenda.</p>'+
       (x.absorbed?.length?'<p>Extras já contratados incorporados ao pacote: '+x.absorbed.map(i=>esc(i.quantity+' × '+i.name)).join(', ')+'</p>':'')+
       (x.deliveryWindow?'<p>Previsão do novo serviço: '+day(x.deliveryWindow.start)+' a '+day(x.deliveryWindow.end)+'. Prazo final confirmado após briefing e materiais completos.</p>':'')+
       (x.terms?'<details><summary>Condições da nova contratação</summary><p style="white-space:pre-wrap">'+esc(x.terms.generalBody)+'</p>'+(x.terms.specificBody?'<p style="white-space:pre-wrap">'+esc(x.terms.specificBody)+'</p>':'')+'</details>'+(x.status==='offered'?'<label><input type="checkbox" data-change-terms="'+x.id+'"> Li e aceito as condições desta proposta.</label>':''):'')+
       (x.status==='offered'?'<div class="grid two"><button type="button" class="btn primary" data-v3-supplement="accept" data-id="'+x.id+'" '+(busy?'disabled':'')+'>Aceitar proposta</button><button type="button" class="btn secondary" data-v3-supplement="decline" data-id="'+x.id+'" '+(busy?'disabled':'')+'>Recusar</button></div>':'')+supplementPaymentHtml(x)+'</section>').join('');
+  }
+  async function createAlbumUpgrade(code,method){
+    if(busy||!await flushDrafts()||busy)return;
+    const option=(area.automaticMomentsUpgrades||[]).find(x=>x.code===code);
+    if(!option||!['pix','card'].includes(method))return;
+    const expectedTotalCents=method==='pix'?option.differenceCents:option.cardTotalCents;
+    if(!window.confirm('Confirma a ampliação para até '+option.photoLimit+' fotos e '+option.availabilityDays+' dias por '+money(expectedTotalCents)+'? O pagamento será gerado somente na próxima etapa.'))return;
+    busy=true;error='';notice='';active='summary';render();
+    try{
+      const requestKey=Array.from(crypto.getRandomValues(new Uint8Array(18)),b=>b.toString(16).padStart(2,'0')).join('');
+      const r=await api('/api/v2/customer-area/'+encodeURIComponent(token)+'/v3/moments-upgrade',{method:'POST',body:JSON.stringify({code,paymentMethod:method,expectedTotalCents,requestKey,confirmed:true})});
+      area=r.briefing;notice='Ampliação confirmada. Confira a opção de pagamento.';
+    }catch(e){error=e.message;try{area=(await api(endpoint)).briefing;}catch{}}
+    finally{busy=false;render();}
   }
   async function supplementPaymentAction(id,action){
     if(busy||!await flushDrafts()||busy)return;
@@ -402,6 +419,7 @@ export async function startV3CustomerArea(root,{token,initial,api}){
     const sign=e.target.closest('[data-v3-sign-contract]');if(sign&&!busy){const id=sign.dataset.v3SignContract,name=root.querySelector('[data-contract-name="'+id+'"]')?.value.trim();if(!name||!confirm('Confirma que leu e aceita este contrato?'))return;busy=true;sign.disabled=true;try{await api(contractEndpoint+'/'+id+'/sign',{method:'POST',body:JSON.stringify({accepted:true,signerName:name})});notice='Contrato assinado ✓';await loadContracts();}catch(e){error=e.message;}finally{busy=false;render();}return;}
     const id=e.target.closest('[data-v3-delete]')?.dataset.v3Delete;
     if(id&&!busy&&window.confirm('Remover esta imagem?')){await fileAction({id});return;}
+    const album=e.target.closest('[data-moments-buy]');if(album&&!busy){await createAlbumUpgrade(album.dataset.momentsBuy,album.dataset.method);return;}
     const supplement=e.target.closest('[data-v3-supplement]');if(supplement&&!busy){const a=supplement.dataset.v3Supplement;await (['pay','renew','verify'].includes(a)?supplementPaymentAction(supplement.dataset.id,a):decideSupplement(supplement.dataset.id,a));return;}
     const prod=e.target.closest('[data-v3-production]');if(prod&&!busy){await productionAction(prod.dataset.family,prod.dataset.v3Production);return;}
     const action=e.target.closest('[data-v3-action]')?.dataset.v3Action;

@@ -1,4 +1,4 @@
-import {linkedV3MomentsOptions,linkV3MomentsAlbum,createV3MomentsUpgrade} from '../lib/v3-moments-upgrade.js';
+import {momentsEnabled,linkedV3MomentsOptions,linkV3MomentsAlbum,createV3MomentsUpgrade} from '../lib/v3-moments-upgrade.js';
 import {changeV3AdminLifecycle} from '../lib/v3-admin-lifecycle.js';
 import {contextV3Briefing} from '../lib/v3-modular-briefing.js';
 import {handleAdminContractsV2Api} from './admin-contracts-v2.js';
@@ -273,7 +273,7 @@ export async function handleAdminBriefingV3Api(request,env,url){
   try{
     const row=await env.DB.prepare(`SELECT o.id,o.public_token FROM v2_orders o JOIN v3_order_checkout_snapshots s ON s.order_id=o.id WHERE o.order_code=?`).bind(match[1]).first();
     if(!row)return fail('Pedido V3 não encontrado.',404);
-    if(request.method==='GET'&&!match[2]&&!match[3]&&!match[4])return json({ok:true,briefing:await getV3AdminBriefing(env.DB,row.public_token)});
+    if(request.method==='GET'&&!match[2]&&!match[3]&&!match[4])return json({ok:true,briefing:{...await getV3AdminBriefing(env.DB,row.public_token),momentsLinkEnabled:momentsEnabled(env)}});
     if(request.method==='POST'&&match[2]){
       const receipt=await recordV3RetroMaterialReceipt(env.DB,row.id,await boundedJson(request));
       return json({ok:true,receipt,briefing:await getV3AdminBriefing(env.DB,row.public_token)});

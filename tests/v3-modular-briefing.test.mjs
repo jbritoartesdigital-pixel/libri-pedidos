@@ -6,11 +6,11 @@ import {quoteV3Cart} from '../src/lib/v3-cart-quote.js';
 import {createV3OrderRecords} from '../src/lib/v3-order-records.js';
 import {previewV3CartDelivery} from '../src/lib/v3-cart-delivery.js';
 
-async function setup(){
+async function setup(inviteAddons=[]){
   const db=database();
   await setAtelieSaleStatus(db,'essencia',true);
   const customerId=Number(db.sqlite.prepare("INSERT INTO v2_customers(name,whatsapp) VALUES('Teste','5561999999999')").run().lastInsertRowid);
-  const items=[{productCode:'interactive_essential',variantCode:'interactive_essential_default',addonCodes:[]},
+  const items=[{productCode:'interactive_essential',variantCode:'interactive_essential_default',addonCodes:inviteAddons},
     {productCode:'atelie_essencia',variantCode:'atelie_essencia_default',addonCodes:[]}];
   const eventDate=day(65);
   const preview=await previewV3CartDelivery(db,{items,eventType:'birthday',eventDate,paymentMethod:'pix'});
@@ -1285,4 +1285,46 @@ test('Pix de entrada manual libera módulos e permite registrar o saldo sem acei
  assert.equal(db.sqlite.prepare('SELECT COUNT(*) n FROM v2_order_terms_acceptances WHERE order_id=?').get(id).n,0);
  await recordV3AdminBalance(env,order.orderCode,{confirmed:true,requestKey:'e'.repeat(36),amountCents:q.balanceCents,paidDate,note:'Pix conferido'});
  brief=await getV3ModularBriefing(db,token);assert.equal(brief.payment.fullyPaid,true);assert.equal(mp.posts,0);
+});
+
+import {createV3MomentsUpgrade,linkedV3MomentsOptions,linkV3MomentsAlbum} from '../src/lib/v3-moments-upgrade.js';
+test('linked album upgrade charges only the difference after delivery without changing original payment or production',async t=>{
+ const {db,input}=await setup(['moments_festa']),mp=providerMock(t);
+ const order=await createV3OrderRecords(db,input),request=new Request('https://test/internal-v3');
+ let plan='festa',linked=false,applications=0;
+ const env={DB:db,MERCADO_PAGO_ACCESS_TOKEN:'TEST-token',LIBRI_V3_SUPPLEMENT_PAYMENT_ENABLED:'true',LIBRI_MOMENTS_UPGRADES_ENABLED:'true',MOMENTS_ALBUMS:{
+  async getLinkedAlbum(code){assert.equal(code,'LIBRI-9000');return linked?{ok:true,plan,eventDate:input.body.eventDate}:{ok:false};},
+  async linkAlbum(args){assert.equal(args.orderCode,'LIBRI-9000');assert.equal(args.eventDate,input.body.eventDate);assert.equal(args.plan,'festa');linked=true;return {ok:true};},
+  async applyAlbumUpgrade(args){assert.equal(args.orderCode,'LIBRI-9000');assert.equal(args.fromPlan,'festa');assert.equal(args.targetPlan,'premium');assert.match(args.receiptId,/^SUP-/);applications++;plan='premium';return {ok:true};}
+ }};
+ const original=await prepareV3Payment(request,env,order.orderId);
+ mp.approve(original.providerOrderId);await syncMercadoPagoOrder(env,original.providerOrderId);
+ const token=order.publicToken,family='convite';
+ db.sqlite.prepare("UPDATE v3_order_services SET production_status='delivered' WHERE order_id=? AND family=?").run(order.orderId,family);
+ const service=()=>db.sqlite.prepare("SELECT * FROM v3_order_services WHERE order_id=? AND family=?").get(order.orderId,family);
+ const before=service();
+ assert.deepEqual(await linkedV3MomentsOptions(env,token),[]);
+ await linkV3MomentsAlbum(env,token,{eventId:'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa',confirmed:true});
+ const options=await linkedV3MomentsOptions(env,token);
+ const chosen=options.find(x=>x.code==='moments_premium');assert.ok(chosen);
+ const inputUpgrade={code:chosen.code,paymentMethod:'pix',requestKey:'e'.repeat(36),expectedTotalCents:chosen.differenceCents,confirmed:true};
+ await assert.rejects(createV3MomentsUpgrade(env,token,{...inputUpgrade,expectedTotalCents:1}),/valor mudou/);
+ const offer=await createV3MomentsUpgrade(env,token,inputUpgrade);
+ assert.equal((await createV3MomentsUpgrade(env,token,inputUpgrade)).id,offer.id);
+ assert.equal(applications,0);
+ const pay=await startV3SupplementPayment(request,env,token,family,offer.id);assert.equal(pay.status,'pending');
+ const attempt=db.sqlite.prepare('SELECT * FROM v3_supplement_payments').get();
+ assert.equal(Number(JSON.parse(attempt.request_json).total_amount)*100,chosen.differenceCents);
+ assert.equal(applications,0);
+ mp.approve(attempt.provider_order_id);
+ assert.equal((await syncV3SupplementPayment(env,attempt.provider_order_id)).applied,true);
+ assert.equal((await syncV3SupplementPayment(env,attempt.provider_order_id)).alreadyApplied,true);
+ assert.equal(applications,1);
+ assert.equal(service().production_status,'delivered');assert.equal(service().points_units,before.points_units);
+ assert.equal(service().commercial_snapshot_json,before.commercial_snapshot_json);
+ const scope=JSON.parse(service().effective_snapshot_json);
+ assert.equal(scope.addons.some(x=>x.code==='moments_festa'),false);
+ assert.equal(scope.addons.some(x=>x.code==='moments_premium'),true);
+ assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS n FROM v2_payments WHERE order_id=?').get(order.orderId).n,1);
+ assert.equal((await linkedV3MomentsOptions(env,token))[0].code,'moments_exclusive');
 });

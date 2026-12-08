@@ -11,3 +11,5 @@ O catálogo de complementos V3 não pode oferecer um segundo álbum integral par
 
 ## Implementação e ordem de liberação
 A integração RPC está na PR Moments #56; a PR Pedidos #192 inclui vínculo administrativo explícito, Pix/cartão, cobrança da diferença por meio do fluxo de complementos existente e aplicação idempotente após pagamento. Não reabre produção nem ocupa agenda. A flag LIBRI_MOMENTS_UPGRADES_ENABLED permanece false até confirmar implantação do schema aditivo e do Worker Moments, validação do binding e dos testes integrados. Na sequência, habilitar a flag e verificar leitura sem criar cobranças ou vincular álbuns reais sem conferir identidade. O fluxo de solicitação via WhatsApp é o fallback enquanto não houver vínculo confirmado. Não publicar ambos em ordem inversa.
+
+A publicação solicitada em 08/12 autoriza habilitar o checkout de ampliação para álbuns previamente vinculados e conferidos. A flag na branch de release está true; não incorporar à main antes do deploy do Moments e do CI final do Pedidos. Sem vínculo válido, não há cobrança automática.

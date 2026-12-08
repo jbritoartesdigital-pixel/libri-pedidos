@@ -1,3 +1,5 @@
+import {momentsUpgradeOptions} from './moments-upgrade-quote.js';
+import {loadV2Catalog} from './v2-catalog.js';
 import {getV3Cancellation} from './v3-paid-cancellation.js';
 import {pendingV3Revision} from './v3-order-revisions.js';
 import {originalV3FinancialState} from './v3-admin-payment-policy.js';
@@ -61,6 +63,12 @@ export async function getV3ModularBriefing(db,token){
   }
   const setting=await db.prepare("SELECT value FROM v2_settings WHERE key='libri_whatsapp'").first();
   const phone=String(setting?.value||'').replace(/\D/g,'');
+  // Private, paid orders only. A request is not a payment or album entitlement.
+  const albumService=services.find(s=>s.family==='convite'&&s.production_status!=='cancelled');
+  const momentsUpgrades=(!order.archived_at&&finance?.fullyPaid===true&&albumService&&/^\d{10,15}$/.test(phone))
+    ? momentsUpgradeOptions(albumService.snapshot.addons||[],(await loadV2Catalog(db)).addons).map(option=>({
+      ...option,requestUrl:'https://wa.me/'+phone+'?text='+encodeURIComponent('Olá, Libri! Quero ampliar o álbum do pedido '+order.order_code+' para '+option.photoLimit+' fotos e '+option.availabilityDays+' dias. Podem confirmar a diferença e enviar a cobrança?')
+    })) : [];
   const allSent=services.length>0&&services.every(s=>s.briefing_status==='completed');
   const briefingWhatsappUrl=allSent&&/^\d{10,15}$/.test(phone)?'https://wa.me/'+phone+'?text='+encodeURIComponent('Oi, Ju! 💛 Finalizei o preenchimento dos dados do pedido '+order.order_code+', de '+order.honoree_display_name+'. Já enviei o briefing pelo portal da Libri.'):null;
   const retro=modules.find(m=>m.module==='retrospectiva');
@@ -70,7 +78,7 @@ export async function getV3ModularBriefing(db,token){
     retro.receipt=await db.prepare('SELECT photo_count AS photoCount,video_count AS videoCount,video_durations_json AS videoDurationsJson,raw_video_seconds AS rawVideoSeconds,received_at AS receivedAt,complete_at AS completeAt FROM v3_retro_material_receipts WHERE order_id=?').bind(order.id).first();
   }
   const schemaContext={order:{event_type:order.event_type,honoree_display_name:order.honoree_display_name,event_date:order.event_date},services:services.map(s=>({family:s.family,product_code:s.product_code,origin_supplement_id:!!s.origin_supplement_id,snapshot:{product:{code:s.snapshot.product.code,name:s.snapshot.product.name},addons:(s.snapshot.addons||[]).map(a=>({code:a.code,name:a.name})),variant:{config:s.family==='identidade_visual'?{atelie:{contractedApplications:s.snapshot.variant?.config?.atelie?.contractedApplications||[],includedMascotPoses:s.snapshot.variant?.config?.atelie?.includedMascotPoses}}:s.family==='retrospectiva'?{retrospective:s.snapshot.variant?.config?.retrospective}:{}},v3Extras:(s.snapshot.v3Extras||[]).map(x=>({code:x.code,quantity:x.quantity})),blackLibri:s.snapshot.blackLibri?.gift?{gift:{name:s.snapshot.blackLibri.gift.name,config:{giftOnly:s.snapshot.blackLibri.gift.config?.giftOnly,blackLibriPrizeCode:s.snapshot.blackLibri.gift.config?.blackLibriPrizeCode}}}:null}}))};
-  return {...base,modules,schemaContext,briefingWhatsappUrl,supplements:await listV3Supplements(db,order.id),financial:await getV3SupplementTotals(db,order.id,order.total_cents)};
+  return {...base,modules,schemaContext,briefingWhatsappUrl,momentsUpgrades,supplements:await listV3Supplements(db,order.id),financial:await getV3SupplementTotals(db,order.id,order.total_cents)};
 }
 function normalizeField(f,value){
   if(!filled(value))return f.type==='multi_choice'?[]:'';

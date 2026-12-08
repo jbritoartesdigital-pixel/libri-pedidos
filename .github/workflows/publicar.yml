@@ -378,7 +378,8 @@ jobs:
           NODE
 
       - name: Verificar Álbum da Festa publicado sem criar pedidos
-        if: ${{ !inputs.preflight_only && github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release: libri-pedidos-v3-integral album-festa 20261208') }}
+        if: >-
+          ${{ !inputs.preflight_only && github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release: libri-pedidos-v3-integral album-festa 20261208') }}
         run: |
           node --input-type=module <<'NODE'
           import assert from 'node:assert/strict';

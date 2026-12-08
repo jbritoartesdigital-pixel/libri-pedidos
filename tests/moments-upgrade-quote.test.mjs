@@ -1,0 +1,22 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {database} from './helpers.mjs';
+import {loadV2Catalog} from '../src/lib/v2-catalog.js';
+import {momentsUpgradeOptions} from '../src/lib/moments-upgrade-quote.js';
+import {supplementCatalog} from '../src/lib/v3-service-supplements.js';
+test('private upgrade preview credits the contracted album and never charges its full price again',async()=>{
+ const db=database(),{addons}=await loadV2Catalog(db);
+ const festa=addons.find(x=>x.code==='moments_festa'),premium=addons.find(x=>x.code==='moments_premium'),exclusive=addons.find(x=>x.code==='moments_exclusive');
+ const options=momentsUpgradeOptions([festa],addons);
+ assert.deepEqual(options.map(x=>x.code),['moments_premium','moments_exclusive']);
+ assert.deepEqual(options.map(x=>x.differenceCents),[premium.priceCents-festa.priceCents,exclusive.priceCents-festa.priceCents]);
+ assert.deepEqual(options.map(x=>x.photoLimit),[400,700]);
+ assert.deepEqual(options.map(x=>x.availabilityDays),[60,90]);
+ assert.equal(momentsUpgradeOptions([premium],addons)[0].differenceCents,exclusive.priceCents-premium.priceCents);
+ assert.deepEqual(momentsUpgradeOptions([exclusive],addons),[]);
+ assert.deepEqual(momentsUpgradeOptions([festa,premium],addons),[]);
+ assert.deepEqual(momentsUpgradeOptions([{...festa,config:{...festa.config,giftOnly:true}}],addons),[]);
+ assert.deepEqual(momentsUpgradeOptions([festa,{code:'moments_extra_100'}],addons),[]);
+ const current={family:'convite',production_status:'ready',snapshot:{addons:[festa]}};
+ assert.equal((await supplementCatalog(db,current)).some(x=>/^moments_(festa|premium|exclusive)$/.test(x.code)),false);
+});

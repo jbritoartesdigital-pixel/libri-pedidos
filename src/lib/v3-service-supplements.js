@@ -28,7 +28,9 @@ export async function supplementCatalog(db,s){
  if(s.family==='convite'){
    if(!['pending','ready'].includes(s.production_status))return [];
    const rows=(await db.prepare("SELECT code,name,price_cents,points_units FROM v2_addons WHERE active=1 AND price_cents>0 ORDER BY sort_order,code").all()).results||[];
-   return rows.filter(x=>!bought.has(x.code)&&!/^retro_|^moments_extra_/.test(x.code)).map(x=>({code:x.code,name:x.name,priceCents:x.price_cents,pointsUnits:x.points_units,maxQuantity:1}));
+   const ownsAlbum=[...bought.keys()].some(code=>/^moments_(festa|premium|exclusive)$/.test(code));
+   // An upgrade is not an independent add-on: never charge a second full album.
+   return rows.filter(x=>!bought.has(x.code)&&!/^retro_|^moments_extra_/.test(x.code)&&!(ownsAlbum&&/^moments_(festa|premium|exclusive)$/.test(x.code))).map(x=>({code:x.code,name:x.name,priceCents:x.price_cents,pointsUnits:x.points_units,maxQuantity:1}));
  }
  return listV3Extras(s.family,s.product_code).filter(x=>['pending','ready'].includes(s.production_status)||x.code.endsWith('_revision')&&s.production_status==='adjustments').map(x=>({...x,maxQuantity:x.maxQuantity-(bought.get(x.code)||0)})).filter(x=>x.maxQuantity>0);
 }

@@ -1,0 +1,32 @@
+name: Verificar álbum público em produção
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/verify-album-production.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Consultar catálogo real sem pedidos ou cobranças
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          const base='https://pedidos.libriconvites.com.br';
+          const results=[];
+          for(const path of ['/api/v2/catalog','/api/v2/catalog?verify='+Date.now()]){
+            const r=await fetch(base+path,{headers:{'cache-control':'no-cache'},signal:AbortSignal.timeout(20000)});
+            assert.equal(r.status,200);
+            const {catalog}=await r.json();
+            const albums=catalog.addons.filter(a=>a.code.startsWith('moments_')).map(a=>({code:a.code,priceCents:a.priceCents}));
+            console.log(JSON.stringify({path,albums,cache:r.headers.get('cf-cache-status'),age:r.headers.get('age'),ray:r.headers.get('cf-ray')}));
+            results.push(albums.map(a=>a.code));
+          }
+          for(const result of results)assert.deepEqual(result,['moments_festa']);
+          NODE

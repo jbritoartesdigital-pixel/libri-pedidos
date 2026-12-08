@@ -68,7 +68,7 @@ export async function listV3Supplements(db,orderId){
  return rows.map(r=>{
   const fresh=r.production_version===r.base_production_version&&r.current_snapshot===r.base_snapshot_json;
   const q=parse(r.offer_json);
-  const eligible=q.kind==='new_service'?!!q.deliveryWindow&&!contracted.has(q.targetFamily):fresh&&!!r.scheduled_at&&!!r.delivery_end&&(r.production_status==='ready'||r.production_status==='adjustments'&&parse(r.offer_json).items.every(x=>x.code.endsWith('_revision')));
+  const eligible=q.kind==='new_service'?!!q.deliveryWindow&&!contracted.has(q.targetFamily):q.kind==='moments_upgrade'?fresh&&r.production_status!=='cancelled':fresh&&!!r.scheduled_at&&!!r.delivery_end&&(r.production_status==='ready'||r.production_status==='adjustments'&&parse(r.offer_json).items.every(x=>x.code.endsWith('_revision')));
   const live=r.attempt_status==='pending'&&Date.parse(r.expires_at)>Date.now()&&r.status==='payment_pending';
   const retry=r.attempt_status==='creating'&&Date.parse(r.expires_at)>Date.now()&&r.status==='payment_pending';
   const renew=['expired','cancelled','rejected'].includes(r.attempt_status)&&r.status==='accepted';

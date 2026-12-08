@@ -45,6 +45,8 @@
     ]
   },
 
+  "services": [{"binding":"MOMENTS_ALBUMS","service":"libri-moments","entrypoint":"PedidosAlbumService"}],
+
   "ratelimits": [
     {"name":"FUNNEL_RATE_LIMIT","namespace_id":"20261124043","simple":{"limit":120,"period":60}}
   ],

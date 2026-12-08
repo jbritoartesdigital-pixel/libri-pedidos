@@ -8,3 +8,6 @@ O catálogo de complementos V3 não pode oferecer um segundo álbum integral par
 - Criar vínculo administrativo explícito, autorização privada e fluxo de pagamento independente da produção, com reconciliação idempotente.
 - Somente após pagamento verificado: aplicar aumento monotônico de plano, limite e período no evento vinculado, preservando fotos e benefícios anteriores. Falhas devem ficar em reconciliação, sem nova cobrança.
 - Validar V2/V3, carrinhos anteriores, pagamento, eventos expirados, concorrência e reembolso. Não habilitar checkout privado antes disso.
+
+## Implementação e ordem de liberação
+A integração RPC está na PR Moments #56; a PR Pedidos #192 inclui vínculo administrativo explícito, Pix/cartão, cobrança da diferença por meio do fluxo de complementos existente e aplicação idempotente após pagamento. Não reabre produção nem ocupa agenda. A flag LIBRI_MOMENTS_UPGRADES_ENABLED permanece false até confirmar implantação do schema aditivo e do Worker Moments, validação do binding e dos testes integrados. Na sequência, habilitar a flag e verificar leitura sem criar cobranças ou vincular álbuns reais sem conferir identidade. O fluxo de solicitação via WhatsApp é o fallback enquanto não houver vínculo confirmado. Não publicar ambos em ordem inversa.

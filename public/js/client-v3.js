@@ -401,8 +401,8 @@ function priceBar() {
 }
 function renderExtras(){
  const groups=availableGroups();
- const short={save_the_date:'Avise a data com antecedência.',reminder:'Lembre seus convidados perto da festa.',confirmation:'Receba as confirmações dos convidados em um painel.',moments:'Fotos dos convidados reunidas em um álbum digital. Inclui filtro.',filter:'Um filtro de fotos com o tema da festa.'};
- const cardNames={confirmation:'Formulário de confirmação',filter:'Filtro personalizado',moments:'Álbum de fotos'};
+ const short={save_the_date:'Avise a data com antecedência.',reminder:'Lembre seus convidados perto da festa.',confirmation:'Receba as confirmações dos convidados em um painel.',moments:'Fotos dos convidados reunidas em um álbum digital. Inclui filtro. Você poderá ampliar na área da cliente.',filter:'Um filtro de fotos com o tema da festa.'};
+ const cardNames={confirmation:'Formulário de confirmação',filter:'Filtro personalizado',moments:'Álbum da Festa'};
  const cards=groups.map(g=>{
   const selected=selectedAddons().filter(a=>a.group===g[0]);
   const price=selected.reduce((n,a)=>n+Number(a.priceCents),0);

@@ -1,3 +1,4 @@
+import {verifyLinkedAlbumForCharge,applyPaidMomentsUpgrade,applyMomentsSnapshot} from './v3-moments-upgrade.js';
 import {reconcileV3SupplementFinance} from './v3-supplement-finance.js';
 import {remainingV3Capacity} from './v3-service-agenda.js';
 import {contextV3Briefing} from './v3-modular-briefing.js';
@@ -31,6 +32,7 @@ function ensureEligible(s,o,ctx){
   return;
  }
  if(!snapshotMatches(s,o))fail('A produção mudou. Solicite uma nova proposta.');
+ if(q.kind==='moments_upgrade'){if(ctx.finance?.fullyPaid!==true||s.family!=='convite'||s.production_status==='cancelled'||o.points_units!==0)fail('Ampliação indisponível.');return;}
  if(s.production_status!=='ready'&&!(s.production_status==='adjustments'&&revisionOnly(o)))fail('Confirme a agenda e a etapa do serviço antes de cobrar o adicional.');
  if(!s.delivery_end||!s.scheduled_at)fail('O serviço precisa ter uma janela de entrega confirmada.');
 }
@@ -43,6 +45,7 @@ function safeUrl(value){
 async function plan(db,ctx,s,offer){
  // Keep the promised service window; never extend the date silently.
  const q=JSON.parse(offer.offer_json),newService=q.kind==='new_service';
+ if(q.kind==='moments_upgrade')return {alloc:[],capacity:0,settings:await loadV2Settings(db)};
  const now=today(),end=newService?q.deliveryWindow.end:s.delivery_end;
  const workStart=newService&&q.productionDays===0?q.deliveryWindow.start:nextDay(now);
  const workEnd=newService&&q.productionDays>0?new Date(Date.parse(q.deliveryWindow.start+'T12:00:00Z')-86400000).toISOString().slice(0,10):end;
@@ -84,6 +87,8 @@ export async function startV3SupplementPayment(request,env,token,family,id,{rene
   if(p&&terminal.includes(p.status)&&!renew)fail('Confirme a renovação da cobrança anterior.');
   if(!['accepted','payment_pending'].includes(offer.status))fail('A proposta não está disponível para pagamento.');
   ensureEligible(s,offer,ctx);
+  const upgrade=JSON.parse(offer.offer_json);
+  if(upgrade.kind==='moments_upgrade')await verifyLinkedAlbumForCharge(env,ctx,upgrade);
   if(!p||terminal.includes(p.status)){
    const a=await plan(db,ctx,s,offer);
    const key=crypto.randomUUID(),hold='supplement_'+key,reference='SUP-'+key,at=stamp(),until=new Date(Date.now()+Math.min(180,Math.max(5,v2IntSetting(a.settings,'mercado_pago_order_expiry_minutes',25)))*60000).toISOString();
@@ -115,6 +120,7 @@ export async function startV3SupplementPayment(request,env,token,family,id,{rene
 function effectiveScope(s,offer){
  const snapshot=JSON.parse(baseSnapshot(s)),q=JSON.parse(offer.offer_json);
  if(q.kind==='upgrade'||q.kind==='new_service')return q.targetSnapshot;
+ if(q.kind==='moments_upgrade')return applyMomentsSnapshot(snapshot,q);
  if(s.family==='convite')snapshot.addons=[...(snapshot.addons||[]),...q.items];
  else{
   const extras=[...(snapshot.v3Extras||[])];
@@ -167,7 +173,12 @@ export async function syncV3SupplementPayment(env,providerOrderId){
    const valid=eligible&&hold?.status==='active'&&allocations.reduce((n,r)=>n+r.points_units,0)===offer.points_units&&allocations.every(r=>r.day>=today()&&r.day<=end);
    const review=async()=>{await db.batch([db.prepare("UPDATE v3_supplement_payments SET status='review',paid_at=COALESCE(paid_at,?),updated_at=? WHERE id=?").bind(at,at,p.id),db.prepare("UPDATE v3_service_supplements SET status='review',updated_at=? WHERE id=?").bind(at,offer.id)]);return {found:true,status:'review',needsReview:true};};
    if(!valid)return review();
-   const snapshot=effectiveScope(s,offer),reopen=!newService&&s.production_status==='ready';
+   const snapshot=effectiveScope(s,offer),reopen=!newService&&q.kind!=='moments_upgrade'&&s.production_status==='ready';
+   // Provider identity, amount and approved status were checked above. RPC is idempotent on reconciliation retries.
+   if(q.kind==='moments_upgrade'){
+     const applied=await applyPaidMomentsUpgrade(env,ctx,q,p.external_reference);
+     if(!applied?.ok)return review();
+   }
    const statements=[
     db.prepare("UPDATE v2_checkout_holds SET status='converted',updated_at=? WHERE id=? AND status='active'").bind(at,p.hold_id),
     ...(newService?[db.prepare(`INSERT INTO v3_order_services(order_id,family,product_code,variant_code,gross_cents,discount_cents,total_cents,points_units,production_days,commercial_snapshot_json,briefing_status,production_status,origin_supplement_id)

@@ -1,3 +1,4 @@
+import {restrictPublicMomentsCatalog,containsPrivateMomentsAddon,PRIVATE_MOMENTS_MESSAGE} from '../lib/public-moments-catalog.js';
 import {safeLinkStoreOrder} from '../lib/v3-store-funnel.js';
 import {syncV3SupplementPayment} from '../lib/v3-supplement-payment.js';
 import {
@@ -516,7 +517,7 @@ export async function handlePublicV2Api(
     catalog.products=catalog.products.filter(p=>!p.code.startsWith('atelie_'));
     return json({
       ok: true,
-      catalog,
+      catalog: restrictPublicMomentsCatalog(catalog),
     });
   }
 
@@ -605,6 +606,7 @@ export async function handlePublicV2Api(
           request,
         );
 
+      if (containsPrivateMomentsAddon(body.selection)) return fail(PRIVATE_MOMENTS_MESSAGE,422);
       const quote =
         await calculateCommercialV2Quote(
           env.DB,
@@ -645,6 +647,7 @@ export async function handlePublicV2Api(
           request,
         );
 
+      if (containsPrivateMomentsAddon(body.selection)) return fail(PRIVATE_MOMENTS_MESSAGE,422);
       const quote =
         await calculateCommercialV2Quote(
           env.DB,
@@ -791,6 +794,7 @@ export async function handlePublicV2Api(
           request,
         );
 
+      if (containsPrivateMomentsAddon(body.selection)) return fail(PRIVATE_MOMENTS_MESSAGE,422);
       const result =
         await startV2Checkout(
           request,

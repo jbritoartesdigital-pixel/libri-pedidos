@@ -1,3 +1,4 @@
+import {containsPrivateMomentsAddon,PRIVATE_MOMENTS_MESSAGE} from '../lib/public-moments-catalog.js';
 import {handleStoreFunnel} from '../lib/v3-store-funnel.js';
 import {v3BlackStatus} from '../lib/v3-black-libri.js';
 import {fail,json} from '../lib/http.js';
@@ -36,6 +37,7 @@ export async function handlePublicCartV3Api(request,env,url) {
     if(raw.length>12000)return fail('Carrinho muito grande.',413);
     let body;
     try{body=JSON.parse(raw);}catch{return fail('Dados do carrinho inválidos.',422);}
+    if(!recoveryRoute&&!renewRoute&&Array.isArray(body?.items)&&body.items.some(containsPrivateMomentsAddon))return fail(PRIVATE_MOMENTS_MESSAGE,422);
     if(blackRoute){
       if(blackRoute[1]==='preview')return json({ok:true,quote:await quoteV3Cart(env.DB,body,{requireSale:true})});
       // Validate the real cart before allocating promotional inventory.

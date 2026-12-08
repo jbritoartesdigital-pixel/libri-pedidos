@@ -28,7 +28,9 @@ export async function supplementCatalog(db,s){
  if(s.family==='convite'){
    if(!['pending','ready'].includes(s.production_status))return [];
    const rows=(await db.prepare("SELECT code,name,price_cents,points_units FROM v2_addons WHERE active=1 AND price_cents>0 ORDER BY sort_order,code").all()).results||[];
-   return rows.filter(x=>!bought.has(x.code)&&!/^retro_|^moments_extra_/.test(x.code)).map(x=>({code:x.code,name:x.name,priceCents:x.price_cents,pointsUnits:x.points_units,maxQuantity:1}));
+   const ownsAlbum=[...bought.keys()].some(code=>/^moments_(festa|premium|exclusive)$/.test(code));
+   // An upgrade is not an independent add-on: never charge a second full album.
+   return rows.filter(x=>!bought.has(x.code)&&!/^retro_|^moments_extra_/.test(x.code)&&!(ownsAlbum&&/^moments_(festa|premium|exclusive)$/.test(x.code))).map(x=>({code:x.code,name:x.name,priceCents:x.price_cents,pointsUnits:x.points_units,maxQuantity:1}));
  }
  return listV3Extras(s.family,s.product_code).filter(x=>['pending','ready'].includes(s.production_status)||x.code.endsWith('_revision')&&s.production_status==='adjustments').map(x=>({...x,maxQuantity:x.maxQuantity-(bought.get(x.code)||0)})).filter(x=>x.maxQuantity>0);
 }
@@ -66,7 +68,7 @@ export async function listV3Supplements(db,orderId){
  return rows.map(r=>{
   const fresh=r.production_version===r.base_production_version&&r.current_snapshot===r.base_snapshot_json;
   const q=parse(r.offer_json);
-  const eligible=q.kind==='new_service'?!!q.deliveryWindow&&!contracted.has(q.targetFamily):fresh&&!!r.scheduled_at&&!!r.delivery_end&&(r.production_status==='ready'||r.production_status==='adjustments'&&parse(r.offer_json).items.every(x=>x.code.endsWith('_revision')));
+  const eligible=q.kind==='new_service'?!!q.deliveryWindow&&!contracted.has(q.targetFamily):q.kind==='moments_upgrade'?fresh&&r.production_status!=='cancelled':fresh&&!!r.scheduled_at&&!!r.delivery_end&&(r.production_status==='ready'||r.production_status==='adjustments'&&parse(r.offer_json).items.every(x=>x.code.endsWith('_revision')));
   const live=r.attempt_status==='pending'&&Date.parse(r.expires_at)>Date.now()&&r.status==='payment_pending';
   const retry=r.attempt_status==='creating'&&Date.parse(r.expires_at)>Date.now()&&r.status==='payment_pending';
   const renew=['expired','cancelled','rejected'].includes(r.attempt_status)&&r.status==='accepted';

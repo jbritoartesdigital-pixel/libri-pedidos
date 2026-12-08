@@ -1,3 +1,4 @@
+import {momentsEnabled,linkedV3MomentsOptions,linkV3MomentsAlbum,createV3MomentsUpgrade} from '../lib/v3-moments-upgrade.js';
 import {changeV3AdminLifecycle} from '../lib/v3-admin-lifecycle.js';
 import {contextV3Briefing} from '../lib/v3-modular-briefing.js';
 import {handleAdminContractsV2Api} from './admin-contracts-v2.js';
@@ -17,7 +18,7 @@ import {json,fail,readJson} from '../lib/http.js';
 import {decideV2Urgency} from '../lib/v2-urgency-admin.js';
 import {getV3ModularBriefing,saveV3ModuleDraft,recordV3RetroMaterialReceipt,submitV3ServiceBriefing} from '../lib/v3-modular-briefing.js';
 import {recoverV3Checkout} from '../lib/v3-checkout.js';
-const customerBrief=async(env,token)=>{const b=await getV3ModularBriefing(env.DB,token);return b?{...b,manualUpsell:b.revision?.kind==='manual'?await getV3ManualUpsell(env.DB,token).catch(()=>null):null,supplementPaymentsEnabled:env.LIBRI_V3_SUPPLEMENT_PAYMENT_ENABLED==='true'}:null;};
+const customerBrief=async(env,token)=>{const b=await getV3ModularBriefing(env.DB,token);if(b&&!b.locked){b.automaticMomentsUpgrades=await linkedV3MomentsOptions(env,token).catch(()=>[]);}return b?{...b,manualUpsell:b.revision?.kind==='manual'?await getV3ManualUpsell(env.DB,token).catch(()=>null):null,supplementPaymentsEnabled:env.LIBRI_V3_SUPPLEMENT_PAYMENT_ENABLED==='true'}:null;};
 const errorResponse=e=>fail(e?.status?e.message:'Não foi possível atualizar o briefing.',Number(e?.status)||422,e?.details);
 async function boundedJson(request){
   const size=Number(request.headers.get('content-length')||0);
@@ -27,6 +28,8 @@ async function boundedJson(request){
   return body;
 }
 export async function handleCustomerBriefingV3Api(request,env,url){
+ const albumUpgrade=url.pathname.match(/^\/api\/v2\/customer-area\/(ord_[a-f0-9]{36})\/v3\/moments-upgrade$/);
+ if(albumUpgrade){if(request.method!=='POST')return fail('Método não permitido.',405);try{const result=await createV3MomentsUpgrade(env,albumUpgrade[1],await boundedJson(request));return json({ok:true,result,briefing:await customerBrief(env,albumUpgrade[1])});}catch(e){return errorResponse(e);}}
  const contracts=url.pathname.match(/^\/api\/v2\/customer-area\/(ord_[a-f0-9]{36})\/v3\/contracts(?:\/(\d+)\/(sign|pdf))?$/);
  if(contracts){
   const ctx=await contextV3Briefing(env.DB,contracts[1]);if(!ctx)return fail('Pedido não encontrado.',404);
@@ -120,6 +123,8 @@ export async function handleCustomerBriefingV3Api(request,env,url){
 // This handler must remain exclusively inside the existing authenticated
 // Admin dispatcher. No customer token or public API can confirm receipt.
 export async function handleAdminBriefingV3Api(request,env,url){
+ const albumLink=url.pathname.match(/^\/api\/admin\/v2\/orders\/(LIBRI-\d{1,12})\/v3\/moments-link$/);
+ if(albumLink){if(request.method!=='POST')return fail('Método não permitido.',405);try{const row=await env.DB.prepare('SELECT public_token FROM v2_orders WHERE order_code=?').bind(albumLink[1]).first();if(!row)return fail('Pedido não encontrado.',404);const result=await linkV3MomentsAlbum(env,row.public_token,await boundedJson(request));return json({ok:true,result,briefing:await getV3AdminBriefing(env.DB,row.public_token)});}catch(e){return errorResponse(e);}}
  const ops=url.pathname.match(/^\/api\/admin\/v2\/orders\/(LIBRI-\d{1,12})\/v3\/(customer-area|lifecycle|contracts(?:\/\d+\/(?:sign-libri|cancel|pdf))?|briefing-edit\/(?:shared|convite|identidade_visual|retrospectiva)(?:\/submit)?)$/);
  if(ops){
   try{
@@ -268,7 +273,7 @@ export async function handleAdminBriefingV3Api(request,env,url){
   try{
     const row=await env.DB.prepare(`SELECT o.id,o.public_token FROM v2_orders o JOIN v3_order_checkout_snapshots s ON s.order_id=o.id WHERE o.order_code=?`).bind(match[1]).first();
     if(!row)return fail('Pedido V3 não encontrado.',404);
-    if(request.method==='GET'&&!match[2]&&!match[3]&&!match[4])return json({ok:true,briefing:await getV3AdminBriefing(env.DB,row.public_token)});
+    if(request.method==='GET'&&!match[2]&&!match[3]&&!match[4])return json({ok:true,briefing:{...await getV3AdminBriefing(env.DB,row.public_token),momentsLinkEnabled:momentsEnabled(env)}});
     if(request.method==='POST'&&match[2]){
       const receipt=await recordV3RetroMaterialReceipt(env.DB,row.id,await boundedJson(request));
       return json({ok:true,receipt,briefing:await getV3AdminBriefing(env.DB,row.public_token)});

@@ -240,3 +240,20 @@ html[data-libri-shop="on"] body:has(.v3-site) .libri-privacy-banner .libri-priva
 html[data-libri-shop="on"] body:has(.v3-site) .libri-privacy-banner .libri-privacy-actions button{font-size:12px;min-height:44px;padding:6px 12px}
 html[data-libri-shop="on"] body:has(.libri-privacy-banner:not([hidden])){padding-bottom:100px}
 @media(max-width:700px){.shop-how-steps{gap:12px}.shop-how-steps strong{font-size:16px}.shop-how-steps p{font-size:11px}.shop-contact{width:30px;flex-basis:30px}html[data-libri-shop="on"] .v3-header-shell .v3-topbar:has(.shop-contact:not([hidden])){gap:5px;padding-inline:10px}html[data-libri-shop="on"] .v3-topbar:has(.shop-contact:not([hidden])) .v98-brand-wordmark{width:clamp(102px,32vw,148px)}html[data-libri-shop="on"] body:has(.v3-site) .libri-privacy-banner:not([hidden]){grid-template-columns:1fr;gap:4px}html[data-libri-shop="on"] body:has(.v3-site) .libri-privacy-banner .libri-privacy-actions{grid-row:auto;grid-column:1;justify-content:flex-end}html[data-libri-shop="on"] body:has(.libri-privacy-banner:not([hidden])){padding-bottom:170px}}
+
+/* Commercial polish: full-width storefront only, not the guided checkout. */
+html[data-libri-shop="on"] .v3-main,html[data-libri-shop="on"] .v3-main:has(.v3-live-basket[hidden]){width:min(1200px,100%);max-width:1200px;box-sizing:border-box;overflow:visible}
+.shop-family-grid{align-items:stretch}
+.shop-family-card,.shop-family-card .shop-image-button{height:100%;display:flex;flex-direction:column}
+.shop-family-card .shop-cover{width:100%;flex:none}
+.shop-family-card .shop-product-copy{display:flex;flex-direction:column;flex:1;width:100%;box-sizing:border-box}
+.shop-family-card .shop-product-copy h2{min-height:2.35em}
+.shop-family-card .shop-price{min-height:2.7em;line-height:1.35}
+.shop-family-card .shop-product-link{margin-top:auto;padding-top:7px}
+.shop-featured-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.shop-featured-grid .shop-cover{aspect-ratio:1.4}
+.shop-filters{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}
+.shop-filters button{border:1px solid var(--shop-line);border-radius:20px;padding:9px 13px;min-height:40px;background:var(--shop-paper);color:var(--shop-ink);font-size:12px}
+.shop-filters button[aria-pressed=true]{background:#87545e;color:#fff;border-color:#87545e}
+.shop-help-cta{width:auto;min-width:220px;margin:8px auto 0}
+@media(max-width:700px){.shop-family-card .shop-product-copy h2{min-height:2.4em}.shop-featured-grid .shop-cover{aspect-ratio:1/1.08}.shop-filters{gap:6px}.shop-filters button{font-size:11px;padding:8px 11px}}

@@ -3,9 +3,9 @@ import {shopDeliveryHtml,bindShopDelivery} from './client-v3-shop-delivery.js?v=
 import {trackStoreStage,setJourneyName} from './store-funnel.js';
 import {mountStorePrivacy} from './store-privacy.js';
 import {pendingV3CheckoutKey,mountV3PaymentRecovery} from './client-v3-payment-recovery.js?v=79';
-import { mountV3Checkout } from './client-v3-checkout.js?v=102';
+import { mountV3Checkout } from './client-v3-checkout.js?v=103';
 import {commercialEntryCode, commercialEventAllowed} from './client-v3-commercial-entry.js?v=1';
-import {shopHome,shopEvents,shopCatalogue,shopDetail,shopHeading,shopCartCover,shopBrowse} from './client-v3-shop.js?v=11';
+import {shopHome,shopEvents,shopCatalogue,shopDetail,shopHeading,shopCartCover,shopBrowse,mountShopTestimonials} from './client-v3-shop.js?v=12';
 // Loja integrada: catálogo, cotações e checkout validados no servidor.
 const root = document.getElementById('v3-app');
 const modalRoot = document.getElementById('v3-modal');
@@ -649,8 +649,8 @@ function renderCart() {
   const notice=cartError?'<div class="v3-notice" role="alert">'+clean(cartError)+'</div>':'';
   if(editorial){
     setShopMode(true);const revision=++shopRenderRevision;
-    root.innerHTML='<section class="shop-shell shop-cart" data-shop-view="cart"><button class="shop-link" type="button" data-action="cart-more">‹ Continuar comprando</button>'+shopHeading('Sua seleção','Sua sacola',items.length+' '+(items.length===1?'serviço selecionado':'serviços selecionados'))+'<div class="shop-cart-layout"><div class="shop-cart-lines"><div class="v3-cart-list">'+(lines||'<p>Sua sacola está vazia.</p>')+'</div></div><aside class="shop-cart-summary v97-cart-summary"><h2>Resumo do pedido</h2>'+totals+notice+shopDeliveryHtml(cartEventDate,'cart')+(items.length&&cartQuote&&!cartError?'<button class="shop-primary" type="button" data-action="cart-unified-checkout">Continuar para entrega e pagamento</button>':'')+'<p class="shop-cart-hint">Confira a previsão de entrega e o valor final antes de pagar. O briefing vem depois da confirmação.</p></aside></div></section>';
-    root.setAttribute('aria-busy','false');shopBag();void loadShopArt(revision);mountShopDelivery('cart',items);return;
+    root.innerHTML='<section class="shop-shell shop-cart" data-shop-view="cart"><button type="button" class="shop-link shop-nav-back" data-action="shop-back">‹ Voltar</button><button class="shop-link" type="button" data-action="cart-more">‹ Continuar comprando</button>'+shopHeading('Sua seleção','Sua sacola',items.length+' '+(items.length===1?'serviço selecionado':'serviços selecionados'))+'<div class="shop-cart-layout"><div class="shop-cart-lines"><div class="v3-cart-list">'+(lines||'<p>Sua sacola está vazia.</p>')+'</div></div><aside class="shop-cart-summary v97-cart-summary"><h2>Resumo do pedido</h2>'+totals+notice+shopDeliveryHtml(cartEventDate,'cart')+(items.length&&cartQuote&&!cartError?'<button class="shop-primary" type="button" data-action="cart-unified-checkout">Continuar para entrega e pagamento</button>':'')+'<p class="shop-cart-hint">Confira a previsão de entrega e o valor final antes de pagar. O briefing vem depois da confirmação.</p></aside></div></section>';
+    root.setAttribute('aria-busy','false');shopBag();void loadShopArt(revision);mountShopDelivery('cart',items);markShopHistory('cart');return;
   }
   panel('Seu pedido','Confira o que você escolheu.',
     '<div class="v97-cart-layout v105-cart-layout"><div class="v3-cart-scroll"><div class="v3-cart-list">'+ (lines||'<p>Seu carrinho está vazio.</p>')+'</div>'+cartServiceShortcuts()+'</div><aside class="v97-cart-summary">'+totals+notice+cartDateHtml()+'</aside></div>',
@@ -662,6 +662,7 @@ function showCartAdded(){
  modalClose();modalRoot.innerHTML='<div class="v3-modal-card v3-added-card" role="dialog" aria-modal="true" tabindex="-1" aria-labelledby="v3-added-title"><span class="v3-eyebrow">Seu pedido</span><h2 id="v3-added-title">Adicionado ao carrinho</h2><p>Você pode conferir seu pedido ou escolher outro serviço.</p><div class="v3-action-row"><button type="button" class="v3-btn v3-btn-secondary" data-action="added-more">Adicionar outro serviço</button><button type="button" class="v3-btn v3-btn-primary" data-action="added-view">Ver pedido</button></div></div>';modalRoot.hidden=false;modalRoot.querySelector('[role="dialog"]')?.focus({preventScroll:true});
 }
 async function openCart(){
+  if(!legacyCommercial)shopView='';
   if(!state.cartItems.length){cartRevision++;cartQuote=null;cartError='';state.step=state.eventType?'creation':'event';if(!legacyCommercial){shopNavigate('home');return;}render();return;}
   const revision=cartRevision+1;
   if(state.step==='cart'){cartEventDate=root.querySelector('#v3CartEventDate')?.value||cartEventDate;cartOpenDetails=new Set(Array.from(root.querySelectorAll('details[data-cart-group][open]'),el=>el.dataset.cartGroup));}
@@ -732,7 +733,62 @@ function shopPreviewItems(){
  return state.cartItems.filter(x=>cartFamily(x.productCode)!==cartFamily(next.productCode)).concat(next);
 }
 function shopDeliveryModels(event){event=shopEventBase(event);const models=[];for(const p of catalog?.products||[]){if(!PRODUCTS[p.code]||!commercialEventAllowed(p.code,event))continue;for(const v of p.variants)models.push({label:PRODUCTS[p.code].title+(v.sceneCount?' · '+v.sceneCount+' cenas':'')+' · '+money(v.priceCents),item:{productCode:p.code,variantCode:v.code,addonCodes:[]}});}for(const p of ateliePackages.filter(x=>x.purchaseAvailable&&x.variantCode))models.push({label:'Identidade Visual · '+p.name+' · '+money(p.priceCents),item:{productCode:'atelie_'+p.code,variantCode:p.variantCode,addonCodes:[]}});for(const p of retrosPackages.filter(x=>x.previewAvailable&&x.variantCode))models.push({label:'Retrospectiva · '+p.name+' · '+money(p.previewPriceCents),item:{productCode:p.productCode,variantCode:p.variantCode,addonCodes:[]}});return models;}
-function mountShopDelivery(context,items){bindShopDelivery(root,{date:cartEventDate,eventType:context==='home'?activeShopEvent():state.eventType,items,request,context,modelsForEvent:shopDeliveryModels,eventBase:shopEventBase,onDate:date=>{cartEventDate=date;}});}
+function mountShopDelivery(context,items){bindShopDelivery(root,{date:cartEventDate,eventType:context==='home'?'':state.eventType,items,request,context,modelsForEvent:shopDeliveryModels,eventBase:shopEventBase,onDate:date=>{cartEventDate=date;}});}
+// History stores opaque route IDs only; selection snapshots stay in this tab.
+const shopHistorySession=String(Date.now())+'-'+Array.from(crypto.getRandomValues(new Uint32Array(2))).join('-');
+const shopHistoryEntries=new Map();
+let shopHistorySequence=0,shopHistoryCurrent=null,shopHistoryRestoring=false,shopCheckoutPop=null,shopCheckoutLeaving=false;
+const shopSelectionKeys=['eventType','eventSubtype','creation','intent','productCode','variantCode','addonCodes','ateliePackage','step','offerFinished','dismissed','addonQuestion','entryProductCode','entryViewExamples'];
+function shopSnapshot(view){
+ const selection={};for(const k of shopSelectionKeys)if(state[k]!==undefined)selection[k]=JSON.parse(JSON.stringify(state[k]));
+ const routeKey=[view,...(view==='detail'?[shopFamily,shopCode,activeShopEvent()]:view==='catalog'?[shopFamily,activeShopEvent()]:view==='browse'?[shopBrowseFilter]:view==='events'||view==='subtype'?[shopFamily,shopEntry]:[])].join('|');
+ return {view,routeKey,selection,family:shopFamily,code:shopCode,entry:shopEntry,filter:shopBrowseFilter,returnView:shopReturnView};
+}
+function markShopHistory(view){
+ if(legacyCommercial||shopHistoryRestoring)return;
+ const snapshot=shopSnapshot(view),previous=shopHistoryEntries.get(shopHistoryCurrent);
+ if(previous?.routeKey===snapshot.routeKey){shopHistoryEntries.set(shopHistoryCurrent,{...snapshot,prior:previous.prior});return;}
+ const id=++shopHistorySequence,first=shopHistoryCurrent===null,marker={libriStoreHistory:{session:shopHistorySession,id}};const url=new URL(location.href);if(view==='browse'){url.searchParams.set('catalogo','convites');if(shopBrowseFilter)url.searchParams.set('ocasiao',shopBrowseFilter);else url.searchParams.delete('ocasiao');}else{url.searchParams.delete('catalogo');url.searchParams.delete('ocasiao');}
+ shopHistoryEntries.set(id,{...snapshot,prior:shopHistoryCurrent});shopHistoryCurrent=id;
+ if(first)history.replaceState(marker,'',url);else history.pushState(marker,'',url);
+}
+function shopBack(){
+ if(shopHistoryRestoring)return;
+ if(shopHistoryEntries.get(shopHistoryCurrent)?.prior!=null)history.back();
+ else shopNavigate('home');
+}
+async function restoreShopHistory(id){
+ const target=shopHistoryEntries.get(id);if(!target||shopHistoryRestoring)return;
+ shopHistoryRestoring=true;shopHistoryCurrent=id;cartRevision++;shopRenderRevision++;
+ try{
+  modalClose();const oldEvent=state.eventType,oldSubtype=state.eventSubtype,hasCart=state.cartItems.length>0;
+  for(const k of shopSelectionKeys)if(target.selection[k]!==undefined)state[k]=JSON.parse(JSON.stringify(target.selection[k]));
+  const conflicting=hasCart&&(oldEvent!==state.eventType||oldSubtype!==state.eventSubtype);
+  if(conflicting){state.eventType=oldEvent;state.eventSubtype=oldSubtype;}
+  shopFamily=target.family;shopCode=target.code;shopEntry=target.entry;shopBrowseFilter=target.filter;shopReturnView=target.returnView;shopError='';quote=null;liveQuoteKey='';
+  if(target.view==='cart'||target.view==='checkout'){shopView='';await openCart();}
+  else{
+   shopView=target.view;
+   if(conflicting&&(shopView==='catalog'||shopView==='detail'||shopView==='subtype')){shopView=shopFamily==='invitation'?'browse':'home';shopEntry='';}
+   if(shopView==='detail'&&shopFamily==='invitation'&&currentVariant()){try{await refreshQuote();}catch(e){shopError=e.message;}}
+   save();renderShop();
+   if(conflicting&&target.view!==shopView)root.querySelector('.shop-shell')?.insertAdjacentHTML('afterbegin','<p role="status" class="shop-empty-bag">Sua sacola pertence à celebração atual. Você pode explorar os outros modelos sem perder a seleção.</p>');
+   window.scrollTo(0,0);
+  }
+ }finally{shopHistoryRestoring=false;shopCheckoutLeaving=false;}
+}
+window.addEventListener('popstate',event=>{
+ if(legacyCommercial||shopHistoryCurrent===null)return;
+ const marker=event.state?.libriStoreHistory;
+ if(marker?.session!==shopHistorySession||!shopHistoryEntries.has(marker.id))return;
+ if(marker.id===shopHistoryCurrent)return;
+ if(shopHistoryEntries.get(shopHistoryCurrent)?.view==='checkout'&&!shopCheckoutLeaving){
+  const back=root.querySelector('[data-v3-checkout="back"]');
+  if(!back||back.disabled){history.forward();return;}
+  shopCheckoutPop=marker.id;back.click();return;
+ }
+ void restoreShopHistory(marker.id).catch(e=>message(e.message));
+});
 function renderShop(){
  hideBasket();setShopMode(true);const revision=++shopRenderRevision;
  let html;
@@ -747,10 +803,10 @@ function renderShop(){
  const priced=shopFamily==='invitation'&&quote&&liveQuoteKey===quoteKey()?money(quote.totalCents):item.price;
  html=shopDetail({family:shopFamily,event:activeShopEvent(),item,includes,configuration:shopFamily==='invitation'?shopConfig():shopFamily==='retrospective'?'<p class="shop-detail-section">Até '+Number(item.source.maxVideoSeconds)+' segundos por vídeo; '+Number(item.source.maxTotalVideoSeconds)/60+' minutos de material bruto no total. A duração final depende da edição.</p>':'',price:priced,available:item.available&&(shopFamily!=='invitation'||Boolean(currentVariant()&&quote&&liveQuoteKey===quoteKey())),error:shopError,delivery:shopDeliveryHtml(cartEventDate,'detail')});
  }else{shopView='home';renderShop();return;}
- root.innerHTML='<section class="shop-shell" data-shop-view="'+clean(shopView)+'">'+html+'</section>';
+ root.innerHTML='<section class="shop-shell" data-shop-view="'+clean(shopView)+'">'+(shopView!=='home'?'<button type="button" class="shop-link shop-nav-back" data-action="shop-back">‹ Voltar</button>':'')+html+'</section>';markShopHistory(shopView);
  root.setAttribute('aria-busy','false');shopBag();
  void loadShopArt(revision);
- mountShopDelivery(shopView,shopPreviewItems());
+ mountShopDelivery(shopView,shopPreviewItems());if(shopView==='home')mountShopTestimonials(root);
  root.querySelector('#shop-variant')?.addEventListener('change',async ev=>{const value=ev.target.value;if(!currentProduct()?.variants.some(v=>v.code===value))return;const prev=state.variantCode;state.variantCode=value;shopError='';root.setAttribute('aria-busy','true');try{await refreshQuote();save();}catch(e){state.variantCode=prev;shopError=e.message;}renderShop();root.querySelector('#shop-variant')?.focus({preventScroll:true});});
 }
 function shopNavigate(view){shopError='';shopView=view;renderShop();window.scrollTo(0,0);}
@@ -773,6 +829,7 @@ async function shopEventChosen(value,subtype='',categoryKey=''){
  shopNavigate('catalog');
 }
 async function handleShopAction(action,value){
+ if(action==='shop-back'){shopBack();return true;}
  if(action==='shop-keep-cart'){modalClose();shopEntry='';shopView='';await openCart();return true;}
  if(action==='shop-new-event'){const pending=pendingShopEvent;if(!pending)return true;pendingShopEvent=null;modalClose();state.cartItems=[];cartQuote=null;cartError='';cartEventDate='';checkoutContactDraft={};save();await shopEventChosen(pending.value,pending.subtype,pending.categoryKey);return true;}
  if(action==='shop-bag'){if(root.querySelector('[data-shop-view="cart"]'))return true;if(state.cartItems.length){shopView='';setShopMode(false);await openCart();}else{shopNavigate('home');root.querySelector('.shop-shell')?.insertAdjacentHTML('afterbegin','<p class="shop-empty-bag" role="status">Sua sacola está vazia. Explore nossas coleções.</p>');}return true;}
@@ -781,8 +838,8 @@ async function handleShopAction(action,value){
  if(action==='shop-filter'){if(value&&!shopEventDef(value))return true;shopBrowseFilter=value;renderShop();return true;}
  if(action==='shop-contact'){const contact=document.getElementById('shop-whatsapp');if(contact?.href&&!contact.hidden)window.open(contact.href,'_blank','noopener,noreferrer');else window.open('https://www.instagram.com/libriconvites/','_blank','noopener,noreferrer');return true;}
  if(action==='shop-hero'){shopReturnView='catalog';shopFamily='invitation';shopEntry='';if(state.eventType)shopNavigate('catalog');else shopNavigate('events');return true;}
- if(action==='shop-feature'){shopReturnView=shopView==='browse'?'browse':'catalog';if(!PRODUCTS[value]||!getProduct(value)?.variants.length)return true;shopFamily='invitation';shopEntry=value;if(shopView==='browse'&&shopBrowseFilter&&shopEventAllowed(value,shopBrowseFilter)){await shopChooseCategory(shopBrowseFilter);return true;}if(state.eventType&&commercialEventAllowed(value,state.eventType)&&!(shopView==='browse'&&shopBrowseFilter&&shopBrowseFilter!==activeShopEvent())){shopEntry='';await openShopDetail(value);}else shopNavigate('events');return true;}
- if(action==='shop-family'){shopReturnView='catalog';if(!['invitation','identity','retrospective'].includes(value))return true;shopFamily=value;shopEntry='';if(state.eventType)shopNavigate('catalog');else shopNavigate('events');return true;}
+ if(action==='shop-feature'){shopReturnView=shopView==='browse'?'browse':'catalog';if(!PRODUCTS[value]||!getProduct(value)?.variants.length)return true;shopFamily='invitation';shopEntry=value;if(shopView==='browse'&&shopBrowseFilter&&shopEventAllowed(value,shopBrowseFilter)){await shopChooseCategory(shopBrowseFilter);return true;}if(shopView!=='browse'&&state.eventType&&commercialEventAllowed(value,state.eventType)){shopEntry='';await openShopDetail(value);}else shopNavigate('events');return true;}
+ if(action==='shop-family'){shopReturnView='catalog';if(value==='invitation'){shopFamily='invitation';shopEntry='';shopBrowseFilter='';shopNavigate('browse');return true;}if(!['identity','retrospective'].includes(value))return true;shopFamily=value;shopEntry='';if(state.eventType)shopNavigate('catalog');else shopNavigate('events');return true;}
  if(action==='shop-events'){shopNavigate('events');return true;}
  if(action==='shop-event'){if(shopEventDef(value)&&(!shopEntry||shopEventAllowed(shopEntry,value)))await shopChooseCategory(value);return true;}
  if(action==='shop-subtype'){if((EVENT_SUBTYPES[state.eventType]||[]).some(x=>x[0]===value))await shopEventChosen(state.eventType,value);return true;}
@@ -1145,7 +1202,7 @@ async function handleStoreClick(event) {
       if(!cartQuote||cartError||!state.cartItems.length)return;
       cartEventDate=root.querySelector('#v3CartEventDate')?.value||cartEventDate;
       state.step='cart';save();
-      setShopMode(false);hideBasket();mountV3Checkout(root,{items:state.cartItems,eventType:state.eventType,eventSubtype:state.eventSubtype||'',eventDate:cartEventDate,preferredName:conversationName,contactDraft:checkoutContactDraft,simulationMode,request,onBack:draft=>{checkoutContactDraft=draft||{};if(draft?.eventDate)cartEventDate=draft.eventDate;return openCart();}});
+      setShopMode(false);hideBasket();markShopHistory('checkout');mountV3Checkout(root,{items:state.cartItems,eventType:state.eventType,eventSubtype:state.eventSubtype||'',eventDate:cartEventDate,preferredName:conversationName,contactDraft:checkoutContactDraft,simulationMode,request,onBack:draft=>{checkoutContactDraft=draft||{};if(draft?.eventDate)cartEventDate=draft.eventDate;if(legacyCommercial)return openCart();shopCheckoutLeaving=true;if(shopCheckoutPop!==null){const id=shopCheckoutPop;shopCheckoutPop=null;return restoreShopHistory(id);}shopBack();}});
       return;
     }
     if(action==='back'){
@@ -1239,7 +1296,7 @@ async function init({skipRecovery=false}={}) {
   if(state.entryProductCode&&state.step!=='event-subtype')state.step='event';
   if(state.step==='event'&&!state.eventType&&!state.cartItems.length&&!state.entryProductCode)welcomeAnswered=false;
   if(state.step==='cart'||state.step==='atelie-checkout'){await openCart();return;}
-  if(!legacyCommercial){if(state.entryProductCode){shopFamily='invitation';shopEntry=state.entryProductCode;shopView='events';}else shopView='home';renderShop();return;}
+  if(!legacyCommercial){if(state.entryProductCode){shopFamily='invitation';shopEntry=state.entryProductCode;shopView='events';}else if(entryUrl.searchParams.get('catalogo')==='convites'){shopFamily='invitation';const filter=entryUrl.searchParams.get('ocasiao')||'';shopBrowseFilter=shopEventDef(filter)?filter:'';shopView='browse';}else shopView='home';renderShop();return;}
   if(state.step==='extras'||state.step==='review'){await go(state.step);return;}
   if(state.productCode&&state.variantCode&&['format','scenes'].includes(state.step))await refreshQuote();
   render();

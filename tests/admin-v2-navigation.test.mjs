@@ -40,7 +40,8 @@ test('destinos do localizador existem e todas as abas da Loja têm acesso direto
   const allViews=['central','orders','manual','production','agenda','finance','archived','store','notifications','security'];
   assert.ok(ADMIN_FEATURES.every(x=>allViews.includes(x.view)));
   const tabs=[...store.matchAll(/data-store-tab="([^"]+)"/g)].map(x=>x[1]);
-  assert.equal(new Set(tabs).size,12);
+  assert.equal(new Set(tabs).size,13);
+  assert.equal(searchAdminFeatures('histórico de configurações')[0].tab,'history');
   assert.ok(tabs.includes('campaigns'));assert.ok(tabs.includes('retrospectives'));
   assert.equal(searchAdminFeatures('campanhas combinadas')[0].tab,'campaigns');
   assert.ok(tabs.includes('atelie'), 'Ateliê deve permanecer dentro da Loja');

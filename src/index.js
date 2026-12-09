@@ -10,6 +10,8 @@ import {
 
 import {
   requireAdminPasskeyAuth,
+  requireRecentAdminSession,
+  adminSessionActor,
 } from './lib/v2-admin-passkey.js';
 
 import {
@@ -327,10 +329,18 @@ async function handleAdminV2Api(
     return authFailure;
   }
 
+  const sensitive=request.method!=='GET'&&request.method!=='HEAD'&&(/^\/api\/admin\/v2\/store-config\//.test(url.pathname)||/^\/api\/admin\/v2\/storage\/retention\/.+\/purge$/.test(url.pathname)||/^\/api\/admin\/v2\/finance\//.test(url.pathname)||/^\/api\/admin\/v2\/orders\/LIBRI-\d+\/(?:v3\/(?:finance|cancellation|revision|revisions)\/|legacy-price$|reconcile-payment$|edit(?:\/release-checkout)?$)/.test(url.pathname));
+  let auditId=null;
+  if(sensitive){
+    const fresh=await requireRecentAdminSession(request,env);if(fresh)return fresh;
+    const actor=await adminSessionActor(request,env);
+    const audit=await env.DB.prepare('INSERT INTO v2_admin_sensitive_audit(route,method,session_id,device_label,occurred_at) VALUES(?,?,?,?,?)').bind(url.pathname,request.method,actor?.sessionId??null,actor?.deviceLabel??null,new Date().toISOString()).run();auditId=audit.meta?.last_row_id||null;
+  }
+  const audited=async response=>{if(auditId)try{await env.DB.prepare('UPDATE v2_admin_sensitive_audit SET response_status=? WHERE id=?').bind(response.status,auditId).run();}catch{/* Do not replay a completed write when audit finalization fails. */}return response;};
   const v3=await handleAdminBriefingV3Api(request,env,url);
-  if(v3)return v3;
+  if(v3)return audited(v3);
   const guarded=await guardV3LegacyAdmin(request,env.DB,url);
-  if(guarded)return guarded;
+  if(guarded)return audited(guarded);
   const handlers = [
     handleAdminV2CoreApi,
     handleAdminAgendaV2Api,
@@ -359,14 +369,11 @@ async function handleAdminV2Api(
     if (
       response
     ) {
-      return response;
+      return audited(response);
     }
   }
 
-  return fail(
-    'Rota administrativa V2 não encontrada.',
-    404,
-  );
+  return audited(fail('Rota administrativa V2 não encontrada.',404));
 }
 
 async function handleCustomerV2Api(

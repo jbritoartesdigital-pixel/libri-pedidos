@@ -555,14 +555,12 @@ async function activeCoupon(
   }
 
   if(customerId!=null&&await db.prepare('SELECT 1 FROM v3_referral_coupons WHERE coupon_id=? AND customer_id=?').bind(coupon.id,customerId).first())throw new Error('O cupom de indicação é exclusivo para outras clientes.');
-  const now =
-    Date.now();
-
+  const now = Date.now();
+  // Date-only coupon limits are inclusive calendar days in Brasília.
+  const couponBoundary=(value,end)=>/^\d{4}-\d{2}-\d{2}$/.test(value||'')?Date.parse(value+(end?'T23:59:59.999-03:00':'T00:00:00-03:00')):Date.parse(value);
   if (
     coupon.valid_from
-    && Date.parse(
-      coupon.valid_from,
-    ) > now
+    && (!Number.isFinite(couponBoundary(coupon.valid_from,false))||couponBoundary(coupon.valid_from,false)>now)
   ) {
     throw new Error(
       'Este cupom ainda não está válido.',
@@ -571,9 +569,7 @@ async function activeCoupon(
 
   if (
     coupon.valid_until
-    && Date.parse(
-      coupon.valid_until,
-    ) < now
+    && (!Number.isFinite(couponBoundary(coupon.valid_until,true))||couponBoundary(coupon.valid_until,true)<now)
   ) {
     throw new Error(
       'Este cupom expirou.',

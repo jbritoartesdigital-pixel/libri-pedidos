@@ -9,24 +9,24 @@ import {
 } from './admin-v2-core.js';
 
 import { initAdminDiagnostics } from './admin-v2-diagnostics.js';
-import { initAdminFeatureFinder } from './admin-v2-find.js?v=20261124-admin-v3-86';
+import { initAdminFeatureFinder } from './admin-v2-find.js?v=153';
 
 import {
   ensureAuth,
   logout,
-} from './admin-v2-auth.js?v=147';
+} from './admin-v2-auth.js?v=150';
 
 import {
   renderCentral,
-} from './admin-v2-central.js?v=20261209-admin-v3-147';
+} from './admin-v2-central.js?v=155';
 
 import {
   renderProduction,
-} from './admin-v2-production.js?v=20261124-admin-v3-87';
+} from './admin-v2-production.js?v=154';
 
 import {
   openOrder,
-} from './admin-v2-order.js?v=20261124-admin-v3-83&detail=143';
+} from './admin-v2-order.js?v=20261124-admin-v3-83&detail=154';
 
 import {
   renderAgenda,
@@ -34,7 +34,7 @@ import {
 
 import {
   renderFinance,
-} from './admin-v2-finance.js?v=20261124-admin-v3-82&visual=88&report=140';
+} from './admin-v2-finance.js?v=20261124-admin-v3-82&integral=155';
 
 import {
   renderArchived,
@@ -42,7 +42,7 @@ import {
 
 import {
   renderStore,
-} from './admin-v2-config.js?v=20261209-v143';
+} from './admin-v2-config.js?v=155';
 
 import {
   refreshBell,
@@ -51,7 +51,7 @@ import {
 
 import {
   renderSecurity,
-} from './admin-v2-security.js';
+} from './admin-v2-security.js?v=155';
 
 const ADMIN_VIEWS =
   new Set([
@@ -167,17 +167,17 @@ async function renderCurrent() {
   loading();
 
   const open =
-    async (code) =>
+    async (code,initialView={}) =>
       openOrder(
         code,
-        renderCurrent,
+        renderCurrent,initialView,
       );
 
   if (
     state.view === 'manual'
   ) {
     try {
-      const {renderV3ManualOrder}=await import('./admin-v3-manual.js?v=143');
+      const {renderV3ManualOrder}=await import('./admin-v3-manual.js?v=149');
       await renderV3ManualOrder(()=>navigateTo('orders'));
     } catch(error){
       root.innerHTML='<section class="card"><h2>Não foi possível preparar o novo pedido</h2><p>'+esc(error.message)+'</p><button type="button" class="btn btn-secondary" id="manualRetry">Tentar novamente</button></section>';

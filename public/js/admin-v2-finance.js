@@ -1,6 +1,7 @@
 import {
   api,
   dateBr,
+  dateTimeBr,
   empty,
   esc,
   modal,
@@ -249,8 +250,10 @@ export async function renderFinance(openOrderDetail = null) {
         );
     };
 
+  let movementOffset=0;const movementLimit=30;
   const load =
-    async () => {
+    async (keepPage=false) => {
+      if(keepPage!==true)movementOffset=0;
       if (
         preset.value
         === 'custom'
@@ -277,6 +280,7 @@ export async function renderFinance(openOrderDetail = null) {
               .trim(),
         });
 
+      params.set('limit',String(movementLimit));params.set('offset',String(movementOffset));
       if (
         preset.value
         === 'custom'
@@ -316,6 +320,7 @@ export async function renderFinance(openOrderDetail = null) {
         finance.movements
         || [];
 
+      const movementTotal=Number(finance.movementPagination?.total??rows.length);
       const receivables =
         finance.receivables
         || [];
@@ -434,7 +439,7 @@ export async function renderFinance(openOrderDetail = null) {
         <div class="finance-page">
           <section class="card" data-finance-page="movements">
             <div class="section-title">
-              <h2>Movimentações</h2>
+              <h2>Movimentações</h2><span class="status">${movementTotal} lançamentos</span>
             </div>
 
             ${
@@ -507,7 +512,7 @@ export async function renderFinance(openOrderDetail = null) {
 
           <section class="card" data-finance-page="receivables">
             <div class="section-title">
-              <h2>Saldos Pix em aberto</h2>
+              <h2>Saldos Pix em aberto</h2><span class="status">${receivables.length} pedidos</span>
             </div>
 
             <div class="list">
@@ -527,8 +532,10 @@ export async function renderFinance(openOrderDetail = null) {
                           • restante
                           ${money(item.remainingCents)}
                         </small>
+                        <small>${item.saleAt?'Entrada em '+dateTimeBr(item.saleAt)+' · '+Math.max(0,Math.floor((Date.parse(todaySaoPaulo()+'T12:00:00-03:00')-Date.parse(item.saleAt))/86400000))+' dias desde o recebimento':'Data da entrada não disponível'} · ${item.deliveryWindow?.end?'Entrega prevista '+dateBr(item.deliveryWindow.end):'Sem prazo registrado'}</small>
 
                         <div style="margin-top:10px">
+                          <button class="btn btn-ghost btn-small" data-finance-open-order="${esc(item.orderCode)}">Abrir pedido e cobrar</button>
                           <button
                             class="btn btn-secondary btn-small"
                             type="button"
@@ -549,6 +556,7 @@ export async function renderFinance(openOrderDetail = null) {
         </div>
       `;
 
+      const movementPanel=content.querySelector('[data-finance-page="movements"]');if(movementPanel){const footer=document.createElement('div');footer.className='order-pagination';footer.innerHTML='<small>'+(rows.length?'Mostrando '+(movementOffset+1)+' a '+(movementOffset+rows.length)+' de '+movementTotal:'Nenhum lançamento')+'</small><div><button type="button" class="btn btn-ghost" data-movement-prev '+(movementOffset?'':'disabled')+'>Anterior</button> <button type="button" class="btn btn-secondary" data-movement-next '+(movementOffset+movementLimit<movementTotal?'':'disabled')+'>Próxima</button></div>';movementPanel.append(footer);footer.querySelector('[data-movement-prev]').onclick=()=>{movementOffset=Math.max(0,movementOffset-movementLimit);void load(true);};footer.querySelector('[data-movement-next]').onclick=()=>{movementOffset+=movementLimit;void load(true);};}
       showFinanceTab(activeFinanceTab);
       content.querySelectorAll('[data-finance-open-order]').forEach(button => {
         button.addEventListener('click', async () => {

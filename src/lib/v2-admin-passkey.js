@@ -408,6 +408,25 @@ function assertSameOrigin(
   }
 }
 
+// Atomic per-IP rate limits on Cloudflare; never store raw IP or recovery secret.
+export async function limitAdminAuthAttempt(request,env,scope,maximum){
+ const bucket=Math.floor(Date.now()/600000);
+ const source=request.headers.get('CF-Connecting-IP')||'unknown';
+ const clientHash=await sha256Hex('admin-auth-v1:'+source);
+ const row=await env.DB.prepare('INSERT INTO v2_admin_auth_attempts(scope,client_hash,bucket,attempts) VALUES(?,?,?,1) ON CONFLICT(scope,client_hash,bucket) DO UPDATE SET attempts=attempts+1 RETURNING attempts').bind(scope,clientHash,bucket).first();
+ await env.DB.prepare('DELETE FROM v2_admin_auth_attempts WHERE bucket<?').bind(bucket-6).run();
+ if(!row||Number(row.attempts)>maximum){const error=new Error('Muitas tentativas. Tente novamente em alguns minutos.');error.status=429;error.code='admin_rate_limited';throw error;}
+}
+export async function adminSessionActor(request,env){
+ const session=await currentSession(request,env);
+ return session?{sessionId:session.id,deviceLabel:session.device_label||'Passkey',createdAt:session.created_at}:null;
+}
+export async function requireRecentAdminSession(request,env){
+ const actor=await adminSessionActor(request,env);
+ if(!actor||!Number.isFinite(Date.parse(actor.createdAt))||Date.now()-Date.parse(actor.createdAt)>30*60000)
+  return fail('Confirme sua Passkey novamente para esta alteração sensível.',401,{code:'admin_reauthentication_required'});
+ return null;
+}
 function recoverySecret(
   env,
 ) {
@@ -828,6 +847,7 @@ async function authorizeRegistration(
   if (
     session
   ) {
+    if(!Number.isFinite(Date.parse(session.created_at))||Date.now()-Date.parse(session.created_at)>30*60000){const error=new Error('Confirme sua Passkey novamente antes de cadastrar outro aparelho.');error.status=401;error.code='admin_reauthentication_required';throw error;}
     return {
       mode:
         'session',
@@ -966,6 +986,7 @@ export async function beginAdminPasskeyAuthentication(
     request,
     env,
   );
+  await limitAdminAuthAttempt(request,env,'login_options',30);
 
   const passkeys =
     await activePasskeys(
@@ -1044,6 +1065,7 @@ export async function verifyAdminPasskeyAuthentication(
     request,
     env,
   );
+  await limitAdminAuthAttempt(request,env,'login_verify',30);
 
   const ceremony =
     await consumeChallenge(
@@ -1219,6 +1241,7 @@ export async function beginAdminPasskeyRegistration(
     request,
     env,
   );
+  await limitAdminAuthAttempt(request,env,'registration_options',8);
 
   const authorization =
     await authorizeRegistration(
@@ -1332,6 +1355,7 @@ export async function verifyAdminPasskeyRegistration(
     request,
     env,
   );
+  await limitAdminAuthAttempt(request,env,'registration_verify',12);
 
   const ceremony =
     await consumeChallenge(
@@ -1691,6 +1715,7 @@ export async function revokeAdminPasskeyDevice(
     throw error;
   }
 
+  if(!Number.isFinite(Date.parse(session.created_at))||Date.now()-Date.parse(session.created_at)>30*60000){const error=new Error('Confirme sua Passkey novamente antes de remover um aparelho.');error.status=401;error.code='admin_reauthentication_required';throw error;}
   const passkeys =
     await activePasskeys(
       env.DB,

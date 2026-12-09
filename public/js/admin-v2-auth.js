@@ -290,7 +290,7 @@ async function register() {
   );
 }
 
-async function login() {
+export async function login() {
   const begin =
     await api(
       '/api/admin/v2/auth/authentication/options',

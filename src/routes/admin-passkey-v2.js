@@ -105,7 +105,7 @@ export async function handleAdminPasskeyV2Api(
     === 'POST'
   ) {
     try {
-      return verifyAdminPasskeyAuthentication(
+      return await verifyAdminPasskeyAuthentication(
         request,
         env,
         await readJson(
@@ -158,7 +158,7 @@ export async function handleAdminPasskeyV2Api(
     === 'POST'
   ) {
     try {
-      return verifyAdminPasskeyRegistration(
+      return await verifyAdminPasskeyRegistration(
         request,
         env,
         await readJson(

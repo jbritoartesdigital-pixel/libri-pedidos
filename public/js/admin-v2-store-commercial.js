@@ -6,6 +6,10 @@ import {
   showToast,
 } from './admin-v2-core.js';
 
+function displayDiscount(type,value){return value==null?'':type==='fixed'?(Number(value)/100).toFixed(2).replace('.',','):String(value);}
+function readCommercialAmount(id,fixed){const raw=document.getElementById(id).value.trim();if(!raw)throw Error('Informe o valor.');if(fixed){if(!/^\d+(?:,\d{1,2})?$/.test(raw))throw Error('Informe reais com vírgula, por exemplo 25,90.');const [whole,frac='']=raw.split(',');const cents=Number(whole)*100+Number(frac.padEnd(2,'0'));if(!Number.isSafeInteger(cents)||cents>100000000)throw Error('Valor inválido.');return cents;}if(!/^\d+$/.test(raw)||Number(raw)>100)throw Error('Informe um percentual inteiro de 0 a 100.');return Number(raw);}
+function bindDiscountType(typeId,valueId){const type=document.getElementById(typeId),value=document.getElementById(valueId);const update=()=>{value.placeholder=type.value==='fixed'?'R$ 25,90':'10 (%)';value.inputMode=type.value==='fixed'?'decimal':'numeric';};type.addEventListener('change',()=>{value.value='';update();});update();}
+function confirmDiscount(previous,type,value,minimum,oldMinimum){const before=previous?discountLabel(previous.discountType,previous.discountValue):'Não configurado';const after=discountLabel(type,value);return previous&&previous.discountType===type&&Number(previous.discountValue)===value&&(minimum===undefined||minimum===oldMinimum)||confirm('Conferir desconto: '+before+' → '+after+(minimum===undefined?'':' · pedido mínimo '+money(oldMinimum||0)+' → '+money(minimum))+'?');}
 function discountLabel(
   type,
   value,
@@ -114,7 +118,7 @@ function comboEditor(
             <label for="comboDiscountType">Desconto</label>
             <select id="comboDiscountType" class="select">
               <option value="percent" ${combo?.discountType === 'percent' ? 'selected' : ''}>Percentual</option>
-              <option value="fixed" ${combo?.discountType === 'fixed' ? 'selected' : ''}>Valor fixo em centavos</option>
+              <option value="fixed" ${combo?.discountType === 'fixed' ? 'selected' : ''}>Valor fixo (R$)</option>
             </select>
           </div>
 
@@ -123,9 +127,7 @@ function comboEditor(
             <input
               id="comboDiscountValue"
               class="input"
-              type="number"
-              min="0"
-              value="${esc(combo?.discountValue ?? 0)}"
+              type="text" inputmode="decimal" value="${esc(displayDiscount(combo?.discountType,combo?.discountValue??0))}"
             >
           </div>
 
@@ -185,6 +187,7 @@ function comboEditor(
       },
     );
 
+  bindDiscountType('comboDiscountType','comboDiscountValue');
   document
     .getElementById('saveCombo')
     .addEventListener(
@@ -250,6 +253,8 @@ function comboEditor(
           true;
 
         try {
+          const nextType=document.getElementById('comboDiscountType').value,nextValue=readCommercialAmount('comboDiscountValue',nextType==='fixed');
+          if(!confirmDiscount(combo,nextType,nextValue)){button.disabled=false;return;}
           await api(
             `/api/admin/v2/store-config/combos/${encodeURIComponent(code)}`,
             {
@@ -267,12 +272,7 @@ function comboEditor(
                     document
                       .getElementById('comboDiscountType')
                       .value,
-                  discountValue:
-                    Number(
-                      document
-                        .getElementById('comboDiscountValue')
-                        .value,
-                    ),
+                  discountValue: nextValue,
                   active:
                     document
                       .getElementById('comboActive')
@@ -407,7 +407,7 @@ function couponEditor(
             <label for="couponAdminType">Tipo</label>
             <select id="couponAdminType" class="select">
               <option value="percent" ${coupon?.discountType === 'percent' ? 'selected' : ''}>Percentual</option>
-              <option value="fixed" ${coupon?.discountType === 'fixed' ? 'selected' : ''}>Valor fixo em centavos</option>
+              <option value="fixed" ${coupon?.discountType === 'fixed' ? 'selected' : ''}>Valor fixo (R$)</option>
             </select>
           </div>
 
@@ -416,20 +416,17 @@ function couponEditor(
             <input
               id="couponAdminValue"
               class="input"
-              type="number"
-              min="0"
-              value="${esc(coupon?.discountValue ?? 0)}"
+              type="text" inputmode="decimal" value="${esc(displayDiscount(coupon?.discountType,coupon?.discountValue??0))}"
             >
           </div>
 
           <div class="field">
-            <label for="couponAdminMin">Pedido mínimo em centavos</label>
+            <label for="couponAdminMin">Pedido mínimo (R$)</label>
             <input
               id="couponAdminMin"
               class="input"
-              type="number"
-              min="0"
-              value="${esc(coupon?.minOrderCents ?? 0)}"
+              type="text" inputmode="decimal"
+              value="${esc(displayDiscount('fixed',coupon?.minOrderCents??0))}"
             >
           </div>
 
@@ -468,7 +465,7 @@ function couponEditor(
           </div>
 
           <div class="field">
-            <label for="couponAdminUntil">Válido até</label>
+            <label for="couponAdminUntil">Válido até (23h59 de Brasília)</label>
             <input
               id="couponAdminUntil"
               class="input"
@@ -554,6 +551,7 @@ function couponEditor(
       },
     );
 
+  bindDiscountType('couponAdminType','couponAdminValue');
   document
     .getElementById('saveCoupon')
     .addEventListener(
@@ -596,6 +594,8 @@ function couponEditor(
           true;
 
         try {
+          const nextType=document.getElementById('couponAdminType').value,nextValue=readCommercialAmount('couponAdminValue',nextType==='fixed');const nextMin=readCommercialAmount('couponAdminMin',true);
+          if(!confirmDiscount(coupon,nextType,nextValue,nextMin,Number(coupon?.minOrderCents||0))){button.disabled=false;return;}
           await api(
             `/api/admin/v2/store-config/coupons/${encodeURIComponent(code)}`,
             {
@@ -607,19 +607,8 @@ function couponEditor(
                     document
                       .getElementById('couponAdminType')
                       .value,
-                  discountValue:
-                    Number(
-                      document
-                        .getElementById('couponAdminValue')
-                        .value,
-                    ),
-                  minOrderCents:
-                    Number(
-                      document
-                        .getElementById('couponAdminMin')
-                        .value
-                      || 0,
-                    ),
+                  discountValue: nextValue,
+                  minOrderCents: nextMin,
                   maxUses:
                     nullableNumber('couponAdminMax'),
                   maxUsesPerCustomer:
@@ -737,12 +726,12 @@ export function renderStoreCoupons(
   let referralConfig=null;
   api(endpoint).then(({result})=>{referralConfig=result;const el=panel.querySelector('#referralProgramStatus');if(el)el.textContent=result?'Ativo para novos códigos · '+discountLabel(result.discountType,result.discountValue)+' · '+result.maxUses+' usos por código':'Ainda não configurado. Nenhum desconto será ativado sem sua definição.';}).catch(()=>{const el=panel.querySelector('#referralProgramStatus');if(el)el.textContent='Não foi possível consultar.';});
   panel.querySelector('#referralProgram').onclick=()=>{
-    const close=modal('Indicação automática','<p>O código individual aparece na área da cliente após o pagamento confirmado. A configuração vale para novos códigos; os existentes mantêm suas condições.</p><label>Tipo <select id="referralProgramType"><option value="percent">Percentual (%)</option><option value="fixed">Valor fixo em centavos</option></select></label><label>Desconto <input class="input" id="referralProgramValue" type="number" min="1" value="'+esc(referralConfig?.discountValue??'')+'"></label><label>Usos por código <input class="input" id="referralProgramUses" type="number" min="1" value="'+esc(referralConfig?.maxUses??'')+'"></label><button class="btn btn-primary" id="saveReferralProgram">Salvar programa</button>',{width:'460px'});
-    document.getElementById('referralProgramType').value=referralConfig?.discountType||'percent';
+    const close=modal('Indicação automática','<p>O código individual aparece na área da cliente após o pagamento confirmado. A configuração vale para novos códigos; os existentes mantêm suas condições.</p><label>Tipo <select id="referralProgramType"><option value="percent">Percentual (%)</option><option value="fixed">Valor fixo (R$)</option></select></label><label>Desconto <input class="input" id="referralProgramValue" type="text" inputmode="decimal" value="'+esc(displayDiscount(referralConfig?.discountType,referralConfig?.discountValue))+'"></label><label>Usos por código <input class="input" id="referralProgramUses" type="number" min="1" value="'+esc(referralConfig?.maxUses??'')+'"></label><button class="btn btn-primary" id="saveReferralProgram">Salvar programa</button>',{width:'460px'});
+    document.getElementById('referralProgramType').value=referralConfig?.discountType||'percent';bindDiscountType('referralProgramType','referralProgramValue');
     document.getElementById('saveReferralProgram').onclick=async e=>{
-      const discountType=document.getElementById('referralProgramType').value,discountValue=Number(document.getElementById('referralProgramValue').value),maxUses=Number(document.getElementById('referralProgramUses').value);
+      const discountType=document.getElementById('referralProgramType').value,maxUses=Number(document.getElementById('referralProgramUses').value);let discountValue;try{discountValue=readCommercialAmount('referralProgramValue',discountType==='fixed');}catch(error){showToast(error.message);return;}
       if(!Number.isSafeInteger(discountValue)||discountValue<1||!Number.isSafeInteger(maxUses)||maxUses<1){showToast('Informe os valores.');return;}
-      if(!confirm('Ativar indicação automática para clientes pagas, com o benefício informado?'))return;
+      if(!confirm('Ativar indicação automática para clientes pagas com '+discountLabel(discountType,discountValue)+' e '+maxUses+' usos por código?'))return;
       e.currentTarget.disabled=true;try{await api(endpoint,{method:'PUT',body:JSON.stringify({discountType,discountValue,maxUses,confirmed:true})});close();await reload();showToast('Programa salvo.');}catch(error){showToast(error.message);e.currentTarget.disabled=false;}
     };
   };

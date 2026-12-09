@@ -845,7 +845,8 @@ async function galleryConfig(
             size_bytes,
             caption,
             created_at,
-            updated_at
+            updated_at,
+            authorization_confirmed_at
           FROM v2_gallery_items
           ORDER BY
             product_code,
@@ -869,6 +870,7 @@ async function galleryConfig(
 
         eventType:
           row.event_type,
+        authorizationConfirmedAt:row.authorization_confirmed_at||null,
 
         themeLabel:
           row.theme_label,
@@ -2396,6 +2398,10 @@ export async function saveV2Coupon(
       )
       || null;
 
+  for(const value of [validFrom,validUntil]){
+    if(value&&!Number.isFinite(Date.parse(value)))throw new Error('Validade do cupom inválida.');
+  }
+  if(validFrom&&validUntil&&Date.parse(validFrom)>Date.parse(validUntil))throw new Error('A data final precisa ser igual ou posterior à inicial.');
   const restrictions =
     body.restrictions
     === undefined
@@ -2876,6 +2882,11 @@ export async function createV2GalleryItem(
     await request
       .formData();
 
+  const eventTypes=new Set(['birthday','15_years','wedding','celebration','other']);
+  const eventType=String(form.get('eventType')||'').trim();
+  if(!eventTypes.has(eventType))throw new Error('Selecione um tipo de evento válido.');
+  const publish=form.get('active')==='true';
+  if(publish&&form.get('authorizationConfirmed')!=='true')throw new Error('Confirme a autorização de divulgação.');
   const productCode =
     safeCode(
       form.get(
@@ -3005,9 +3016,11 @@ export async function createV2GalleryItem(
               size_bytes,
               caption,
               created_at,
-              updated_at
+              updated_at,
+              authorization_confirmed_at
             )
             VALUES (
+              ?,
               ?,
               ?,
               ?,
@@ -3055,12 +3068,7 @@ export async function createV2GalleryItem(
 
           externalUrl,
 
-          form.get(
-            'active',
-          )
-          === 'false'
-            ? 0
-            : 1,
+          publish ? 1 : 0,
 
           Number.parseInt(
             form.get(
@@ -3101,6 +3109,7 @@ export async function createV2GalleryItem(
 
           stamp,
           stamp,
+          publish?stamp:null,
         )
         .run();
 
@@ -3239,6 +3248,11 @@ export async function updateV2GalleryItem(
           : 0
       );
 
+  const allowed=['birthday','15_years','wedding','celebration','other'];
+  if(body.eventType!==undefined&&!allowed.includes(eventType))throw new Error('Selecione um tipo de evento válido.');
+  const disclosureChanged=eventType!==existing.event_type||themeLabel!==existing.theme_label||caption!==existing.caption||externalUrl!==existing.external_url;
+  if(active&&(body.active!==undefined||disclosureChanged)&&(!allowed.includes(eventType)||body.authorizationConfirmed!==true))throw new Error('Confirme o evento e a autorização de divulgação.');
+  const authorizationConfirmedAt=active&&body.authorizationConfirmed===true?nowIso():disclosureChanged?null:existing.authorization_confirmed_at;
   const sortOrder =
     body.sortOrder
     === undefined
@@ -3268,7 +3282,8 @@ export async function updateV2GalleryItem(
           external_url = ?,
           active = ?,
           sort_order = ?,
-          updated_at = ?
+          updated_at = ?,
+          authorization_confirmed_at = ?
         WHERE id = ?
       `,
     )
@@ -3280,6 +3295,7 @@ export async function updateV2GalleryItem(
       active,
       sortOrder,
       nowIso(),
+      authorizationConfirmedAt,
       galleryId,
     )
     .run();

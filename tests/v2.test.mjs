@@ -701,7 +701,8 @@ test('admin entry HTML has correctly quoted executable module import (regression
 });
 
 test('all migrations run in SQLite with V1, V2 and disabled V3 staging intact', () => {
-  const DB = database(); assert.equal(DB.migrationCount, 70);
+  const DB = database(); assert.equal(DB.migrationCount, 71);
+  for(const name of ['v2_admin_auth_attempts','v2_admin_followups','v2_admin_followup_events','v2_admin_sensitive_audit'])assert.ok(DB.sqlite.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(name));
   assert.ok(DB.sqlite.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='v3_referral_coupons'").get());
   assert.ok(DB.sqlite.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='v3_calendar_feed'").get());
   assert.ok(DB.sqlite.prepare("SELECT name FROM pragma_table_info('v2_agenda_allocations') WHERE name='manual_override'").get());
@@ -3737,6 +3738,7 @@ test('gallery supports real interactive invitation links instead of forcing vide
 
   const updated = await updateV2GalleryItem(DB, id, {
     externalUrl: 'https://libriconvites.com.br/demo-real',
+    authorizationConfirmed:true,
   });
 
   assert.equal(

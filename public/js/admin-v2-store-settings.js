@@ -1,6 +1,7 @@
 import {
   api,
   esc,
+  dateTimeBr,
   modal,
   showToast,
 } from './admin-v2-core.js';
@@ -530,6 +531,9 @@ export function renderStoreContracts(
     );
 }
 
+const galleryEvents=[['birthday','Aniversário'],['15_years','15 anos'],['wedding','Casamento'],['celebration','Chá ou celebração'],['other','Outra celebração']];
+const galleryEventOptions=(value='')=>'<option value="">Selecione o evento</option>'+galleryEvents.map(([k,l])=>'<option value="'+k+'" '+(value===k?'selected':'')+'>'+l+'</option>').join('');
+const galleryPermission=(id)=>'<div class="field full"><label><input type="checkbox" id="'+id+'"> Conferi autorização de divulgação para esta mídia e seus dados, inclusive eventual link público.</label></div>';
 export function renderStoreGallery(
   panel,
   config,
@@ -558,11 +562,7 @@ export function renderStoreGallery(
 
         <div class="field">
           <label for="galleryEventType">Tipo de evento</label>
-          <input
-            id="galleryEventType"
-            class="input"
-            placeholder="Ex.: birthday"
-          >
+          <select id="galleryEventType" class="select">${galleryEventOptions()}</select>
         </div>
 
         <div class="field">
@@ -641,7 +641,7 @@ export function renderStoreGallery(
             <small>
               ${esc(item.productCode || '')}
               • ${esc(item.eventType || 'evento geral')}
-              • ${item.active ? 'ativo' : 'inativo'}
+              • ${item.active ? 'Publicado' : 'Rascunho'} • ${item.authorizationConfirmedAt?'Autorização conferida em '+esc(dateTimeBr(item.authorizationConfirmedAt)):'Autorização não registrada'}
               ${item.originalFilename ? ` • ${esc(item.originalFilename)}` : ''}
             </small>
 
@@ -727,8 +727,10 @@ export function renderStoreGallery(
           return;
         }
 
+        if(!document.getElementById('galleryEventType').value){showToast('Selecione o tipo de evento.');return;}
         const form =
           new FormData();
+        form.append('active','false');
 
         form.append(
           'productCode',
@@ -811,7 +813,7 @@ export function renderStoreGallery(
             },
           );
 
-          showToast('Exemplo publicado ✓');
+          showToast('Rascunho salvo. Revise a autorização antes de publicar.');
           await reload();
         } catch (error) {
           button.disabled =
@@ -854,7 +856,7 @@ export function renderStoreGallery(
 
                     <div class="field">
                       <label for="editGalleryEvent">Evento</label>
-                      <input id="editGalleryEvent" class="input" value="${esc(item.eventType || '')}">
+                      <select id="editGalleryEvent" class="select">${galleryEventOptions(item.eventType)}</select>
                     </div>
 
                     <div class="field">
@@ -865,11 +867,12 @@ export function renderStoreGallery(
                     <div class="field">
                       <label for="editGalleryActive">Ativo</label>
                       <select id="editGalleryActive" class="select">
-                        <option value="1" ${item.active ? 'selected' : ''}>Sim</option>
-                        <option value="0" ${item.active ? '' : 'selected'}>Não</option>
+                        <option value="1" ${item.active ? 'selected' : ''}>Publicado</option>
+                        <option value="0" ${item.active ? '' : 'selected'}>Rascunho</option>
                       </select>
                     </div>
 
+                    ${galleryPermission('editGalleryAuthorized')}
                     <div class="field full">
                       <label for="editGalleryExternal">URL externa</label>
                       <input id="editGalleryExternal" class="input" value="${esc(item.externalUrl || '')}">
@@ -896,6 +899,8 @@ export function renderStoreGallery(
               .addEventListener(
                 'click',
                 async () => {
+                  const publishing=document.getElementById('editGalleryActive').value==='1';
+                  if(publishing&&(!document.getElementById('editGalleryEvent').value||!document.getElementById('editGalleryAuthorized').checked)){showToast('Confira o evento e a autorização de divulgação antes de publicar.');return;}
                   await api(
                     `/api/admin/v2/store-config/gallery/${item.id}`,
                     {
@@ -919,6 +924,7 @@ export function renderStoreGallery(
                                 .value
                               || 0,
                             ),
+                          authorizationConfirmed: document.getElementById('editGalleryAuthorized').checked,
                           active:
                             document
                               .getElementById('editGalleryActive')

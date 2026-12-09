@@ -23,7 +23,7 @@ export async function lookupReturningV2Customer(db, phone) {
   } : null;
 }
 
-export async function searchV2AdminOrders(db, filters = {}) {
+export async function searchV2AdminOrders(db, filters = {}, {withTotal=false}={}) {
   const query = String(filters.q || '').trim().slice(0, 100);
   const status = String(filters.status || '').slice(0, 60);
   const product = String(filters.product || '').slice(0, 80);
@@ -90,7 +90,7 @@ export async function searchV2AdminOrders(db, filters = {}) {
           ELSE o.status END AS status
       FROM v2_orders o JOIN v2_customers c ON c.id=o.customer_id
     )
-    SELECT o.*, (SELECT json_group_array(json_object('family',l.family,'productCode',l.product_code,'variantCode',l.variant_code,'sceneCount',l.scene_count,'productName',l.product_name,'productionStatus',l.production_status,'briefingStatus',l.briefing_status,'reviewedAt',l.reviewed_at,'deliveryStart',l.delivery_start,'deliveryEnd',l.delivery_end)) FROM lines l WHERE l.order_id=o.id) AS services_json
+    SELECT o.*, COUNT(*) OVER() AS matched_total, (SELECT json_group_array(json_object('family',l.family,'productCode',l.product_code,'variantCode',l.variant_code,'sceneCount',l.scene_count,'productName',l.product_name,'productionStatus',l.production_status,'briefingStatus',l.briefing_status,'reviewedAt',l.reviewed_at,'deliveryStart',l.delivery_start,'deliveryEnd',l.delivery_end)) FROM lines l WHERE l.order_id=o.id) AS services_json
     FROM orders o
     WHERE (?='' OR o.order_code LIKE ? OR o.honoree_display_name LIKE ? OR o.customer_name LIKE ? OR o.whatsapp LIKE ?
       OR EXISTS(SELECT 1 FROM v2_briefings b WHERE b.order_id=o.id AND (CASE WHEN json_valid(b.data_json) THEN json_extract(b.data_json,'$.theme_or_style') END) LIKE ?)
@@ -104,9 +104,13 @@ export async function searchV2AdminOrders(db, filters = {}) {
       AND (?='all' OR (?='yes' AND o.archived_at IS NOT NULL) OR (?='no' AND o.archived_at IS NULL))
     ORDER BY CASE WHEN ?=1 THEN o.event_date END ASC,o.created_at DESC,o.id DESC LIMIT ? OFFSET ?
   `).bind(query,pattern,pattern,pattern,pattern,pattern,pattern,family,family,product,product,product,sceneCount,sceneCount,status,status,status,status,status,status,family,product,sceneCount,eventDate,eventDate,from,from,to,to,archived,archived,archived,eventDate||from||to?1:0,limit,offset).all();
-  return (result.results||[]).map(row=>{
+  const orders=(result.results||[]).map(row=>{
     const services=JSON.parse(row.services_json||'[]').map(s=>({...s,statusLabel:V3_SERVICE_LABELS[s.productionStatus]||null}));
     const first=services.find(s=>s.family==='convite')||services[0]||{};
     return {code:row.order_code,honoreeName:row.honoree_display_name,customerName:row.customer_name,whatsapp:row.whatsapp,eventDate:row.event_date,deliveryStart:row.delivery_start,status:row.status,archived:Boolean(row.archived_at),productCode:first.productCode||'',sceneCount:Number(first.sceneCount||0),modular:Boolean(row.modular),services:row.modular?services:[]};
   });
+  if(!withTotal)return orders;
+  if(orders.length)return {orders,total:Number(result.results[0].matched_total||0)};
+  if(offset>0){const first=await searchV2AdminOrders(db,{...filters,offset:0,limit:1},{withTotal:true});return {orders,total:first.total};}
+  return {orders,total:0};
 }

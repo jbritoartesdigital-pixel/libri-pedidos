@@ -22,6 +22,8 @@ function finishWelcome(name=''){conversationName=String(name).replace(/[\u0000-\
 function shouldAskName(){return !welcomeAnswered&&state.step==='event'&&!state.eventType&&!state.cartItems.length;}
 let showcaseFamily='';
 let showcaseCatalogFamily='';
+let showcasePackage='';
+let directCatalogSelection=false;
 const EVENTS = [
  ['birthday','Aniversário','Infantil ou adulto'],['15_years','15 anos','Uma celebração especial'],['wedding','Casamento','A história do casal'],['celebration','Chá ou celebração','Bebê, revelação, chá de panela e outros'],['other','Outra celebração','Formatura, bodas e mais']
 ];
@@ -259,14 +261,19 @@ function intro() {
     '<div class="v3-intro-inner"><span>UM ATELIÊ DE CELEBRAÇÕES</span><img src="/images/libri-wordmark.png" alt="Libri Convites" width="440" height="128"><i aria-hidden="true"></i><h1>Cada celebração tem sua própria história.</h1><span>FEITO COM ENCANTO. FEITO PARA VOCÊ.</span></div>' +
     '<button class="v3-btn v3-btn-text" type="button" data-action="skip-intro">Pular abertura</button></section>';
 }
+function showcaseCover(code,family,title){
+ const kind=family==='invitation'?(SCENE_PRODUCTS.has(code)?'film':code==='book'?'book':code==='infinite'?'infinite':'invitation'):family==='identity'?'identity':'retrospective';
+ const label={film:'CINEMA',book:'PÁGINAS',infinite:'HISTÓRIA',invitation:'CONVITE',identity:'ATELIÊ',retrospective:'MEMÓRIAS'}[kind];
+ return '<div class="libri-editorial-cover libri-cover-'+kind+'" aria-hidden="true"><i class="libri-cover-orbit"></i><i class="libri-cover-paper"></i><div class="libri-cover-art"><small>LIBRI · '+label+'</small><span>'+clean(title)+'</span><i></i></div><i class="libri-cover-detail"></i></div>';
+}
 function showcaseProductCards(){
  const family=showcaseCatalogFamily;
  if(family==='invitation')return Object.keys(PRODUCTS).filter(code=>getProduct(code)?.variants.length).map(code=>{
  const product=getProduct(code),prices=product.variants.map(v=>v.priceCents);
- return '<article class="libri-product-card"><div class="libri-product-cover" data-public-model="'+clean(code)+'">'+formatVisual(code)+'<span class="libri-demo-label">Demonstração do formato</span></div><div class="libri-product-info"><h3>'+clean(PRODUCTS[code].title)+'</h3><p>'+clean(PRODUCTS[code].description)+'</p><strong>'+clean(startingPrice(prices))+'</strong><small>Entrega conforme agenda</small><button type="button" class="v3-btn v3-btn-primary" data-action="showcase-model" data-value="'+clean(code)+'">Personalizar este convite</button></div></article>';
+ return '<article class="libri-product-card"><div class="libri-product-cover" data-public-model="'+clean(code)+'">'+showcaseCover(code,'invitation',PRODUCTS[code].title)+'<span class="libri-demo-label">Ilustração do formato</span></div><div class="libri-product-info"><h3>'+clean(PRODUCTS[code].title)+'</h3><p>'+clean(PRODUCTS[code].description)+'</p><strong>'+clean(startingPrice(prices))+'</strong><small>Entrega conforme agenda</small><button type="button" class="v3-btn v3-btn-primary" data-action="showcase-model" data-value="'+clean(code)+'">Personalizar este convite</button></div></article>';
  }).join('');
- if(family==='identity')return ateliePackages.map(p=>'<article class="libri-product-card"><div class="libri-product-cover libri-package-cover" data-public-model="atelie_'+clean(p.code)+'"><span class="libri-package-name">'+clean(p.name)+'</span><span>IDENTIDADE VISUAL</span></div><div class="libri-product-info"><h3>'+clean(p.name)+'</h3><p>'+clean(p.shortDescription)+'</p><strong>'+(p.purchaseAvailable?money(p.priceCents):'Consultar disponibilidade')+'</strong><small>Prazo mínimo de 15 dias</small><button type="button" class="v3-btn v3-btn-primary" data-action="showcase-service" data-value="identity">Conhecer o pacote</button></div></article>').join('');
- return retrosPackages.map(p=>'<article class="libri-product-card"><div class="libri-product-cover libri-package-cover" data-public-model="'+clean(p.productCode)+'"><span class="libri-package-name">'+Number(p.maxPhotos)+'</span><span>FOTOS · RETROSPECTIVA</span></div><div class="libri-product-info"><h3>'+clean(p.name)+'</h3><p>Até '+Number(p.maxPhotos)+' fotos e '+Number(p.maxVideos)+' vídeos.</p><strong>'+(p.previewAvailable?money(p.previewPriceCents):'Consultar disponibilidade')+'</strong><small>Prazo mínimo de 15 dias</small><button type="button" class="v3-btn v3-btn-primary" data-action="showcase-service" data-value="retrospective">Personalizar retrospectiva</button></div></article>').join('');
+ if(family==='identity')return ateliePackages.map(p=>'<article class="libri-product-card"><div class="libri-product-cover libri-package-cover" data-public-model="atelie_'+clean(p.code)+'">'+showcaseCover(p.code,'identity',p.name)+'<span class="libri-demo-label">Ilustração do pacote</span></div><div class="libri-product-info"><h3>'+clean(p.name)+'</h3><p>'+clean(p.shortDescription)+'</p><strong>'+(p.purchaseAvailable?money(p.priceCents):'Consultar disponibilidade')+'</strong><small>Prazo mínimo de 15 dias</small><button type="button" class="v3-btn v3-btn-primary" data-action="showcase-package" data-family="identity" data-value="'+clean(p.code)+'">Conhecer este pacote</button></div></article>').join('');
+ return retrosPackages.map(p=>'<article class="libri-product-card"><div class="libri-product-cover libri-package-cover" data-public-model="'+clean(p.productCode)+'">'+showcaseCover(p.code,'retrospective',p.name)+'<span class="libri-demo-label">Ilustração do pacote</span></div><div class="libri-product-info"><h3>'+clean(p.name)+'</h3><p>Até '+Number(p.maxPhotos)+' fotos e '+Number(p.maxVideos)+' vídeos.</p><strong>'+(p.previewAvailable?money(p.previewPriceCents):'Consultar disponibilidade')+'</strong><small>Prazo mínimo de 15 dias</small><button type="button" class="v3-btn v3-btn-primary" data-action="showcase-package" data-family="retrospective" data-value="'+clean(p.code)+'">Conhecer este pacote</button></div></article>').join('');
 }
 function renderWelcome(){
   hideBasket();
@@ -301,8 +308,10 @@ async function loadShowcaseMedia(){
  }catch{}
 }
 async function continueShowcaseFamily(){
- const family=showcaseFamily;showcaseFamily='';state.creation=family;
+ const family=showcaseFamily,pack=showcasePackage;showcaseFamily='';showcasePackage='';state.creation=family;
  if(family==='invitation'){state.intent='all';await go('format');}
+ else if(family==='identity'&&ateliePackages.some(p=>p.code===pack)){state.ateliePackage=pack;await go('atelie-detail');}
+ else if(family==='retrospective'&&retrosPackages.some(p=>p.code===pack)){await go('unready');showRetroDetails(pack);}
  else await go(family==='identity'?'atelie':'unready');
 }
 function renderEvent() {
@@ -868,7 +877,8 @@ async function handleStoreClick(event) {
     if(action==='showcase-home'){showcaseFamily='';showcaseCatalogFamily='';if(state.cartItems.length){await openCart();return;}state.eventType='';state.eventSubtype='';state.step='event';welcomeAnswered=false;render();return;}
     if(action==='showcase-browse'&&['invitation','identity','retrospective'].includes(value)){showcaseCatalogFamily=value;renderWelcome();window.scrollTo(0,0);return;}
     if(action==='showcase-catalog-back'){showcaseCatalogFamily='';renderWelcome();window.scrollTo(0,0);return;}
-    if(action==='showcase-model'&&PRODUCTS[value]&&getProduct(value)){showcaseCatalogFamily='';state.entryProductCode=value;state.entryViewExamples=false;finishWelcome();return;}
+    if(action==='showcase-model'&&PRODUCTS[value]&&getProduct(value)){directCatalogSelection=true;showcaseCatalogFamily='';state.entryProductCode=value;state.entryViewExamples=false;finishWelcome();return;}
+    if(action==='showcase-package'){const family=button.dataset.family;if((family==='identity'&&ateliePackages.some(p=>p.code===value))||(family==='retrospective'&&retrosPackages.some(p=>p.code===value))){showcasePackage=value;showcaseFamily=family;showcaseCatalogFamily='';finishWelcome();}return;}
     if(action==='showcase-service'&&['invitation','identity','retrospective'].includes(value)){showcaseCatalogFamily='';showcaseFamily=value;finishWelcome();return;}
     if(action==='welcome-skip'){showcaseFamily='';finishWelcome();return;}
     if(action==='retry'){await init();return;}
@@ -906,7 +916,7 @@ async function handleStoreClick(event) {
     if(action==='guided-options'){if(!guidedBusy){const variants=catalog.addons.filter(a=>a.group===value);if(variants.length===1)await advanceGuided(value,hasGroup(value)?null:variants[0].code);else openAddonGroup(value,true);}return;}
     if(action==='guided-addon'||action==='guided-skip'){modalClose();button.disabled=true;try{await advanceGuided(action==='guided-addon'?groupCode(value):value,action==='guided-addon'?value:null);}finally{button.disabled=false;}return;}
     if(action==='guided-back'){if(guidedBusy)return;state.addonQuestion=0;await go(SCENE_PRODUCTS.has(state.productCode)?'scenes':'format');return;}
-    if(action==='guided-finish'){if(guidedBusy||pendingAdd)return;state.addonQuestion=0;if(!quote||liveQuoteKey!==quoteKey())await refreshQuote();offer=hasGroup('save_the_date')?null:await determineOffer();if(offer&&!state.offerFinished){pendingAdd=true;openOfferModal();}else addConfiguredInvite();return;}
+    if(action==='guided-finish'){if(guidedBusy||pendingAdd)return;state.addonQuestion=0;if(!quote||liveQuoteKey!==quoteKey())await refreshQuote();offer=directCatalogSelection||hasGroup('save_the_date')?null:await determineOffer();if(offer&&!state.offerFinished){pendingAdd=true;openOfferModal();}else addConfiguredInvite();return;}
     if(action==='addon-group'){openAddonGroup(value);return;}
     if(action==='close-modal'){modalClose();return;}
     if(action==='remove-addon'){
@@ -1066,6 +1076,7 @@ async function init({skipRecovery=false}={}) {
   }
   if(['review','extras'].includes(state.step)&&!currentVariant())state.step=state.productCode&&SCENE_PRODUCTS.has(state.productCode)?'scenes':'format';
   if(state.entryProductCode&&state.step!=='event-subtype')state.step='event';
+  if(state.step==='event'&&!state.eventType&&!state.cartItems.length&&!state.entryProductCode)welcomeAnswered=false;
   if(state.step==='cart'||state.step==='atelie-checkout'){await openCart();return;}
   if(state.step==='extras'||state.step==='review'){await go(state.step);return;}
   if(state.productCode&&state.variantCode&&['format','scenes'].includes(state.step))await refreshQuote();

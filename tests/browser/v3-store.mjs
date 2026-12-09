@@ -28,6 +28,7 @@ import {setAtelieSaleStatus} from '../../src/lib/v3-atelie-release.js';
 import {saveBlackLibriCampaign} from '../../src/lib/v2-black-libri-admin.js';
 const {chromium}=await import(pathToFileURL(process.env.LIBRI_PLAYWRIGHT_MODULE).href);
 const db=database();await setAtelieSaleStatus(db,'essencia',true);
+db.sqlite.exec("INSERT INTO v2_settings(key,value) VALUES('libri_whatsapp','5561000000000') ON CONFLICT(key) DO UPDATE SET value=excluded.value");
 db.sqlite.exec("UPDATE v3_retrospective_packages SET sale_enabled=1 WHERE code IN ('RETRO_050','RETRO_070')");
 const env={DB:db,LIBRI_V3_CHECKOUT_ENABLED:'false'};
 // Isolated, synthetic campaign; never touches production or a payment provider.
@@ -196,6 +197,7 @@ try{
  const cp=await catalogue.newPage();cp.on('pageerror',e=>errors.push(e.message));
  await cp.goto(origin+'/loja');await cp.locator('[data-shop-view="home"]').waitFor();
  assert.equal(await cp.locator('.shop-family-card').count(),3);assert.equal(await cp.locator('.shop-hero').count(),1);assert.equal(await cp.locator('.v3-brand .v98-brand-mark').count(),0);assert.equal(await cp.locator('.v98-brand-wordmark').count(),1);await cp.locator('.v98-brand-wordmark').evaluate(img=>img.decode());assert.ok(await cp.locator('.v98-brand-wordmark').evaluate(img=>img.naturalWidth>0));assert.equal(await cp.locator('.v3-main').evaluate(el=>getComputedStyle(el).boxShadow),'none');assert.equal(await cp.locator('.v3-main').evaluate(el=>getComputedStyle(el).borderTopWidth),'0px');assert.equal(await cp.locator('.shop-featured-grid .shop-product').count(),2);assert.equal(await cp.locator('.v3-progress').count(),0);assert.equal(await cp.locator('#v3-live-basket').isVisible(),false);
+ assert.equal(await cp.locator('.shop-how-steps li').count(),3);assert.equal(await cp.locator('#shop-whatsapp').getAttribute('href'),'https://wa.me/5561000000000');assert.ok(await cp.locator('#shop-whatsapp').isVisible());assert.equal(await cp.locator('meta[property="og:title"]').getAttribute('content'),'Libri Convites | Seu ateliê de celebrações');assert.equal(await cp.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
  await cp.screenshot({path:'artifacts/v3-browser/vitrine-home-'+width+'.png',fullPage:true});
  await click(cp,'shop-family','invitation');await cp.locator('[data-shop-view="events"]').waitFor();assert.equal(await cp.locator('.shop-event-card').count(),5);await cp.screenshot({path:'artifacts/v3-browser/vitrine-eventos-'+width+'.png',fullPage:true});
  await click(cp,'shop-event','birthday');await cp.locator('[data-shop-view="catalog"]').waitFor();assert.equal(await cp.locator('.shop-product').count(),5);if(width<=700)assert.equal(await cp.locator('.shop-product-grid').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),2);assert.equal(await cp.locator('.shop-product-copy p').count(),0);assert.equal(await cp.locator('.shop-product-grid [data-value="book"]').count(),0);
@@ -209,6 +211,9 @@ try{
  if(width===390){await click(cp,'shop-add');await cp.locator('[data-action="cart-unified-checkout"]').waitFor();assert.equal(await cp.locator('[data-action="dismiss-offer"]').count(),0);assert.equal(await cp.locator('[data-shop-view="cart"] .shop-cart-item').count(),1);assert.equal(await cp.locator('.shop-cart-summary .v3-total').count(),1);assert.equal(await cp.locator('#shop-bag-count').innerText(),'1');await cp.screenshot({path:'artifacts/v3-browser/vitrine-sacola-390.png',fullPage:true});await click(cp,'cart-more');await cp.locator('[data-shop-view="home"]').waitFor();assert.equal(await cp.locator('#shop-bag-count').innerText(),'1');await click(cp,'shop-family','identity');await cp.locator('[data-shop-view="catalog"]').waitFor();await click(cp,'shop-detail','essencia');await cp.locator('[data-action="shop-add"]').waitFor();await click(cp,'shop-add');await cp.locator('[data-action="cart-unified-checkout"]').waitFor();assert.equal(await cp.evaluate(()=>JSON.parse(localStorage.getItem('libriV3Draft')).cartItems.length),2);await checkout(cp);}
  await catalogue.close();
  }
+ const cookieContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
+ await cookieContext.route('**/*',route=>route.request().url().startsWith(origin+'/')?route.continue():route.abort());
+ const cookiePage=await cookieContext.newPage();await cookiePage.goto(origin+'/loja');await cookiePage.locator('[data-shop-view="home"]').waitFor();const cookieNotice=cookiePage.locator('.libri-privacy-banner');await cookieNotice.waitFor();assert.equal(await cookieNotice.evaluate(el=>getComputedStyle(el).position),'fixed');assert.equal(await cookieNotice.evaluate(el=>getComputedStyle(el).bottom),'0px');await cookieNotice.locator('[data-privacy="deny"]').click();await cookieNotice.waitFor({state:'hidden'});await cookieContext.close();
  const directContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
  await directContext.addInitScript(()=>localStorage.setItem('libriPrivacyV1','deny'));
  await directContext.route('**/*',route=>route.request().url().startsWith(origin+'/')?route.continue():route.abort());

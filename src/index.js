@@ -10,6 +10,8 @@ import {
 
 import {
   requireAdminPasskeyAuth,
+  requireRecentAdminSession,
+  adminSessionActor,
 } from './lib/v2-admin-passkey.js';
 
 import {
@@ -327,6 +329,12 @@ async function handleAdminV2Api(
     return authFailure;
   }
 
+  const sensitive=request.method!=='GET'&&request.method!=='HEAD'&&(/^\/api\/admin\/v2\/store-config\//.test(url.pathname)||/^\/api\/admin\/v2\/storage\/retention\/.+\/purge$/.test(url.pathname)||/^\/api\/admin\/v2\/finance\//.test(url.pathname));
+  if(sensitive){
+    const fresh=await requireRecentAdminSession(request,env);if(fresh)return fresh;
+    const actor=await adminSessionActor(request,env);
+    await env.DB.prepare('INSERT INTO v2_admin_sensitive_audit(route,method,session_id,device_label,occurred_at) VALUES(?,?,?,?,?)').bind(url.pathname,request.method,actor?.sessionId??null,actor?.deviceLabel??null,new Date().toISOString()).run();
+  }
   const v3=await handleAdminBriefingV3Api(request,env,url);
   if(v3)return v3;
   const guarded=await guardV3LegacyAdmin(request,env.DB,url);

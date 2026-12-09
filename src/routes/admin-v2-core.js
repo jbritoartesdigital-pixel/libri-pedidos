@@ -1,3 +1,4 @@
+import {adminSessionActor} from '../lib/v2-admin-passkey.js';
 import {listV3Production} from '../lib/v3-order-overview.js';
 import {
   fail,
@@ -33,6 +34,33 @@ export async function handleAdminV2CoreApi(
   const path =
     url.pathname;
 
+  // Record only explicitly confirmed contacts; never infer sending from WhatsApp clicks.
+  if(method==='GET'&&path==='/api/admin/v2/followups'){
+    const rows=(await env.DB.prepare(`SELECT o.order_code AS code,o.honoree_display_name AS honoreeName,c.name AS customerName,o.status,f.last_contact_at AS lastContactAt,f.next_contact_day AS nextContactDay,f.purpose
+      FROM v2_admin_followups f JOIN v2_orders o ON o.id=f.order_id JOIN v2_customers c ON c.id=o.customer_id
+      WHERE o.archived_at IS NULL AND o.status NOT IN ('cancelled','finalized') ORDER BY f.next_contact_day,o.id`).all()).results||[];
+    return json({ok:true,followups:rows});
+  }
+  const followupMatch=path.match(/^\/api\/admin\/v2\/orders\/(LIBRI-\d+)\/followup$/);
+  if(followupMatch&&method==='POST'){
+    try{
+      const body=await readJson(request),action=String(body.action||''),purpose=String(body.purpose||'').trim().slice(0,120),day=String(body.nextContactDay||'');
+      if(!['contacted','schedule','clear'].includes(action))throw Error('Ação de retorno inválida.');
+      if(day&&(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Number.isFinite(Date.parse(day))||new Date(day+'T12:00:00Z').toISOString().slice(0,10)!==day))throw Error('Data de retorno inválida.');
+      const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+      if(day&&day<today)throw Error('Selecione hoje ou uma data futura.');
+      if(action==='schedule'&&!day)throw Error('Selecione a data de retorno.');
+      const order=await env.DB.prepare("SELECT id FROM v2_orders WHERE order_code=? AND archived_at IS NULL AND status NOT IN ('cancelled','finalized')").bind(followupMatch[1]).first();
+      if(!order)return fail('Pedido ativo não encontrado.',404);
+      const actor=await adminSessionActor(request,env),stamp=new Date().toISOString();
+      await env.DB.batch([
+        env.DB.prepare(`INSERT INTO v2_admin_followups(order_id,last_contact_at,next_contact_day,purpose,updated_at) VALUES(?,?,?,?,?)
+         ON CONFLICT(order_id) DO UPDATE SET last_contact_at=COALESCE(excluded.last_contact_at,v2_admin_followups.last_contact_at),next_contact_day=excluded.next_contact_day,purpose=excluded.purpose,updated_at=excluded.updated_at`).bind(order.id,action==='contacted'?stamp:null,action==='clear'?null:day||null,purpose,stamp),
+        env.DB.prepare('INSERT INTO v2_admin_followup_events(order_id,action,purpose,next_contact_day,created_at,session_id,device_label) VALUES(?,?,?,?,?,?,?)').bind(order.id,action,purpose,action==='clear'?null:day||null,stamp,actor?.sessionId??null,actor?.deviceLabel??null)
+      ]);
+      return json({ok:true});
+    }catch(error){return fail(error.message||'Não foi possível registrar retorno.',422);}
+  }
   if (method === 'GET' && path === '/api/admin/v2/storage/retention') {
     return json({ ok: true, retention: await previewV2PhotoRetention(env.DB) });
   }

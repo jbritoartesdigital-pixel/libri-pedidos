@@ -70,6 +70,7 @@ async function listPublicV2Gallery(
         ),
     );
 
+  const strictEvent=url.searchParams.get('strictEvent')==='1'&&!!eventType;
   const result =
     await env.DB
       .prepare(
@@ -93,8 +94,7 @@ async function listPublicV2Gallery(
             )
             AND (
               ? = ''
-              OR event_type IS NULL
-              OR event_type = ''
+              OR (? = 0 AND (event_type IS NULL OR event_type = ''))
               OR event_type = ?
             )
           ORDER BY
@@ -107,6 +107,7 @@ async function listPublicV2Gallery(
         productCode,
         productCode,
         eventType,
+        strictEvent?1:0,
         eventType,
       )
       .all();

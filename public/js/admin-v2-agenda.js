@@ -818,6 +818,7 @@ export async function renderAgenda(
       </div>
 
       <div class="agenda-actions">
+        <button id="calendarSubscription" class="btn btn-secondary" type="button">Sincronizar Google Agenda</button>
         <button
           id="blockPeriod"
           class="btn btn-warning"
@@ -1050,6 +1051,17 @@ export async function renderAgenda(
         ),
     );
 
+  document.getElementById('calendarSubscription').onclick=async()=>{
+    try{
+      const {result}=await api('/api/admin/v2/agenda/calendar-feed');
+      modal('Google Agenda', '<p>Adicione uma assinatura privada pelo Google Agenda no computador: Outras agendas → Adicionar por URL. As datas são atualizadas quando o Google consulta o calendário; não é instantâneo.</p><p>Inclui somente festas, prazos e códigos dos pedidos pagos. Não inclui nomes, contatos ou arquivos. Quem tiver o link poderá ler o calendário.</p><p>'+ (result.active?'Assinatura ativa. Gerar novo link invalida o anterior.':'Nenhuma assinatura ativa.')+'</p><button id="createCalendarSubscription" class="btn btn-primary">'+(result.active?'Gerar novo link':'Gerar link privado')+'</button> '+(result.active?'<button id="revokeCalendarSubscription" class="btn btn-secondary">Revogar link</button>':'')+'<div id="calendarSubscriptionResult"></div>',{width:'560px'});
+      document.getElementById('createCalendarSubscription').onclick=async e=>{
+        if(!confirm('Gerar link privado? Um link anterior deixará de funcionar.'))return;
+        e.currentTarget.disabled=true;try{const {result:r}=await api('/api/admin/v2/agenda/calendar-feed',{method:'POST',body:JSON.stringify({confirmed:true})});document.getElementById('calendarSubscriptionResult').innerHTML='<p>Copie o link agora. Por segurança, não será exibido novamente.</p><input class="input" readonly value="'+esc(r.url)+'" id="calendarSecretUrl"><button class="btn btn-secondary" id="copyCalendarSecret">Copiar link</button>';document.getElementById('copyCalendarSecret').onclick=async()=>{try{await navigator.clipboard.writeText(r.url);showToast('Link copiado.');}catch{document.getElementById('calendarSecretUrl').select();}};}catch(error){showToast(error.message);e.currentTarget.disabled=false;}
+      };
+      const revoke=document.getElementById('revokeCalendarSubscription');if(revoke)revoke.onclick=async()=>{if(!confirm('Revogar acesso ao calendário?'))return;try{await api('/api/admin/v2/agenda/calendar-feed',{method:'DELETE'});document.getElementById('calendarSubscriptionResult').textContent='Link revogado. Remova também a assinatura antiga no Google Agenda.';revoke.disabled=true;}catch(error){showToast(error.message);}};
+    }catch(error){showToast(error.message);}
+  };
   const days=agenda.days||[],weekCount=Math.max(1,Math.ceil(days.length/7));
   const todayIndex=days.findIndex(d=>d.day===todayIso());if(month||agendaWeek>=weekCount)agendaWeek=todayIndex>=0?Math.floor(todayIndex/7):0;
   function renderWeek(){const selected=days.slice(agendaWeek*7,agendaWeek*7+7);document.getElementById('agendaWeekLabel').textContent=selected.length?dateBr(selected[0].day)+' a '+dateBr(selected.at(-1).day):'';document.getElementById('agendaWeekPrev').disabled=agendaWeek===0;document.getElementById('agendaWeekNext').disabled=agendaWeek>=weekCount-1;document.getElementById('agendaWeekRows').innerHTML=agendaListHtml(selected);bindDayEditor(agenda,openOrder,document.getElementById('agendaWeekRows'));document.querySelectorAll('#agendaWeekRows [data-open-order]').forEach(b=>b.onclick=()=>openOrder?.(b.dataset.openOrder));}

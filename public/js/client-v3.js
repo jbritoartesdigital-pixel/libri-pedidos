@@ -3,7 +3,7 @@ import {shopDeliveryHtml,bindShopDelivery} from './client-v3-shop-delivery.js?v=
 import {trackStoreStage,setJourneyName} from './store-funnel.js';
 import {mountStorePrivacy} from './store-privacy.js';
 import {pendingV3CheckoutKey,mountV3PaymentRecovery} from './client-v3-payment-recovery.js?v=79';
-import { mountV3Checkout } from './client-v3-checkout.js?v=103';
+import { mountV3Checkout } from './client-v3-checkout.js?v=104';
 import {commercialEntryCode, commercialEventAllowed} from './client-v3-commercial-entry.js?v=1';
 import {shopHome,shopEvents,shopCatalogue,shopDetail,shopHeading,shopCartCover,shopBrowse,mountShopTestimonials} from './client-v3-shop.js?v=13';
 // Loja integrada: catálogo, cotações e checkout validados no servidor.
@@ -737,7 +737,7 @@ function mountShopDelivery(context,items){bindShopDelivery(root,{date:cartEventD
 // History stores opaque route IDs only; selection snapshots stay in this tab.
 const shopHistorySession=String(Date.now())+'-'+Array.from(crypto.getRandomValues(new Uint32Array(2))).join('-');
 const shopHistoryEntries=new Map();
-let shopHistorySequence=0,shopHistoryCurrent=null,shopHistoryRestoring=false,shopCheckoutPop=null,shopCheckoutLeaving=false;
+let shopHistorySequence=0,shopHistoryCurrent=null,shopHistoryRestoring=false,shopCheckoutPop=null,shopCheckoutLeaving=false,shopLogoHome=false;
 const shopSelectionKeys=['eventType','eventSubtype','creation','intent','productCode','variantCode','addonCodes','ateliePackage','step','offerFinished','dismissed','addonQuestion','entryProductCode','entryViewExamples'];
 function shopSnapshot(view){
  const selection={};for(const k of shopSelectionKeys)if(state[k]!==undefined)selection[k]=JSON.parse(JSON.stringify(state[k]));
@@ -1202,7 +1202,7 @@ async function handleStoreClick(event) {
       if(!cartQuote||cartError||!state.cartItems.length)return;
       cartEventDate=root.querySelector('#v3CartEventDate')?.value||cartEventDate;
       state.step='cart';save();
-      setShopMode(false);hideBasket();markShopHistory('checkout');mountV3Checkout(root,{items:state.cartItems,eventType:state.eventType,eventSubtype:state.eventSubtype||'',eventDate:cartEventDate,preferredName:conversationName,contactDraft:checkoutContactDraft,simulationMode,request,onBack:draft=>{checkoutContactDraft=draft||{};if(draft?.eventDate)cartEventDate=draft.eventDate;if(legacyCommercial)return openCart();shopCheckoutLeaving=true;if(shopCheckoutPop!==null){const id=shopCheckoutPop;shopCheckoutPop=null;return restoreShopHistory(id);}shopBack();}});
+      setShopMode(false);hideBasket();markShopHistory('checkout');mountV3Checkout(root,{items:state.cartItems,eventType:state.eventType,eventSubtype:state.eventSubtype||'',eventDate:cartEventDate,preferredName:conversationName,contactDraft:checkoutContactDraft,simulationMode,request,onBack:draft=>{checkoutContactDraft=draft||{};if(draft?.eventDate)cartEventDate=draft.eventDate;if(legacyCommercial)return openCart();if(shopLogoHome){shopLogoHome=false;shopNavigate('home');return;}shopCheckoutLeaving=true;if(shopCheckoutPop!==null){const id=shopCheckoutPop;shopCheckoutPop=null;return restoreShopHistory(id);}shopBack();}});
       return;
     }
     if(action==='back'){
@@ -1230,8 +1230,10 @@ async function handleStoreClick(event) {
   }catch(err){message(err.message || 'Não foi possível continuar.');}finally{storeActionBusy=false;}
 }
 document.querySelector('.v3-brand')?.addEventListener('click',event=>{
- if(legacyCommercial||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||event.button!==0||!catalog||shopHistoryEntries.get(shopHistoryCurrent)?.view==='checkout')return;
- event.preventDefault();if(shopView==='home')return;shopNavigate('home');
+ if(legacyCommercial||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||event.button!==0||!catalog)return;
+ event.preventDefault();if(storeActionBusy)return;
+ if(shopHistoryEntries.get(shopHistoryCurrent)?.view==='checkout'){const back=root.querySelector('[data-v3-checkout="back"]');if(back&&!back.disabled){shopLogoHome=true;back.click();}return;}
+ if(shopView==='home')return;shopNavigate('home');
 });
 document.getElementById('shop-bag')?.addEventListener('click',handleStoreClick);
 root.addEventListener('click',handleStoreClick);

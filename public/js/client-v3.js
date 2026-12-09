@@ -741,16 +741,16 @@ let shopHistorySequence=0,shopHistoryCurrent=null,shopHistoryRestoring=false,sho
 const shopSelectionKeys=['eventType','eventSubtype','creation','intent','productCode','variantCode','addonCodes','ateliePackage','step','offerFinished','dismissed','addonQuestion','entryProductCode','entryViewExamples'];
 function shopSnapshot(view){
  const selection={};for(const k of shopSelectionKeys)if(state[k]!==undefined)selection[k]=JSON.parse(JSON.stringify(state[k]));
- const routeKey=[view,...(view==='detail'?[shopFamily,shopCode,activeShopEvent()]:view==='catalog'?[shopFamily,activeShopEvent()]:view==='events'||view==='subtype'?[shopFamily,shopEntry]:[])].join('|');
+ const routeKey=[view,...(view==='detail'?[shopFamily,shopCode,activeShopEvent()]:view==='catalog'?[shopFamily,activeShopEvent()]:view==='browse'?[shopBrowseFilter]:view==='events'||view==='subtype'?[shopFamily,shopEntry]:[])].join('|');
  return {view,routeKey,selection,family:shopFamily,code:shopCode,entry:shopEntry,filter:shopBrowseFilter,returnView:shopReturnView};
 }
 function markShopHistory(view){
  if(legacyCommercial||shopHistoryRestoring)return;
  const snapshot=shopSnapshot(view),previous=shopHistoryEntries.get(shopHistoryCurrent);
  if(previous?.routeKey===snapshot.routeKey){shopHistoryEntries.set(shopHistoryCurrent,{...snapshot,prior:previous.prior});return;}
- const id=++shopHistorySequence,first=shopHistoryCurrent===null,marker={libriStoreHistory:{session:shopHistorySession,id}};
+ const id=++shopHistorySequence,first=shopHistoryCurrent===null,marker={libriStoreHistory:{session:shopHistorySession,id}};const url=new URL(location.href);if(view==='browse'){url.searchParams.set('catalogo','convites');if(shopBrowseFilter)url.searchParams.set('ocasiao',shopBrowseFilter);else url.searchParams.delete('ocasiao');}else{url.searchParams.delete('catalogo');url.searchParams.delete('ocasiao');}
  shopHistoryEntries.set(id,{...snapshot,prior:shopHistoryCurrent});shopHistoryCurrent=id;
- if(first)history.replaceState(marker,'');else history.pushState(marker,'');
+ if(first)history.replaceState(marker,'',url);else history.pushState(marker,'',url);
 }
 function shopBack(){
  if(shopHistoryRestoring)return;
@@ -843,7 +843,7 @@ async function handleShopAction(action,value){
  if(action==='shop-events'){shopNavigate('events');return true;}
  if(action==='shop-event'){if(shopEventDef(value)&&(!shopEntry||shopEventAllowed(shopEntry,value)))await shopChooseCategory(value);return true;}
  if(action==='shop-subtype'){if((EVENT_SUBTYPES[state.eventType]||[]).some(x=>x[0]===value))await shopEventChosen(state.eventType,value);return true;}
- if(action==='shop-catalog'){shopBack();return true;}
+ if(action==='shop-catalog'){shopNavigate(shopReturnView);return true;}
  if(action==='shop-detail'){shopReturnView='catalog';await openShopDetail(value);return true;}
  if(action==='shop-addon'){if(!currentVariant()||!availableGroups().some(g=>g[0]===value))return true;const options=catalog.addons.filter(a=>a.group===value);if(options.length===1)await advanceGuided(value,hasGroup(value)?null:options[0].code);else openAddonGroup(value,true);return true;}
  if(action==='shop-add'){
@@ -1296,7 +1296,7 @@ async function init({skipRecovery=false}={}) {
   if(state.entryProductCode&&state.step!=='event-subtype')state.step='event';
   if(state.step==='event'&&!state.eventType&&!state.cartItems.length&&!state.entryProductCode)welcomeAnswered=false;
   if(state.step==='cart'||state.step==='atelie-checkout'){await openCart();return;}
-  if(!legacyCommercial){if(state.entryProductCode){shopFamily='invitation';shopEntry=state.entryProductCode;shopView='events';}else shopView='home';renderShop();return;}
+  if(!legacyCommercial){if(state.entryProductCode){shopFamily='invitation';shopEntry=state.entryProductCode;shopView='events';}else if(entryUrl.searchParams.get('catalogo')==='convites'){shopFamily='invitation';const filter=entryUrl.searchParams.get('ocasiao')||'';shopBrowseFilter=shopEventDef(filter)?filter:'';shopView='browse';}else shopView='home';renderShop();return;}
   if(state.step==='extras'||state.step==='review'){await go(state.step);return;}
   if(state.productCode&&state.variantCode&&['format','scenes'].includes(state.step))await refreshQuote();
   render();

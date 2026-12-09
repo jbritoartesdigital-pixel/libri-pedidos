@@ -179,6 +179,23 @@ export async function renderCentral(openOrder,{ordersOnly=false}={}) {
   const serviceNames={convite:'Convites',identidade_visual:'Ateliê',retrospectiva:'Retrospectivas'};
   const active=modular.flatMap(o=>o.services.filter(s=>!['delivered','cancelled'].includes(s.productionStatus)).map(s=>({...s,code:o.code,honoreeName:o.honoreeName})));
   const soon=active.filter(s=>s.deliveryWindow&&s.deliveryWindow.end<=new Date(new Date(c.today+'T12:00:00Z').getTime()+6*86400000).toISOString().slice(0,10)).sort((a,b)=>a.deliveryWindow.end.localeCompare(b.deliveryWindow.end));
+  // A single order-level queue. Keep distinct service reasons, not duplicate cards.
+  const todayMap=new Map();
+  function addToday(item,reason,due='',priority=2){
+    if(!item?.code||['cancelled','finalized'].includes(item.status))return;
+    const existing=todayMap.get(item.code);
+    const text=String(reason||item.statusLabel||'Conferir pedido');
+    if(!existing){todayMap.set(item.code,{...item,reasons:[text],due,priority});return;}
+    if(!existing.reasons.includes(text))existing.reasons.push(text);
+    if(due&&(!existing.due||due<existing.due))existing.due=due;
+    if(priority<existing.priority){existing.priority=priority;existing.status=item.status||existing.status;existing.statusLabel=item.statusLabel||existing.statusLabel;}
+  }
+  for(const item of exceptions)addToday(item,item.attentionReason,'',0);
+  for(const item of attentionItems)addToday(item,item.attentionReason||item.nextAction,item.deliveryWindow?.end||item.deliveryEnd||'',1);
+  for(const item of newOrders)addToday(item,item.nextAction||'Iniciar produção',item.deliveryWindow?.end||'',2);
+  for(const item of active.filter(x=>x.deliveryWindow?.end&&x.deliveryWindow.end<=c.today))addToday(item,(item.productName||'Serviço')+' · entrega '+dateBr(item.deliveryWindow.end),item.deliveryWindow.end,1);
+  for(const item of (c.workload?.orders||[]).filter(x=>x.end&&x.end<=c.today))addToday(item,'Entrega '+dateBr(item.end),item.end,1);
+  const todayItems=[...todayMap.values()].sort((a,b)=>a.priority===0&&b.priority!==0?-1:b.priority===0&&a.priority!==0?1:(a.due||'9999').localeCompare(b.due||'9999')||a.priority-b.priority||a.code.localeCompare(b.code)).map(x=>({...x,attentionReason:[...x.reasons,...(x.due?['Prazo '+dateBr(x.due)]:[])].join(' · '),statusLabel:x.statusLabel||'Entrega a conferir'}));
   viewRoot.innerHTML = `
     ${!ordersOnly?`<section class="admin-hero" aria-label="Resumo executivo"><div class="admin-hero-copy"><span class="hero-kicker">LIBRI / ESTÚDIO EM MOVIMENTO</span><h2>Seu dia, em ordem.</h2><p>${esc(dateBr(c.today))} · Visão da operação</p></div><div class="hero-revenue"><small>Recebido neste mês</small><strong>${money(c.finance.cashCents)}</strong><span>Vendas: ${money(c.finance.salesCents)} · A receber: ${money(c.finance.receivableCents)}</span></div><img class="hero-emblem" src="/images/libri-emblem.png" alt=""></section>`:''}
     <div class="central-quick-summary" aria-label="Resumo operacional">
@@ -188,20 +205,20 @@ export async function renderCentral(openOrder,{ordersOnly=false}={}) {
       <a href="#central-deadlines" class="central-quick-item"><small>Prazos próximos</small><strong>${soon.length}</strong><span>Até 7 dias</span></a>
     </div>
     <div class="recovery-quick"><a href="#central-recovery" class="central-recovery-link"><span><strong>Recuperar vendas</strong><small>${(c.modularQueues?.recoverable||[]).length?`${(c.modularQueues?.recoverable||[]).length} oportunidades para conferir`:"Nenhuma oportunidade elegível agora"}</small></span><span aria-hidden="true">›</span></a></div>
-    ${exceptions.length?`<section class="card admin-critical-alerts" style="margin-top:14px"><div class="section-title"><h2>Conferências necessárias</h2><span class="status">${exceptions.length}</span></div><div class="list">${exceptions.map(attentionRow).join('')}</div></section>`:''}
+    ${ordersOnly&&exceptions.length?`<section class="card admin-critical-alerts" style="margin-top:14px"><div class="section-title"><h2>Conferências necessárias</h2><span class="status">${exceptions.length}</span></div><div class="list">${exceptions.map(attentionRow).join('')}</div></section>`:''}
     <section class="card attention-center">
       <div class="section-title">
         <div>
           <span class="eyebrow">Prioridade</span>
-          <h2 style="margin:4px 0 0">Minha missão de hoje</h2><small class="muted">Hoje precisa da sua atenção</small>
+          <h2 style="margin:4px 0 0">Hoje</h2><small class="muted">Uma fila por pedido, com conferências e prazos prioritários</small>
         </div>
-        <span class="status">${attentionItems.length}</span>
+        <span class="status">${todayItems.length} pedidos</span>
       </div>
 
       <div class="list">
         ${
-          attentionItems.length
-            ? attentionItems.map(attentionRow).join('')
+          todayItems.length
+            ? todayItems.map(attentionRow).join('')
             : empty('Nenhuma pendência prioritária agora.')
         }
       </div>
@@ -228,7 +245,7 @@ export async function renderCentral(openOrder,{ordersOnly=false}={}) {
             ['capacity_review','Agenda em revisão'],['cancellation_review','Cancelamento em revisão'],['cancelled','Cancelado']].map(([v,label]) => `<option value="${v}">${label}</option>`).join('')}
           </select></div>
         <div class="field"><label for="advOrderFamily">Serviço</label><select class="select" id="advOrderFamily">
-          <option value="">Todos os serviços</option><option value="convite">Convites digitais</option><option value="identidade_visual">Libri Ateliê</option><option value="retrospectiva">Retrospectivas</option>
+          <option value="">Todos os serviços</option><option value="convite">Convites digitais</option><option value="identidade_visual">Identidade Visual</option><option value="retrospectiva">Retrospectivas</option>
           </select></div>
         <div class="field"><label for="advOrderProduct">Modelo ou pacote</label><select class="select" id="advOrderProduct">
           <option value="">Todos os formatos</option>
@@ -352,9 +369,9 @@ export async function renderCentral(openOrder,{ordersOnly=false}={}) {
     <section class="card" id="central-ongoing">
       <div class="section-title"><div><span class="eyebrow">Operação integrada</span><h2>Pedidos em andamento</h2></div><span class="status">${modular.length} pedidos</span></div>
       <div class="kpi-grid central-service-counts">${Object.entries(serviceNames).map(([family,label])=>`<article class="kpi"><span>${label}</span><strong>${active.filter(s=>s.family===family).length}</strong><small>Serviços em andamento</small></article>`).join('')}</div>
-      <details class="order-optional" ${ordersOnly?'open':''}><summary>Ver pedidos em andamento (${modular.length})</summary><div class="list">${modular.slice(0,12).map(o=>`<button class="row-card" type="button" data-open-order="${esc(o.code)}" style="text-align:left"><strong>${esc(o.code)} • ${esc(o.honoreeName)}</strong><small>${esc(o.customerName)} • ${o.aggregate.deliveredServices}/${o.aggregate.totalServices} entregues</small>${o.services.map(s=>`<small>${esc(s.productName)} · ${esc(s.statusLabel)}${s.deliveryWindow?' · '+dateBr(s.deliveryWindow.end):''}</small>`).join('')}</button>`).join('')||empty('Nenhum pedido em andamento.')}</div>
+      <details class="order-optional" ${ordersOnly?'open':''}><summary>Ver pedidos em andamento (mostrando ${Math.min(12,modular.length)} de ${modular.length})</summary><div class="list">${modular.slice(0,12).map(o=>`<button class="row-card" type="button" data-open-order="${esc(o.code)}" style="text-align:left"><strong>${esc(o.code)} • ${esc(o.honoreeName)}</strong><small>${esc(o.customerName)} • ${o.aggregate.deliveredServices}/${o.aggregate.totalServices} entregues</small>${o.services.map(s=>`<small>${esc(s.productName)} · ${esc(s.statusLabel)}${s.deliveryWindow?' · '+dateBr(s.deliveryWindow.end):''}</small>`).join('')}</button>`).join('')||empty('Nenhum pedido em andamento.')}</div>
       ${modular.length>12?'<p><a class="btn btn-secondary" href="/admin-v2?view=production">Ver todos na produção</a></p>':''}</details>
-      ${soon.length?`<details class="order-optional" id="central-deadlines" style="margin-top:12px" open><summary>Prazos individuais até os próximos 7 dias, incluindo atrasados (${soon.length})</summary><div class="list">${soon.slice(0,20).map(s=>`<button type="button" class="row-card" data-open-order="${esc(s.code)}"><strong>${esc(s.code)} · ${esc(s.productName)}</strong><small>${dateBr(s.deliveryWindow.end)} · ${esc(s.statusLabel)}</small></button>`).join('')}</div></details>`:'<div id="central-deadlines" class="muted">Nenhum prazo nos próximos 7 dias.</div>'}
+      ${soon.length?`<details class="order-optional" id="central-deadlines" style="margin-top:12px" open><summary>Prazos individuais até os próximos 7 dias, incluindo atrasados (mostrando ${Math.min(20,soon.length)} de ${soon.length})</summary><div class="list">${soon.slice(0,20).map(s=>`<button type="button" class="row-card" data-open-order="${esc(s.code)}"><strong>${esc(s.code)} · ${esc(s.productName)}</strong><small>${dateBr(s.deliveryWindow.end)} · ${esc(s.statusLabel)}</small></button>`).join('')}</div></details>`:'<div id="central-deadlines" class="muted">Nenhum prazo nos próximos 7 dias.</div>'}
     </section>
     <section class="card" id="central-workload" style="margin-top:14px">
       <div class="section-title">

@@ -1,6 +1,7 @@
 import {
   api,
   esc,
+  dateTimeBr,
   modal,
   showToast,
 } from './admin-v2-core.js';
@@ -640,7 +641,7 @@ export function renderStoreGallery(
             <small>
               ${esc(item.productCode || '')}
               • ${esc(item.eventType || 'evento geral')}
-              • ${item.active ? 'ativo' : 'inativo'}
+              • ${item.active ? 'Publicado' : 'Rascunho'} • ${item.authorizationConfirmedAt?'Autorização conferida em '+esc(dateTimeBr(item.authorizationConfirmedAt)):'Autorização não registrada'}
               ${item.originalFilename ? ` • ${esc(item.originalFilename)}` : ''}
             </small>
 

@@ -178,7 +178,7 @@ export async function renderCentral(openOrder,{ordersOnly=false}={}) {
   const newOrders=[...(c.newOrders||[]),...(c.modularQueues?.newOrders||[])];
   const exceptions=c.modularQueues?.exceptions||[];
   const serviceNames={convite:'Convites',identidade_visual:'Ateliê',retrospectiva:'Retrospectivas'};
-  const active=modular.flatMap(o=>o.services.filter(s=>!['delivered','cancelled'].includes(s.productionStatus)).map(s=>({...s,code:o.code,honoreeName:o.honoreeName})));
+  const active=modular.flatMap(o=>o.services.filter(s=>!['delivered','cancelled'].includes(s.productionStatus)).map(s=>({...s,code:o.code,honoreeName:o.honoreeName,customerName:o.customerName,status:o.parentStatus})));
   const soon=active.filter(s=>s.deliveryWindow&&s.deliveryWindow.end<=new Date(new Date(c.today+'T12:00:00Z').getTime()+6*86400000).toISOString().slice(0,10)).sort((a,b)=>a.deliveryWindow.end.localeCompare(b.deliveryWindow.end));
   // A single order-level queue. Keep distinct service reasons, not duplicate cards.
   const todayMap=new Map();
@@ -374,9 +374,9 @@ export async function renderCentral(openOrder,{ordersOnly=false}={}) {
     <section class="card" id="central-ongoing">
       <div class="section-title"><div><span class="eyebrow">Operação integrada</span><h2>Pedidos em andamento</h2></div><span class="status">${modular.length} pedidos</span></div>
       <div class="kpi-grid central-service-counts">${Object.entries(serviceNames).map(([family,label])=>`<article class="kpi"><span>${label}</span><strong>${active.filter(s=>s.family===family).length}</strong><small>Serviços em andamento</small></article>`).join('')}</div>
-      <details class="order-optional" ${ordersOnly?'open':''}><summary>Ver pedidos em andamento (mostrando ${Math.min(12,modular.length)} de ${modular.length})</summary><div class="list">${modular.slice(0,12).map(o=>`<button class="row-card" type="button" data-open-order="${esc(o.code)}" style="text-align:left"><strong>${esc(o.code)} • ${esc(o.honoreeName)}</strong><small>${esc(o.customerName)} • ${o.aggregate.deliveredServices}/${o.aggregate.totalServices} entregues</small>${o.services.map(s=>`<small>${esc(s.productName)} · ${esc(s.statusLabel)}${s.deliveryWindow?' · '+dateBr(s.deliveryWindow.end):''}</small>`).join('')}</button>`).join('')||empty('Nenhum pedido em andamento.')}</div>
+      <details class="order-optional" ${ordersOnly?'open':''}><summary>Ver pedidos em andamento (${modular.length} pedidos)</summary><div class="list">${modular.map(o=>`<button class="row-card" type="button" data-open-order="${esc(o.code)}" style="text-align:left"><strong>${esc(o.code)} • ${esc(o.honoreeName)}</strong><small>${esc(o.customerName)} • ${o.aggregate.deliveredServices}/${o.aggregate.totalServices} entregues</small>${o.services.map(s=>`<small>${esc(s.productName)} · ${esc(s.statusLabel)}${s.deliveryWindow?' · '+dateBr(s.deliveryWindow.end):''}</small>`).join('')}</button>`).join('')||empty('Nenhum pedido em andamento.')}</div>
       ${modular.length>12?'<p><a class="btn btn-secondary" href="/admin-v2?view=production">Ver todos na produção</a></p>':''}</details>
-      ${soon.length?`<details class="order-optional" id="central-deadlines" style="margin-top:12px" open><summary>Prazos individuais até os próximos 7 dias, incluindo atrasados (mostrando ${Math.min(20,soon.length)} de ${soon.length})</summary><div class="list">${soon.slice(0,20).map(s=>`<button type="button" class="row-card" data-open-order="${esc(s.code)}"><strong>${esc(s.code)} · ${esc(s.productName)}</strong><small>${dateBr(s.deliveryWindow.end)} · ${esc(s.statusLabel)}</small></button>`).join('')}</div></details>`:'<div id="central-deadlines" class="muted">Nenhum prazo nos próximos 7 dias.</div>'}
+      ${soon.length?`<details class="order-optional" id="central-deadlines" style="margin-top:12px" open><summary>Prazos individuais até os próximos 7 dias, incluindo atrasados (${soon.length} serviços)</summary><div class="list">${soon.map(s=>`<button type="button" class="row-card" data-open-order="${esc(s.code)}"><strong>${esc(s.code)} · ${esc(s.productName)}</strong><small>${dateBr(s.deliveryWindow.end)} · ${esc(s.statusLabel)}</small></button>`).join('')}</div></details>`:'<div id="central-deadlines" class="muted">Nenhum prazo nos próximos 7 dias.</div>'}
     </section>
     <section class="card" id="central-workload" style="margin-top:14px">
       <div class="section-title">
@@ -385,7 +385,7 @@ export async function renderCentral(openOrder,{ordersOnly=false}={}) {
       </div>
       <p class="muted">${Number(c.workload?.scenes || 0)} cenas contratadas • Entregas que cruzam os próximos 7 dias.</p>
       <div class="list">
-        ${(c.workload?.orders || []).slice(0, 12).map(item => `
+        ${(c.workload?.orders || []).map(item => `
           <button type="button" class="row-card" data-open-order="${esc(item.code)}"
             style="text-align:left;cursor:pointer">
             <strong>${esc(item.code)} • ${esc(item.honoreeName)}</strong>
@@ -399,7 +399,7 @@ export async function renderCentral(openOrder,{ordersOnly=false}={}) {
             Pedidos fora da fila de produção dos próximos sete dias.
           </p>
           <div class="list">
-            ${otherDeliveries.slice(0, 12).map(item => `
+            ${otherDeliveries.map(item => `
               <button class="row-card" type="button"
                 data-open-order="${esc(item.code)}"
                 style="text-align:left;cursor:pointer">

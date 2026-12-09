@@ -2920,7 +2920,6 @@ async function centralAttention(
               '9999-12-31'
             ),
             o.created_at
-          LIMIT 80
         `,
       )
       .bind(
@@ -3283,7 +3282,6 @@ async function centralPendingPayments(
             )
           ORDER BY
             o.created_at DESC
-          LIMIT 12
         `,
       )
       .all();
@@ -3352,7 +3350,6 @@ async function centralNewOrders(
             )
           ORDER BY
             o.created_at DESC
-          LIMIT 12
         `,
       )
       .all();
@@ -3422,7 +3419,6 @@ async function upcomingDeliveries(
             o.delivery_start,
             o.delivery_end,
             o.created_at
-          LIMIT 20
         `,
       )
       .bind(

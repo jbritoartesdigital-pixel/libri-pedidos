@@ -18,7 +18,7 @@ import {
 
 import {
   renderCentral,
-} from './admin-v2-central.js?v=150';
+} from './admin-v2-central.js?v=155';
 
 import {
   renderProduction,
@@ -34,7 +34,7 @@ import {
 
 import {
   renderFinance,
-} from './admin-v2-finance.js?v=20261124-admin-v3-82&integral=151';
+} from './admin-v2-finance.js?v=20261124-admin-v3-82&integral=155';
 
 import {
   renderArchived,
@@ -42,7 +42,7 @@ import {
 
 import {
   renderStore,
-} from './admin-v2-config.js?v=152';
+} from './admin-v2-config.js?v=155';
 
 import {
   refreshBell,
@@ -51,7 +51,7 @@ import {
 
 import {
   renderSecurity,
-} from './admin-v2-security.js';
+} from './admin-v2-security.js?v=155';
 
 const ADMIN_VIEWS =
   new Set([

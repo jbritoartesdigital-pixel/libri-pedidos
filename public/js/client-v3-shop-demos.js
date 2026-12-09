@@ -6,10 +6,11 @@ const demos=Object.freeze([
  demo('modelo-frozen-gif','Frozen · GIF','interactive_gif','birthday','imagens/final.jpg'),
  demo('modelo-frozen-animado','Frozen · Abertura animada','interactive_animated','birthday','imagens/final.jpg'),
  demo('modelo-carros','Carros · História curta','cinematic_interactive','birthday','imagens/final.jpg'),
- demo('modelo-safari','Safari · História longa','cinematic_interactive','birthday'),
- demo('modelo-branca-de-neve','Branca de Neve · História curta','cinematic_interactive','birthday'),
- demo('modelo-cerejinha','Cerejinha · História longa','cinematic_interactive','birthday'),
- demo('demo-clara-e-henrique','Clara & Henrique · Convite de casamento com rolagem','infinite','wedding'),
+ demo('modelo-safari','Safari · História longa','cinematic_interactive','birthday','imagens/final.png'),
+ demo('modelo-branca-de-neve','Branca de Neve · História curta','cinematic_interactive','birthday','imagens/final.png'),
+ demo('modelo-cerejinha','Cerejinha · História longa','cinematic_interactive','birthday','imagens/final.png'),
+ demo('demo-clara-e-henrique','Clara & Henrique · Convite de casamento com rolagem','infinite','wedding','assets/couple-poster.jpg'),
  Object.freeze({title:'Casamento em livro · Apresentação em vídeo',format:'book',event:'wedding',url:'https://www.instagram.com/reel/DgWGwLmuyL4/',preview:'',type:'reel'})
 ]);
+export const shopPublicDemos=demos;
 export const shopDemos=(event,format)=>demos.filter(x=>x.event===event&&x.format===format);

@@ -3,7 +3,7 @@ import {mountStorePrivacy} from './store-privacy.js';
 import {pendingV3CheckoutKey,mountV3PaymentRecovery} from './client-v3-payment-recovery.js?v=79';
 import { mountV3Checkout } from './client-v3-checkout.js?v=102';
 import {commercialEntryCode, commercialEventAllowed} from './client-v3-commercial-entry.js?v=1';
-import {shopHome,shopEvents,shopCatalogue,shopDetail,shopHeading,shopCartCover,shopBrowse} from './client-v3-shop.js?v=6';
+import {shopHome,shopEvents,shopCatalogue,shopDetail,shopHeading,shopCartCover,shopBrowse} from './client-v3-shop.js?v=7';
 // Loja integrada: catálogo, cotações e checkout validados no servidor.
 const root = document.getElementById('v3-app');
 const modalRoot = document.getElementById('v3-modal');
@@ -12,9 +12,10 @@ const basketBody=document.getElementById('v3-basket-body');
 const basketTotal=document.getElementById('v3-basket-total');
 if(basket)basket.open=false;
 const simulationMode=new URLSearchParams(location.search).get('simular')==='1';
+const storefrontPreview=simulationMode&&new URLSearchParams(location.search).get('vitrine')==='rascunho';
 const STORE_KEY = 'libriV3Draft';
 const legacyCommercial=new URLSearchParams(location.search).get('fluxo')==='guiado';
-let shopView='',shopFamily='',shopCode='',shopEntry='',shopError='',shopGalleryCache=new Map(),shopRenderRevision=0,shopBrowseFilter='';
+let shopView='',shopFamily='',shopCode='',shopEntry='',shopError='',shopGalleryCache=new Map(),shopRenderRevision=0,shopBrowseFilter='',storefrontSettings={};
 if(simulationMode){document.body.dataset.simulation='true';document.querySelector('.v3-header-shell')?.insertAdjacentHTML('afterend','<aside class="v3-simulation-banner" role="status"><strong>MODO DE TESTE</strong> · Nenhum pedido, prêmio ou pagamento real. <a href="/loja">Sair do teste</a></aside>');}
 // Personalização de conversa apenas em memória. Nunca incluir nome no rascunho,
 // nos eventos de análise ou nas solicitações de catálogo/agenda.
@@ -128,7 +129,7 @@ function message(text) {
   root.setAttribute('aria-busy', 'false');
 }
 async function request(path, body) {
-  if(simulationMode){const endpoint=new URL(path,location.origin).pathname;const allowed=body?['/api/v2/quote','/api/v3/cart/quote','/api/v3/cart/terms','/api/v3/cart/delivery-options']:['/api/v2/catalog','/api/v2/atelie/catalog','/api/v3/retrospectivas/catalog','/api/v3/extras/catalog','/api/v2/gallery'];if(!allowed.includes(endpoint))throw Error('Operação real bloqueada no modo de teste.');}
+  if(simulationMode){const endpoint=new URL(path,location.origin).pathname;const allowed=body?['/api/v2/quote','/api/v3/cart/quote','/api/v3/cart/terms','/api/v3/cart/delivery-options']:['/api/v2/catalog','/api/v2/atelie/catalog','/api/v3/retrospectivas/catalog','/api/v3/extras/catalog','/api/v2/gallery',...(storefrontPreview?['/api/admin/v2/store-config/storefront']:[])];if(!allowed.includes(endpoint))throw Error('Operação real bloqueada no modo de teste.');}
   const response = await fetch(path, body ? {
     method: 'POST', credentials: 'same-origin',
     headers: {'content-type':'application/json'}, body: JSON.stringify(body)
@@ -683,7 +684,7 @@ async function shopGallery(eventType){
 async function loadShopArt(revision){
  const nodes=[...root.querySelectorAll('[data-shop-cover]')];const events=[...new Set([...nodes.map(n=>n.dataset.shopEvent||state.eventType),state.eventType].filter(Boolean))];const groups=new Map(await Promise.all(events.map(async event=>[event,await shopGallery(event)])));if(revision!==shopRenderRevision||!root.querySelector('[data-shop-view]'))return;const items=groups.get(state.eventType)||[];
  for(const node of nodes){
-   const group=groups.get(node.dataset.shopEvent||state.eventType)||[];const item=group.find(x=>x.productCode===node.dataset.shopCover&&galleryThumbnail(x))||(node.closest('.shop-hero-art')?group.find(x=>x.productCode==='cinematic_interactive'&&galleryThumbnail(x)):null);if(!item)continue;
+   const group=groups.get(node.dataset.shopEvent||state.eventType)||[];const item=(node.dataset.shopGalleryId?group.find(x=>String(x.id)===node.dataset.shopGalleryId&&galleryThumbnail(x)):null)||group.find(x=>x.productCode===node.dataset.shopCover&&galleryThumbnail(x))||(node.closest('.shop-hero-art')?group.find(x=>x.productCode==='cinematic_interactive'&&galleryThumbnail(x)):null);if(!item)continue;
    const img=document.createElement('img');img.alt='Exemplo autorizado de '+(item.themeLabel||'criação Libri');img.loading='lazy';
    img.onload=()=>{if(node.isConnected&&revision===shopRenderRevision){const cap=document.createElement('span');cap.className='shop-art-label';cap.textContent='Exemplo Libri · '+(item.themeLabel||labelForEvent());node.replaceChildren(img,cap);}};img.src=galleryThumbnail(item);
  }
@@ -704,7 +705,7 @@ function shopConfig(){
 function renderShop(){
  hideBasket();setShopMode(true);const revision=++shopRenderRevision;
  let html;
- if(shopView==='home')html=shopHome(servicePrice,['cinematic_video','cinematic_interactive'].flatMap(code=>{const p=getProduct(code);if(!p?.variants.length)return [];const prices=p.variants.map(v=>Number(v.priceCents));return [{code,name:PRODUCTS[code].title,price:prices.length>1?startingPrice(prices):money(prices[0])}];}));
+ if(shopView==='home')html=shopHome(servicePrice,(storefrontSettings.featured??['cinematic_video','cinematic_interactive']).flatMap(code=>{const p=getProduct(code);if(!p?.variants.length)return [];const prices=p.variants.map(v=>Number(v.priceCents));return [{code,name:PRODUCTS[code].title,price:prices.length>1?startingPrice(prices):money(prices[0])}];}),storefrontSettings);
  else if(shopView==='browse')html=shopBrowse(EVENTS,shopBrowseFilter,Object.keys(PRODUCTS).flatMap(code=>{const p=getProduct(code);const event=shopBrowseFilter||EVENTS.find(([key])=>commercialEventAllowed(code,key))?.[0];if(!p?.variants.length||!event||!commercialEventAllowed(code,event))return [];const prices=p.variants.map(v=>Number(v.priceCents));return [{code,event,name:PRODUCTS[code].title,price:prices.length>1?startingPrice(prices):money(prices[0])}];}));
  else if(shopView==='events')html=shopEvents(shopFamily,shopEntry?EVENTS.filter(x=>commercialEventAllowed(shopEntry,x[0])):EVENTS);
  else if(shopView==='subtype')html='<button class="shop-link" data-action="shop-events">‹ Alterar celebração</button>'+shopHeading(labelForEvent(),'Qual é a celebração?')+'<div class="shop-options">'+(EVENT_SUBTYPES[state.eventType]||[]).map(x=>'<button class="shop-option" data-action="shop-subtype" data-value="'+clean(x[0])+'">'+clean(x[1])+' <span>›</span></button>').join('')+'</div>';
@@ -1156,6 +1157,9 @@ async function init({skipRecovery=false}={}) {
     request('/api/v3/retrospectivas/catalog').catch(()=>({packages:[]}))
   ]);
   catalog=result.catalog;
+  storefrontSettings=result.storefront||{};
+  if(storefrontPreview){const draft=await request('/api/admin/v2/store-config/storefront');storefrontSettings=draft.storefront.preview;}
+
   const contact=document.getElementById('shop-whatsapp');
   // Business contact explicitly supplied by the owner; Admin overrides when valid.
   const configuredPhone=String(result.storeWhatsapp||'');

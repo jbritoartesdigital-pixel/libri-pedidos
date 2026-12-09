@@ -693,7 +693,12 @@ async function loadShopArt(revision){
  }
  for(const node of root.querySelectorAll('[data-shop-examples]')){
    const samples=items.filter(x=>x.productCode===node.dataset.shopExamples).slice(0,6);
-   if(!samples.length){node.innerHTML='<p class="shop-example-note">A capa é uma demonstração ilustrativa. Sua criação será personalizada.</p>';continue;}
+   if(!samples.length){
+     // The owner-authorized public Reel is a known example of this exact format and event.
+     // Honor editorial removal/replacement of its link; never use it for wedding or another format.
+     const levi=state.eventType==='birthday'&&node.dataset.shopExamples==='cinematic_video'&&storefrontSettings.reelUrl==='https://www.instagram.com/reel/DgqmdHKuCq3/';
+     node.innerHTML=levi?'<section class="shop-real-example"><h2>Veja um convite real</h2><p>Uma aventura no Bosque dos Cem Acres · convite de primeiro aniversário em vídeo.</p><a class="shop-primary" href="'+clean(storefrontSettings.reelUrl)+'" target="_blank" rel="noopener noreferrer">Assistir à demonstração no Instagram</a></section>':'<p class="shop-example-note">Ainda não há exemplos reais publicados para esta celebração e formato. A capa é ilustrativa; sua criação será personalizada.</p>';continue;
+   }
    node.innerHTML='<details open><summary>Veja o convite em ação</summary><div class="shop-example-gallery">'+samples.map(x=>{const media=/^\/api\/v2\/gallery\/\d+\/media$/.test(x.mediaPath||'')?x.mediaPath:'',preview=galleryThumbnail(x),url=/^https:\/\//i.test(x.externalUrl||'')?x.externalUrl:'';return '<article>'+(media&&x.mediaType==='video'?'<video controls playsinline preload="none" '+(preview?'poster="'+clean(preview)+'" ':'')+'src="'+clean(media)+'"></video>':preview?'<img src="'+clean(preview)+'" loading="lazy" alt="Exemplo da Libri">':'')+(x.themeLabel?'<strong>'+clean(x.themeLabel)+'</strong>':'')+(url?'<a href="'+clean(url)+'" target="_blank" rel="noopener noreferrer">Abrir demonstração</a>':'')+'</article>';}).join('')+'</div></details>';
  }
 }

@@ -222,3 +222,21 @@ html:has(.v3-simple-loading) .v3-simple-loading:before,html:has(.v3-simple-loadi
 .v3-brand .v98-brand-wordmark{display:block;width:clamp(136px,44vw,190px);height:auto;max-width:100%;object-fit:contain}
 .v3-brand .v98-brand-copy{gap:2px;align-items:flex-start}
 @media(max-width:700px){.v3-brand .v98-brand-wordmark{width:148px}.v3-brand .v98-brand-copy small{font-size:9px}}
+
+/* Commercial polish: preserve the approved editorial storefront. */
+.shop-how-steps{list-style:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin:24px 0;padding:0;text-align:left}
+.shop-how-steps li{min-width:0;border-top:1px solid var(--shop-line);padding:13px 0}
+.shop-how-steps li>span{display:block;color:var(--shop-accent);font-size:12px;letter-spacing:.12em;margin-bottom:8px}
+.shop-how-steps strong{font:400 21px/1.2 var(--store-serif);color:var(--shop-ink)}
+.shop-how-steps p{font-size:13px;line-height:1.5;margin:6px 0 0}
+.shop-contact{display:none;color:var(--store-rose);text-decoration:none;align-items:center;justify-content:center;width:36px;height:42px;flex:0 0 36px}
+html[data-libri-shop="on"] .shop-contact:not([hidden]){display:flex}
+.shop-contact svg{width:23px;height:23px}
+.shop-contact:focus-visible{outline:2px solid var(--shop-accent);outline-offset:2px}
+html[data-libri-shop="on"] .libri-privacy-banner:not([hidden]){position:fixed;z-index:40;bottom:0;left:0;width:100%;max-width:none;box-sizing:border-box;margin:0;padding:10px max(16px,env(safe-area-inset-left)) calc(10px + env(safe-area-inset-bottom));border:0;border-top:1px solid #e7dcd4;border-radius:0;box-shadow:0 -4px 20px #33232312;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 18px;align-items:center}
+html[data-libri-shop="on"] .libri-privacy-banner p{font-size:12px;line-height:1.4;margin:0;grid-column:1}
+html[data-libri-shop="on"] .libri-privacy-banner strong{font-size:12px;grid-column:1}
+html[data-libri-shop="on"] .libri-privacy-banner .libri-privacy-actions{grid-column:2;grid-row:1/span 2;flex-wrap:nowrap}
+html[data-libri-shop="on"] .libri-privacy-banner .libri-privacy-actions button{font-size:12px;min-height:44px;padding:6px 12px}
+html[data-libri-shop="on"] body:has(.libri-privacy-banner:not([hidden])){padding-bottom:100px}
+@media(max-width:700px){.shop-how-steps{gap:12px}.shop-how-steps strong{font-size:16px}.shop-how-steps p{font-size:11px}.shop-contact{width:30px;flex-basis:30px}html[data-libri-shop="on"] .v3-header-shell .v3-topbar:has(.shop-contact:not([hidden])){gap:5px;padding-inline:10px}html[data-libri-shop="on"] .v3-topbar:has(.shop-contact:not([hidden])) .v98-brand-wordmark{width:clamp(102px,32vw,148px)}html[data-libri-shop="on"] .libri-privacy-banner:not([hidden]){grid-template-columns:1fr;gap:4px}html[data-libri-shop="on"] .libri-privacy-banner .libri-privacy-actions{grid-row:auto;grid-column:1;justify-content:flex-end}html[data-libri-shop="on"] body:has(.libri-privacy-banner:not([hidden])){padding-bottom:170px}}

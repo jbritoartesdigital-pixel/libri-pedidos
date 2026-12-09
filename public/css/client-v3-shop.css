@@ -337,3 +337,7 @@ body:has(.v97-checkout) #libri-privacy{position:static;flex-shrink:0;margin:8px 
 .shop-primary:disabled{opacity:.55;cursor:not-allowed}.shop-detail-title .shop-heading{margin-bottom:5px}.shop-detail-title .shop-detail-price{display:block}.shop-detail-media .shop-example-gallery video{background:#231d22}.shop-portfolio-placeholder svg{object-fit:contain}.shop-product .shop-cover svg{display:block}.shop-detail-media .shop-examples details:not([open]) .shop-example-gallery{display:none}
 
 .shop-occasion-actions{display:flex;flex-wrap:wrap;gap:6px}.shop-occasion-actions .shop-event-change{font-size:12px;margin:0 0 5px;padding:7px 11px;min-height:40px}
+
+/* One brief entrance nudge; no continuous motion or reduced-motion animation. */
+@keyframes shop-upsell-nudge{0%,100%{translate:0 0}20%,60%{translate:-4px 0}40%,80%{translate:4px 0}}
+@media(prefers-reduced-motion:no-preference){.shop-upsell{animation:shop-upsell-nudge .42s ease-out 1}}

@@ -1,15 +1,16 @@
 // Non-binding consultation using the same server capacity rules as checkout.
-import {shopEscape as esc} from './client-v3-shop.js?v=11';
+import {shopEscape as esc} from './client-v3-shop.js?v=13';
 export function shopDeliveryHtml(date='',context='home',events=[]){
  return '<section class="shop-delivery-check" aria-label="Consultar prazo"><h2>'+ (context==='home'?'Quando é sua festa?':'Previsão de entrega')+'</h2><label for="shop-event-date">Data da celebração</label><input class="shop-select" id="shop-event-date" type="date" value="'+esc(date)+'">'+(context==='home'?'<div class="shop-delivery-fields"><label>Tipo de celebração<select class="shop-select" id="shop-delivery-event"><option value="">Escolha a celebração</option>'+events.map(([key,label])=>'<option value="'+esc(key)+'">'+esc(label)+'</option>').join('')+'</select></label><label>Criação e configuração<select class="shop-select" id="shop-delivery-model" disabled><option value="">Escolha primeiro a celebração</option></select></label></div>':'')+'<div class="shop-delivery-result" role="status" aria-live="polite">'+(context==='home'?'Informe a data, celebração e criação para consultar a agenda.':'Informe a data para conferir a disponibilidade.')+'</div><small>Consulta sem compromisso. A reserva só ocorre na contratação.</small></section>';
 }
 const dateBr=s=>String(s||'').split('-').reverse().join('/');
-export function bindShopDelivery(root,{date,eventType,items,request,onDate,context,modelsForEvent,eventBase=x=>x}){
+export function bindShopDelivery(root,{date,eventType,items,request,onDate,context,modelsForEvent,eventBase=x=>x,homeSelection={},onHomeSelection=()=>{}}){
  const input=root.querySelector('#shop-event-date'),result=root.querySelector('.shop-delivery-result');if(!input||!result)return;
  let version=0;
  const eventSelect=root.querySelector('#shop-delivery-event'),modelSelect=root.querySelector('#shop-delivery-model');let homeModels=[];
+ const modelKey=x=>x?x.item.productCode+':'+x.item.variantCode:'';
  function fillModels(){if(!eventSelect||!modelSelect)return;homeModels=eventSelect.value?(modelsForEvent?.(eventSelect.value)||[]):[];modelSelect.innerHTML='<option value="">Escolha a criação</option>'+homeModels.map((x,i)=>'<option value="'+i+'">'+esc(x.label)+'</option>').join('');modelSelect.disabled=!homeModels.length;}
- if(eventSelect){eventSelect.value=Array.from(eventSelect.options).some(o=>o.value===eventType)?eventType:'';fillModels();eventSelect.addEventListener('change',()=>{fillModels();void check();});modelSelect.addEventListener('change',()=>void check());}
+ if(eventSelect){eventSelect.value=Array.from(eventSelect.options).some(o=>o.value===homeSelection.event)?homeSelection.event:'';fillModels();const savedIndex=homeModels.findIndex(x=>modelKey(x)===homeSelection.model);if(savedIndex>=0)modelSelect.value=String(savedIndex);eventSelect.addEventListener('change',()=>{fillModels();onHomeSelection({event:eventSelect.value,model:''});void check();});modelSelect.addEventListener('change',()=>{onHomeSelection({event:eventSelect.value,model:modelSelect.value===''?'':modelKey(homeModels[Number(modelSelect.value)])});void check();});}
  async function check(){
   const token=++version,d=input.value;
   if(!d){result.textContent='Informe a data da celebração.';return;}

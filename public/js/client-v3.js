@@ -760,8 +760,10 @@ async function loadShopArt(revision){
    const demo=shopDemos(event,format).find(x=>x.preview);
    const src=item?galleryThumbnail(item):demo?.preview;if(!src)continue;
    const title=item?(item.themeLabel||labelForEvent()):demo.title;
-   const img=document.createElement('img');img.alt=(item?'Exemplo autorizado de ':'Modelo demonstrativo · ')+title;img.loading='lazy';img.decoding='async';
-   img.onload=()=>{if(node.isConnected&&revision===shopRenderRevision){const cap=document.createElement('span');cap.className='shop-art-label';cap.textContent=item?'Criação Libri':'Exemplo de formato';node.replaceChildren(img,cap);}};
+   const img=document.createElement('img');img.alt=(item?'Exemplo autorizado de ':'Modelo demonstrativo · ')+title;img.decoding='async'; // Detached image must load before replacing the illustrative fallback.
+   let realCover=Boolean(item);
+   img.onload=()=>{if(node.isConnected&&revision===shopRenderRevision){const cap=document.createElement('span');cap.className='shop-art-label';cap.textContent=realCover?'Criação Libri':'Exemplo de formato';node.replaceChildren(img,cap);}};
+   img.onerror=()=>{if(realCover&&demo?.preview&&demo.preview!==src){realCover=false;img.alt='Modelo demonstrativo · '+demo.title;img.src=demo.preview;}};
    img.src=src;
  }
  for(const node of root.querySelectorAll('[data-shop-card-example]')){

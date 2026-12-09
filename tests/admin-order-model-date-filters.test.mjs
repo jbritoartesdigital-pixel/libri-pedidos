@@ -106,3 +106,14 @@ test('painel mantém filtros recolhidos e oferece data exata, intervalo e cenas'
 });
 
  test('paginação administrativa mantém ordem e filtros sem repetir pedidos',async()=>{const DB=fixtures();const expected=await searchV2AdminOrders(DB,{archived:'no'});const a=await searchV2AdminOrders(DB,{archived:'no',limit:3,offset:0});const b=await searchV2AdminOrders(DB,{archived:'no',limit:3,offset:3});assert.deepEqual(codes([...a,...b]),codes(expected));await assert.rejects(searchV2AdminOrders(DB,{limit:101}),/Página/);await assert.rejects(searchV2AdminOrders(DB,{offset:-1}),/Página/);});
+
+ test('busca tema explícito em briefings V2 e V3, inclusive arquivados',async()=>{
+ const DB=fixtures();
+ const id=code=>DB.sqlite.prepare('SELECT id FROM v2_orders WHERE order_code=?').get(code).id;
+ DB.sqlite.prepare('INSERT INTO v2_briefings(order_id,schema_version,data_json) VALUES (?,?,?)').run(id('LIBRI-9101'),'v2',JSON.stringify({theme_or_style:'Cinderela',note:'não pesquisar'}));
+ DB.sqlite.prepare('INSERT INTO v3_order_briefing_drafts(order_id,module,data_json) VALUES (?,?,?)').run(id('LIBRI-9103'),'shared',JSON.stringify({theme_or_style:'Cinderela e o baile'}));
+ DB.sqlite.prepare('INSERT INTO v2_briefings(order_id,schema_version,data_json) VALUES (?,?,?)').run(id('LIBRI-9106'),'v2','invalid json');
+ assert.deepEqual(codes(await searchV2AdminOrders(DB,{q:'Cinderela'})),['LIBRI-9103','LIBRI-9101']);
+ assert.deepEqual(codes(await searchV2AdminOrders(DB,{q:'Cinderela',archived:'yes'})),['LIBRI-9103']);
+ assert.deepEqual(codes(await searchV2AdminOrders(DB,{q:'não pesquisar'})),[]);
+ });

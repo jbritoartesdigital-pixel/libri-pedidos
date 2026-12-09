@@ -211,7 +211,7 @@ export async function renderCentral(openOrder,{ordersOnly=false}={}) {
       <div class="field">
         <label for="advOrderQuery">Nome, WhatsApp ou código</label>
         <input class="input" id="advOrderQuery" type="search"
-          placeholder="Buscar cliente, festa ou LIBRI-..." autocomplete="off">
+          placeholder="Buscar cliente, tema, festa ou LIBRI-..." autocomplete="off">
       </div>
       <details id="advancedOrderFilters" class="order-search-more" style="margin-top:10px">
         <summary>Mostrar mais filtros</summary>

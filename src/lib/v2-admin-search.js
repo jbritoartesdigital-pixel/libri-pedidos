@@ -92,7 +92,9 @@ export async function searchV2AdminOrders(db, filters = {}) {
     )
     SELECT o.*, (SELECT json_group_array(json_object('family',l.family,'productCode',l.product_code,'variantCode',l.variant_code,'sceneCount',l.scene_count,'productName',l.product_name,'productionStatus',l.production_status,'briefingStatus',l.briefing_status,'reviewedAt',l.reviewed_at,'deliveryStart',l.delivery_start,'deliveryEnd',l.delivery_end)) FROM lines l WHERE l.order_id=o.id) AS services_json
     FROM orders o
-    WHERE (?='' OR o.order_code LIKE ? OR o.honoree_display_name LIKE ? OR o.customer_name LIKE ? OR o.whatsapp LIKE ?)
+    WHERE (?='' OR o.order_code LIKE ? OR o.honoree_display_name LIKE ? OR o.customer_name LIKE ? OR o.whatsapp LIKE ?
+      OR EXISTS(SELECT 1 FROM v2_briefings b WHERE b.order_id=o.id AND (CASE WHEN json_valid(b.data_json) THEN json_extract(b.data_json,'$.theme_or_style') END) LIKE ?)
+      OR EXISTS(SELECT 1 FROM v3_order_briefing_drafts d WHERE d.order_id=o.id AND (CASE WHEN json_valid(d.data_json) THEN json_extract(d.data_json,'$.theme_or_style') END) LIKE ?))
       AND EXISTS(SELECT 1 FROM lines l WHERE l.order_id=o.id AND (?='' OR l.family=?) AND (?='' OR l.product_code=? OR l.variant_code=?) AND (?=0 OR l.scene_count=?)
         AND (?='' OR ((o.modular=0 OR ? NOT IN ('briefing_pending','ready_for_production','in_production','waiting_customer','adjustments','approved','finalized')) AND o.status=?)
           OR (o.modular=1 AND o.cancellation IS NULL AND o.status NOT IN ('cancelled','awaiting_payment','awaiting_urgency_decision','urgency_approved','capacity_review')
@@ -101,7 +103,7 @@ export async function searchV2AdminOrders(db, filters = {}) {
       AND (?='' OR o.event_date=?) AND (?='' OR o.event_date>=?) AND (?='' OR o.event_date<=?)
       AND (?='all' OR (?='yes' AND o.archived_at IS NOT NULL) OR (?='no' AND o.archived_at IS NULL))
     ORDER BY CASE WHEN ?=1 THEN o.event_date END ASC,o.created_at DESC,o.id DESC LIMIT ? OFFSET ?
-  `).bind(query,pattern,pattern,pattern,pattern,family,family,product,product,product,sceneCount,sceneCount,status,status,status,status,status,status,family,product,sceneCount,eventDate,eventDate,from,from,to,to,archived,archived,archived,eventDate||from||to?1:0,limit,offset).all();
+  `).bind(query,pattern,pattern,pattern,pattern,pattern,pattern,family,family,product,product,product,sceneCount,sceneCount,status,status,status,status,status,status,family,product,sceneCount,eventDate,eventDate,from,from,to,to,archived,archived,archived,eventDate||from||to?1:0,limit,offset).all();
   return (result.results||[]).map(row=>{
     const services=JSON.parse(row.services_json||'[]').map(s=>({...s,statusLabel:V3_SERVICE_LABELS[s.productionStatus]||null}));
     const first=services.find(s=>s.family==='convite')||services[0]||{};

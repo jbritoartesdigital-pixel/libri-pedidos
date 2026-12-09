@@ -219,9 +219,9 @@ try{
  let releaseCatalog;const catalogGate=new Promise(resolve=>{releaseCatalog=resolve;});
  await loadContext.route('**/*',async route=>{if(!route.request().url().startsWith(origin+'/'))return route.abort();if(new URL(route.request().url()).pathname==='/api/v2/catalog')await catalogGate;return route.continue();});
  await loadPage.goto(origin+'/loja?fluxo=guiado');
- await loadPage.locator('.v3-status-line').waitFor();assert.equal(await loadPage.locator('.v3-panel--status').evaluate(el=>getComputedStyle(el).backgroundImage),'none');await loadPage.evaluate(()=>document.fonts.ready);
- assert.match(await loadPage.locator('.v3-status-title').evaluate(el=>getComputedStyle(el).fontFamily),/Manrope/);
- assert.equal(await loadPage.locator('.v3-status-line').count(),1);assert.equal(await loadPage.locator('.v3-status-line').evaluate(el=>getComputedStyle(el).borderTopStyle),'solid');
+ await loadPage.locator('.v3-simple-spinner').waitFor();assert.equal(await loadPage.locator('.v3-panel--status').evaluate(el=>getComputedStyle(el).backgroundImage),'none');
+ assert.equal(await loadPage.locator('.v3-simple-spinner').count(),1);assert.equal(await loadPage.locator('.v3-status-emblem,.v3-status-title,.v3-status-line').count(),0);
+ assert.equal(await loadPage.locator('.v3-simple-loading').getAttribute('role'),'status');assert.ok(await loadPage.locator('.v3-simple-loading').getAttribute('aria-label'));
  assert.equal(await loadPage.evaluate(()=>document.scrollingElement.scrollHeight<=innerHeight+1),true);
  await loadPage.screenshot({path:'artifacts/v3-browser/loading-mobile.png',fullPage:true});
  releaseCatalog();await loadPage.locator('.libri-showcase').waitFor();await loadPage.screenshot({path:'artifacts/v3-browser/welcome-mobile.png',fullPage:true});await loadPage.locator('[data-action="welcome-skip"]').click();await loadPage.locator('[data-action="event"]').first().waitFor();await loadContext.close();

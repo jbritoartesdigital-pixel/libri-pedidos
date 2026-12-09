@@ -217,3 +217,8 @@ html[data-v3-theme=dark] .v3-simple-spinner{border-color:#e4b6a538;border-top-co
 html:has(.v3-simple-loading) .v3-main{border:0!important;box-shadow:none!important;background:transparent!important;backdrop-filter:none!important}
 html:has(.v3-simple-loading) .v3-simple-loading:before,html:has(.v3-simple-loading) .v3-simple-loading:after{display:none!important}
 .v3-brand .v98-brand-copy{display:flex;flex-direction:column}
+
+/* Original lettering, with no round emblem or duplicate title. */
+.v3-brand .v98-brand-wordmark{display:block;width:clamp(136px,44vw,190px);height:auto;max-width:100%;object-fit:contain}
+.v3-brand .v98-brand-copy{gap:2px;align-items:flex-start}
+@media(max-width:700px){.v3-brand .v98-brand-wordmark{width:148px}.v3-brand .v98-brand-copy small{font-size:9px}}

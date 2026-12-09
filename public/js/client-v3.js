@@ -1,10 +1,10 @@
-import {shopDeliveryHtml,bindShopDelivery} from './client-v3-shop-delivery.js?v=3';
+import {shopDeliveryHtml,bindShopDelivery} from './client-v3-shop-delivery.js?v=4';
 import {trackStoreStage,setJourneyName} from './store-funnel.js';
 import {mountStorePrivacy} from './store-privacy.js';
 import {pendingV3CheckoutKey,mountV3PaymentRecovery} from './client-v3-payment-recovery.js?v=79';
 import { mountV3Checkout } from './client-v3-checkout.js?v=102';
 import {commercialEntryCode, commercialEventAllowed} from './client-v3-commercial-entry.js?v=1';
-import {shopHome,shopEvents,shopCatalogue,shopDetail,shopHeading,shopCartCover,shopBrowse} from './client-v3-shop.js?v=10';
+import {shopHome,shopEvents,shopCatalogue,shopDetail,shopHeading,shopCartCover,shopBrowse} from './client-v3-shop.js?v=11';
 // Loja integrada: catálogo, cotações e checkout validados no servidor.
 const root = document.getElementById('v3-app');
 const modalRoot = document.getElementById('v3-modal');
@@ -1186,8 +1186,8 @@ async function init({skipRecovery=false}={}) {
     request('/api/v3/retrospectivas/catalog').catch(()=>({packages:[]}))
   ]);
   catalog=result.catalog;
-  storefrontSettings=result.storefront||{};
-  if(storefrontPreview){const draft=await request('/api/admin/v2/store-config/storefront');storefrontSettings=draft.storefront.preview;}
+  storefrontSettings={...(result.storefront||{}),contact:result.storeContact||{}};
+  if(storefrontPreview){const draft=await request('/api/admin/v2/store-config/storefront');storefrontSettings={...draft.storefront.preview,contact:result.storeContact||{}};}
 
   const contact=document.getElementById('shop-whatsapp');
   // Business contact explicitly supplied by the owner; Admin overrides when valid.

@@ -22,7 +22,7 @@ import {
 
 import {
   renderProduction,
-} from './admin-v2-production.js?v=148';
+} from './admin-v2-production.js?v=149';
 
 import {
   openOrder,
@@ -34,7 +34,7 @@ import {
 
 import {
   renderFinance,
-} from './admin-v2-finance.js?v=20261124-admin-v3-82&visual=88&report=140';
+} from './admin-v2-finance.js?v=149';
 
 import {
   renderArchived,
@@ -42,7 +42,7 @@ import {
 
 import {
   renderStore,
-} from './admin-v2-config.js?v=148';
+} from './admin-v2-config.js?v=149';
 
 import {
   refreshBell,
@@ -177,7 +177,7 @@ async function renderCurrent() {
     state.view === 'manual'
   ) {
     try {
-      const {renderV3ManualOrder}=await import('./admin-v3-manual.js?v=143');
+      const {renderV3ManualOrder}=await import('./admin-v3-manual.js?v=149');
       await renderV3ManualOrder(()=>navigateTo('orders'));
     } catch(error){
       root.innerHTML='<section class="card"><h2>Não foi possível preparar o novo pedido</h2><p>'+esc(error.message)+'</p><button type="button" class="btn btn-secondary" id="manualRetry">Tentar novamente</button></section>';

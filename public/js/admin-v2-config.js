@@ -16,7 +16,7 @@ import {
   renderStoreTerms,
   renderStoreContracts,
   renderStoreGallery,
-} from './admin-v2-store-settings.js?v=148';
+} from './admin-v2-store-settings.js?v=149';
 
 import {
   renderStoreCombos,

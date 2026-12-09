@@ -114,7 +114,7 @@ const server=createServer(async(req,res)=>{
   }
   const p=url.pathname==='/loja'?'client-v3.html':url.pathname==='/admin-v2'?'admin-v2.html':url.pathname.startsWith('/meu-pedido/')?'client-v2.html':url.pathname.slice(1);
   if(!/^(client-v[23]\.html|admin-v2\.html|admin-manifest-v2\.webmanifest|(?:js|css|images|fonts)\/[a-z0-9_.-]+)$/.test(p)){res.writeHead(404);res.end();return;}
-  const mime=p.endsWith('.js')?'text/javascript':p.endsWith('.css')?'text/css':p.endsWith('.png')?'image/png':p.endsWith('.ttf')?'font/ttf':'text/html';
+  const mime=p.endsWith('.js')?'text/javascript':p.endsWith('.css')?'text/css':p.endsWith('.png')?'image/png':/\.jpe?g$/i.test(p)?'image/jpeg':p.endsWith('.webp')?'image/webp':p.endsWith('.mp4')?'video/mp4':p.endsWith('.ttf')?'font/ttf':'text/html';
   res.writeHead(200,{'content-type':mime});res.end(await readFile(path.join('public',p)));
  }catch(e){console.error(e);if(!res.headersSent)res.writeHead(500);res.end('fixture error');}
 });

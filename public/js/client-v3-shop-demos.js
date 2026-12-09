@@ -6,12 +6,14 @@ const demos=Object.freeze([
  demo('modelo-frozen-gif','Frozen · GIF','interactive_gif','birthday','/images/libri-demo-frozen.jpg','https://midia.libriconvites.com.br/demo-helena-frozen/loop.mp4'),
  demo('modelo-frozen-animado','Frozen · Abertura animada','interactive_animated','birthday','/images/libri-demo-frozen.jpg','https://midia.libriconvites.com.br/demo-helena-frozen/abertura.mp4'),
  demo('modelo-carros','Carros · História curta','cinematic_interactive','birthday','/images/libri-demo-carros.jpg','https://midia.libriconvites.com.br/modelo-carros/abertura.mp4?v=1'),
- demo('modelo-safari','Safari · História longa','cinematic_interactive','birthday','imagens/final.png'),
- demo('modelo-branca-de-neve','Branca de Neve · História curta','cinematic_interactive','birthday','imagens/final.png'),
- demo('modelo-cerejinha','Cerejinha · História longa','cinematic_interactive','birthday','imagens/final.png'),
+ demo('modelo-safari','Safari · História longa','cinematic_interactive','birthday','imagens/final.png','https://midia.libriconvites.com.br/modelo-safari/abertura.mp4?v=1'),
+ demo('modelo-branca-de-neve','Branca de Neve · História curta','cinematic_interactive','birthday','imagens/final.png','https://midia.libriconvites.com.br/modelo-branca-de-neve/abertura.mp4?v=1'),
+ demo('modelo-cerejinha','Cerejinha · História longa','cinematic_interactive','birthday','imagens/final.png','https://midia.libriconvites.com.br/modelo-cerejinha/abertura.mp4?v=1'),
  demo('demo-clara-e-henrique','Clara & Henrique · Convite de casamento com rolagem','infinite','wedding','/images/libri-demo-infinito.jpg','/images/libri-demo-infinito.mp4'),
  Object.freeze({title:'Casamento em livro · Apresentação em vídeo',format:'book',event:'wedding',url:'https://www.instagram.com/reel/DgWGwLmuyL4/',preview:'',type:'reel'})
 ]);
-export const shopPublicDemos=demos;
+// Existing public portfolio reel, not a private invitation. Illustration is not a frame of the video.
+export const shopForestReel=Object.freeze({title:'Uma aventura no Bosque dos Cem Acres',format:'cinematic_video',event:'birthday',url:'https://www.instagram.com/reel/DgqmdHKuCq3/',preview:'',illustrative:true,type:'reel'});
+export const shopPublicDemos=Object.freeze([...demos,shopForestReel]);
 export const shopVideoOnly=Object.freeze({title:'Safari · História em vídeo',format:'cinematic_video',event:'birthday',url:'https://midia.libriconvites.com.br/modelo-safari/abertura.mp4?v=1',video:'https://midia.libriconvites.com.br/modelo-safari/abertura.mp4?v=1',preview:origin+'/modelo-safari/imagens/final.png',type:'demo'});
-export const shopDemos=(event,format)=>(format==='cinematic_video'&&event==='birthday'?[shopVideoOnly]:demos.filter(x=>x.event===event&&x.format===format));
+export const shopDemos=(event,format)=>(format==='cinematic_video'&&event==='birthday'?[shopVideoOnly,shopForestReel]:demos.filter(x=>x.event===event&&x.format===format));

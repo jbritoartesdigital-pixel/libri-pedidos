@@ -46,12 +46,21 @@ export async function previewV3CartDelivery(db,body={}){
     if(!plan.fits)throw new V3CartValidationError('Essa janela não tem mais capacidade para todos os serviços. Escolha outra.','cart_delivery_unavailable');
     selected={start,end};
   }
+  let nextAvailability=null;
+  if(!options.length&&body.includeNextAvailability===true&&body.deliveryWindow==null){
+    const settings=await loadV2Settings(db),lead=v2IntSetting(settings,'minimum_delivery_days_before_event',3);
+    const shift=(value,days)=>{const d=new Date(value+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10);};
+    const horizon=shift(body.eventDate,90);
+    const future=await findV2DeliveryOptions(db,{...params,eventDate:horizon,limit:2,includeEarliest:true});
+    const earliest=(future.options||[]).slice().sort((a,b)=>a.start.localeCompare(b.start)||a.end.localeCompare(b.end))[0];
+    if(earliest)nextAvailability={start:earliest.start,end:earliest.end,eventDate:shift(earliest.end,lead)};
+  }
   let urgencyQuote=null;
   if(!options.length&&delivery.needsUrgencyReview&&quote.items.length===1&&quote.items[0].family==='convite'&&productionDays===0){try{validateV2UrgencyWindow(body.eventDate,body.eventDate,body.eventDate);urgencyQuote=await priceV3Urgency(db,quote);}catch{}}
   return {
     quote,urgencyQuote,
     delivery:{
-      options,selected,
+      options,selected,...(body.includeNextAvailability===true?{nextAvailability}:{}),
       recommendedTargetDate:delivery.recommendedTargetDate,
       needsUrgencyReview:!!delivery.needsUrgencyReview,
       minimumProductionDays:productionDays,

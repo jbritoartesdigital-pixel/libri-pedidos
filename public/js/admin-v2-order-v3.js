@@ -46,7 +46,13 @@ export async function openV3AdminOrder(code,initial,onChanged){
  const done=brief.services.filter(s=>s.delivery?.delivered);
  const phone=String(brief.customer?.whatsapp||'').replace(/\D/g,'');
  if(!done.length||!/^\d{10,15}$/.test(phone))return '';
- const areaUrl=location.origin+base.replace('/briefing','/customer-area').replace('/api/v2/customer-area/','/meu-pedido/');
+ // Resolve the public private-token URL only from the existing server-built delivery action.
+ let areaUrl='';
+ for(const s of done){
+  try{const u=new URL(s.whatsappActions?.find(x=>x.kind==='delivery')?.url||'');if(u.origin!=='https://wa.me')continue;
+   const match=(u.searchParams.get('text')||'').match(/https:\/\/pedidos\.libriconvites\.com\.br\/meu-pedido\/ord_[a-f0-9]{36}\b/);
+   if(match){areaUrl=match[0];break;}}catch{}
+ }
  const lines=['Oi, '+String(brief.customer?.name||'').trim().split(/\s+/)[0]+'!','',done.length===brief.services.length?'Seu pedido está concluído!':'Estes serviços do seu pedido já foram entregues:'];
  for(const s of done){
   const d=s.delivery;lines.push('','• '+s.productName);
@@ -55,8 +61,8 @@ export async function openV3AdminOrder(code,initial,onChanged){
   if(d.externalChannel==='whatsapp')lines.push('Arquivo enviado nesta conversa.');
   if(d.downloadAvailable&&d.downloadUntil&&(d.files?.some(f=>f.available)||d.externalUrl))lines.push('Download até '+dateBr(d.downloadUntil.slice(0,10))+'.');
  }
- // Use the same customer area URL already displayed by the existing link.
- lines.push('','Área do pedido: '+areaUrl,'','Obrigada por escolher a Libri!');
+ // Never send the administrative route to the customer.
+ if(areaUrl)lines.push('','Área do pedido: '+areaUrl);lines.push('','Obrigada por escolher a Libri!');
  return '<a class="btn btn-primary" target="_blank" rel="noopener noreferrer" href="https://wa.me/'+esc(phone)+'?text='+esc(encodeURIComponent(lines.join('\n')))+'">Preparar mensagem de entrega</a><small>Confira e envie pelo WhatsApp. O link não registra envio.</small>';
  }
  function deliveryHtml(s){
@@ -65,7 +71,7 @@ export async function openV3AdminOrder(code,initial,onChanged){
  const files=d.files.map(f=>'<p>'+esc(f.filename)+' · '+esc(Math.ceil(f.sizeBytes/1024))+' KB '+(f.available?'<a href="'+esc(base+'/files/'+f.id)+'">Baixar</a>':'Expirado')+
  (!d.delivered?'<button class="btn btn-secondary" data-v3-admin="remove-final" data-family="'+family+'" data-file-id="'+esc(f.id)+'">Remover</button>':'')+'</p>').join('');
  return '<div class="notice"><h4>Entrega final</h4>'+files+(d.delivered?
- '<p>Entregue em '+esc(d.deliveredAt.slice(0,10))+' · Download até '+esc(d.downloadUntil.slice(0,10))+'</p><p>Originais disponíveis até '+esc(d.originalsUntil.slice(0,10))+'</p>'+(d.warning?'<p>'+esc(d.warning)+'</p>':'')+whatsappActions(s,['delivery','download'])+(s.capacityRelease?.releasedUnits?'<p>Capacidade já liberada: '+(s.capacityRelease.releasedUnits/100).toFixed(2)+' pt</p>':'')+(s.capacityRelease?.availableUnits?'<p>Há '+(s.capacityRelease.availableUnits/100).toFixed(2)+' pt reservados em dias futuros.</p><button type="button" class="btn btn-secondary" data-v3-admin="capacity-release" data-family="'+family+'">Liberar pontos futuros deste serviço</button>':'')+(d.externalChannel==='whatsapp'?'<p>Entrega registrada pelo WhatsApp.</p>':d.externalChannel==='drive'?'<p>Entrega pelo Google Drive.</p>'+(d.externalUrl?'<a href="'+esc(d.externalUrl)+'" target="_blank" rel="noopener noreferrer">Abrir arquivo no Drive</a>':'<p>Link expirado no aplicativo.</p>'):'')+(d.interactiveUrl?'<a href="'+esc(d.interactiveUrl)+'" target="_blank" rel="noopener noreferrer">Abrir convite interativo</a>':''):
+ '<p>Entregue em '+esc(d.deliveredAt.slice(0,10))+' · Download até '+esc(d.downloadUntil.slice(0,10))+'</p><p>Originais disponíveis até '+esc(d.originalsUntil.slice(0,10))+'</p>'+(d.warning?'<p>'+esc(d.warning)+'</p>':'')+whatsappActions(s,['download'])+(s.capacityRelease?.releasedUnits?'<p>Capacidade já liberada: '+(s.capacityRelease.releasedUnits/100).toFixed(2)+' pt</p>':'')+(s.capacityRelease?.availableUnits?'<p>Há '+(s.capacityRelease.availableUnits/100).toFixed(2)+' pt reservados em dias futuros.</p><button type="button" class="btn btn-secondary" data-v3-admin="capacity-release" data-family="'+family+'">Liberar pontos futuros deste serviço</button>':'')+(d.externalChannel==='whatsapp'?'<p>Entrega registrada pelo WhatsApp.</p>':d.externalChannel==='drive'?'<p>Entrega pelo Google Drive.</p>'+(d.externalUrl?'<a href="'+esc(d.externalUrl)+'" target="_blank" rel="noopener noreferrer">Abrir arquivo no Drive</a>':'<p>Link expirado no aplicativo.</p>'):'')+(d.interactiveUrl?'<a href="'+esc(d.interactiveUrl)+'" target="_blank" rel="noopener noreferrer">Abrir convite interativo</a>':''):
  (s.family==='retrospectiva'?externalFields(family,'final'):'<label>Link do Google Drive '+(d.interactiveRequired?'(opcional)':'')+'<input type="url" data-external-url="final-'+family+'" placeholder="https://drive.google.com/file/d/.../view"></label>')+
  (d.interactiveRequired?'<label>Link publicado do convite <input type="url" data-interactive-url="'+family+'" placeholder="https://...libriconvites.com.br/..."></label><p>O vídeo fica no Drive, sem ocupar o R2.</p>':'')+
  '<button class="btn btn-primary" data-v3-admin="deliver" data-family="'+family+'">Confirmar entrega definitiva</button>')+'</div>';
@@ -141,7 +147,7 @@ export async function openV3AdminOrder(code,initial,onChanged){
  }
  const openPanels=new Map();
  let activeTab='summary',editingModule=null,editData=null;
- const nextStep=s=>s.briefingStatus==='locked'?['finance','Conferir pagamento']:s.briefingStatus!=='completed'?['briefing','Acompanhar briefing']:!s.reviewedAt?['briefing','Conferir briefing']:s.productionStatus==='pending'?['production','Programar produção']:({ready:['production','Iniciar produção'],in_production:['production','Entregar pedido'],waiting_customer:['production','Acompanhar aprovação'],adjustments:['production','Realizar ajustes'],approved:['production','Conferir entrega final'],delivered:['history','Consultar histórico']})[s.productionStatus]||['production','Consultar serviço'];
+ const nextStep=s=>s.briefingStatus==='locked'?['finance','Conferir pagamento']:s.productionStatus==='pending'?['production','Iniciar produção']:({ready:['production','Iniciar produção'],in_production:['production','Entregar pedido'],waiting_customer:['production','Acompanhar aprovação'],adjustments:['production','Realizar ajustes'],approved:['production','Conferir entrega final'],delivered:['history','Consultar histórico']})[s.productionStatus]||['production','Consultar serviço'];
  const tabs=[['summary','Resumo'],['briefing','Briefing'],['production','Produção e entrega'],['finance','Financeiro'],['changes','Alterações'],['contracts','Contratos'],['history','Histórico']];
  function selectTab(key){if(!tabs.some(t=>t[0]===key))return;activeTab=key;for(const el of host.querySelectorAll('[data-v3-admin-page]'))el.hidden=el.dataset.v3AdminPage!==key;for(const el of host.querySelectorAll('[data-v3-admin-tab]'))el.setAttribute('aria-pressed',String(el.dataset.v3AdminTab===key));}
  function dateBr(v){return /^\d{4}-\d{2}-\d{2}$/.test(v||'')?v.split('-').reverse().join('/'):'A definir';}

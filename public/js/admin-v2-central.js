@@ -50,7 +50,7 @@ function attentionRow(item) {
         <small>
           ${esc(item.customerName)}
           • ${esc(item.attentionReason || item.nextAction || '')}
-        </small><span class="attention-cta">Abrir e resolver <span aria-hidden="true">→</span></span>
+        </small>
       </button>
 
       ${

@@ -1,3 +1,4 @@
+import {loadAdminStorefront,saveStorefrontDraft,publishStorefront} from '../lib/v3-storefront-settings.js';
 import {listStoreChangeHistory,undoStoreChange} from '../lib/v2-store-change-history.js';
 import {createReferralForOrder,referralProgram,saveReferralProgram} from '../lib/v3-referrals.js';
 import {listV3RetrospectivePackages} from '../lib/v3-retrospective-catalog.js';
@@ -48,6 +49,8 @@ export async function handleAdminStoreConfigV2Api(
   const path =
     url.pathname;
 
+  if(path==='/api/admin/v2/store-config/storefront'){try{if(method==='GET')return json({ok:true,storefront:await loadAdminStorefront(env.DB)},200,{'Cache-Control':'no-store'});if(method==='PUT')return json({ok:true,storefront:await saveStorefrontDraft(env.DB,await readJson(request))},200,{'Cache-Control':'no-store'});return fail('Método não permitido.',405);}catch(e){return routeError(e);}}
+  if(path==='/api/admin/v2/store-config/storefront/publish'&&method==='POST'){try{return json({ok:true,storefront:await publishStorefront(env.DB,await readJson(request))},200,{'Cache-Control':'no-store'});}catch(e){return routeError(e);}}
   if(method==='GET'&&path==='/api/admin/v2/store-config/history'){
     try{return json({ok:true,history:await listStoreChangeHistory(env.DB,Object.fromEntries(url.searchParams))});}catch(e){return routeError(e);}
   }

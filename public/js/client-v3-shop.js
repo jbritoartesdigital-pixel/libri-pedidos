@@ -1,4 +1,4 @@
-import {shopArtwork} from './client-v3-shop-art.js?v=4';
+import {shopArtwork} from './client-v3-shop-art.js?v=5';
 export const SHOP_FAMILIES=[['invitation','Convites digitais','Histórias e convites para encantar seus convidados.'],['identity','Identidade Visual','Uma coleção exclusiva de artes para a sua festa.'],['retrospective','Retrospectivas','Transforme suas lembranças em um filme especial.']];
 export const shopEscape=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const e=shopEscape;

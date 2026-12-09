@@ -428,9 +428,11 @@ try{
  });
  for(const photoPath of photoPaths)await admin.route(origin+photoPath+'*',route=>route.fulfill({status:200,contentType:'image/png',headers:{'cache-control':'private, no-store'},body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jF2sAAAAASUVORK5CYII=','base64')}));
  await admin.goto(origin+'/admin-v2?order='+paidFixture.orderCode);
- const newDrawer=admin.locator('#modalRoot.order-drawer-root .libri-order-drawer');await newDrawer.waitFor();
- const newBounds=await newDrawer.boundingBox();assert.ok(Math.abs(oldBounds.width-newBounds.width)<2);assert.ok(Math.abs(oldBounds.x-newBounds.x)<2);
- await admin.locator('#v3AdminOrder .v3-admin-mini-service').first().waitFor();assert.equal(await admin.locator('#v3AdminOrder .v3-admin-mini-service').count(),3);assert.equal(await admin.locator('[data-v3-admin-page="summary"] [data-v3-download-folder]').getAttribute('href'),'/api/admin/v2/orders/'+paidFixture.orderCode+'/download-folder');
+ const newDrawer=admin.locator('#modalRoot.order-drawer-root .libri-order-drawer');
+ // Wait for the final drawer, not the temporary loading shell that is replaced when the request resolves.
+ await admin.locator('#v3AdminOrder .v3-admin-mini-service').first().waitFor();await newDrawer.waitFor({state:'visible'});
+ const newBounds=await newDrawer.boundingBox();assert.ok(oldBounds&&newBounds,'Both final order drawers must be visible');assert.ok(Math.abs(oldBounds.width-newBounds.width)<2);assert.ok(Math.abs(oldBounds.x-newBounds.x)<2);
+ assert.equal(await admin.locator('#v3AdminOrder .v3-admin-mini-service').count(),3);assert.equal(await admin.locator('[data-v3-admin-page="summary"] [data-v3-download-folder]').getAttribute('href'),'/api/admin/v2/orders/'+paidFixture.orderCode+'/download-folder');
  const downloaded=admin.waitForEvent('download');
  await admin.locator('[data-v3-admin-page="summary"] [data-v3-download-folder]').click();
  const zip=await downloaded;assert.equal(await zip.failure(),null);assert.match(zip.suggestedFilename(),/\.zip$/i);

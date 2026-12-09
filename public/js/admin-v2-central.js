@@ -299,7 +299,8 @@ export async function renderCentral(openOrder,{ordersOnly=false}={}) {
             </div>
           </details>` : ''}
       </section>
-      <section class="card" id="central-payments">
+      <details class="card" id="central-recovery"><summary>Possíveis vendas a retomar (${(c.modularQueues?.recoverable||[]).length})</summary><p class="muted">Pedidos da loja sem pagamento confirmado e sem atividade recente. Confira cada pedido antes de iniciar contato. Jornadas anônimas não aparecem nesta lista.</p><div class="list">${(c.modularQueues?.recoverable||[]).map(item=>`<button type="button" class="row-card" data-open-order="${esc(item.code)}"><strong>${esc(item.code)} · ${esc(item.customerName)}</strong><small>Abrir pedido e revisar mensagem de retomada</small></button>`).join('')||empty('Nenhuma oportunidade identificada.')}</div></details>
+    <section class="card" id="central-payments">
         <div class="section-title">
           <h2>Pagamentos pendentes</h2>
           <span class="status">${pendingPayments.length}</span>
@@ -505,7 +506,7 @@ export async function renderCentral(openOrder,{ordersOnly=false}={}) {
   const panels={};
   for(const [id,label] of sections){const el=document.createElement('section');el.className='central-section-page';el.dataset.centralPage=id;el.setAttribute('aria-label',label);viewRoot.append(el);panels[id]=el;}
   const move=(selector,id)=>{const el=viewRoot.querySelector(selector);if(el)panels[id].append(el);};
-  move('#central-new','orders');move('#central-payments','orders');move('#central-ongoing','orders');
+  move('#central-recovery','orders');move('#central-new','orders');move('#central-payments','orders');move('#central-ongoing','orders');
   move('#central-schedule-grid','agenda');move('#central-workload','agenda');move('#central-capacity','agenda');
   move('.monthly-goal-card','numbers');move('#central-finance-kpis','numbers');move('.central-analytics','numbers');move('.central-shortcut-fold','numbers');
   move('.attention-center','today');move('#central-parties-today','today');

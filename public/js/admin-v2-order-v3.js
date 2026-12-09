@@ -1,3 +1,4 @@
+import {customerMessageSuggestions} from './admin-v3-customer-messages.js';
 import {v3FieldHtml} from './client-v2-area-v3.js?v=129';
 import {buildV3ModuleSchema} from './briefing-schema-v3.v119.js?v=127';
 import {orderGalleryHtml,bindOrderGallery} from './admin-order-gallery.v124.js';
@@ -41,6 +42,10 @@ export async function openV3AdminOrder(code,initial,onChanged){
  function whatsappActions(s,kinds){
  const actions=(s.whatsappActions||[]).filter(a=>kinds.includes(a.kind)&&typeof a.url==='string'&&a.url.startsWith('https://wa.me/'));
  return actions.length?'<div class="notice"><p>Mensagens prontas para envio manual:</p>'+actions.map(a=>'<a class="btn btn-secondary" href="'+esc(a.url)+'" target="_blank" rel="noopener noreferrer">'+esc(a.label)+' pelo WhatsApp</a>').join('')+'<small>Confira a conversa e toque em enviar no WhatsApp. Abrir o link não confirma o envio.</small></div>':'';
+ }
+ function customerSuggestionsHtml(){
+ const suggestions=customerMessageSuggestions(brief);
+ return suggestions.length?'<details class="card"><summary>Respostas sugeridas e pós-venda</summary>'+suggestions.map(m=>'<p>'+esc(m.message)+'</p><a class="btn btn-secondary" href="'+esc(m.url)+'" target="_blank" rel="noopener noreferrer">'+esc(m.label)+'</a>').join('')+'<small>Revise no WhatsApp antes de enviar. Nenhum envio automático.</small></details>':'';
  }
  function unifiedDeliveryHtml(){
  const done=brief.services.filter(s=>s.delivery?.delivered);
@@ -201,7 +206,7 @@ export async function openV3AdminOrder(code,initial,onChanged){
   summary.after(nav);
   for(const t of tabs){const page=document.createElement('section');page.dataset.v3AdminPage=t[0];page.className='v3-admin-tab-page';page.setAttribute('aria-label',t[1]);host.append(page);pages.set(t[0],page);}
   const statuses={pending:'Aguardando programação',ready:'Pronto para produzir',in_production:'Em produção',waiting_customer:'Aguardando aprovação',adjustments:'Ajustes solicitados',approved:'Aprovado',delivered:'Entregue'};
-  pages.get('summary').innerHTML=(brief.adminPayment?.canRecoverPix?'<button class="btn btn-primary" data-v3-admin="finance-recover-pix">Liberar briefing do Pix já registrado</button>':brief.adminPayment?.canRecordPix||brief.adminPayment?.canRecordBalance?'<button class="btn btn-primary" data-v3-admin-tab="finance">Registrar Pix recebido</button>':'')+(brief.adminPayment?.canEditManual?'<button class="btn btn-primary" data-v3-admin="revision-editor">Editar pedido</button>':'')+folderButton()+customerLink()+unifiedDeliveryHtml()+'<h3>Serviços contratados</h3>'+brief.services.map(purchasedHtml).join('');
+  pages.get('summary').innerHTML=(brief.adminPayment?.canRecoverPix?'<button class="btn btn-primary" data-v3-admin="finance-recover-pix">Liberar briefing do Pix já registrado</button>':brief.adminPayment?.canRecordPix||brief.adminPayment?.canRecordBalance?'<button class="btn btn-primary" data-v3-admin-tab="finance">Registrar Pix recebido</button>':'')+(brief.adminPayment?.canEditManual?'<button class="btn btn-primary" data-v3-admin="revision-editor">Editar pedido</button>':'')+folderButton()+customerLink()+unifiedDeliveryHtml()+customerSuggestionsHtml()+'<h3>Serviços contratados</h3>'+brief.services.map(purchasedHtml).join('');
   pages.get('finance').innerHTML='<details class="card" data-v3-finance-readout><summary>Composição, pagamentos e termos</summary>'+financeReadout()+'</details>';
   if(!brief.locked)pages.get('briefing').innerHTML=briefingActions()+orderGalleryHtml(galleryFiles(),file=>file.contentPath);
   pages.get('history').innerHTML=notesHtml()+lifecycleHtml();

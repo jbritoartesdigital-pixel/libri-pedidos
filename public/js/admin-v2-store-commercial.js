@@ -694,6 +694,7 @@ export function renderStoreCoupons(
   reload,
 ) {
   panel.innerHTML = `
+    <section class="settings-card"><div class="section-title"><div><h2>Indicação automática</h2><small>Configure uma única vez para as clientes pagas.</small></div><button type="button" class="btn btn-secondary" id="referralProgram">Configurar</button></div><p class="muted" id="referralProgramStatus">Consultando configuração…</p></section>
     <section class="settings-card">
       <div class="section-title">
         <h2>Cupons</h2>
@@ -731,6 +732,20 @@ export function renderStoreCoupons(
       </div>
     </section>
   `;
+
+  const endpoint='/api/admin/v2/store-config/v3/referral-program';
+  let referralConfig=null;
+  api(endpoint).then(({result})=>{referralConfig=result;const el=panel.querySelector('#referralProgramStatus');if(el)el.textContent=result?'Ativo para novos códigos · '+discountLabel(result.discountType,result.discountValue)+' · '+result.maxUses+' usos por código':'Ainda não configurado. Nenhum desconto será ativado sem sua definição.';}).catch(()=>{const el=panel.querySelector('#referralProgramStatus');if(el)el.textContent='Não foi possível consultar.';});
+  panel.querySelector('#referralProgram').onclick=()=>{
+    const close=modal('Indicação automática','<p>O código individual aparece na área da cliente após o pagamento confirmado. A configuração vale para novos códigos; os existentes mantêm suas condições.</p><label>Tipo <select id="referralProgramType"><option value="percent">Percentual (%)</option><option value="fixed">Valor fixo em centavos</option></select></label><label>Desconto <input class="input" id="referralProgramValue" type="number" min="1" value="'+esc(referralConfig?.discountValue??'')+'"></label><label>Usos por código <input class="input" id="referralProgramUses" type="number" min="1" value="'+esc(referralConfig?.maxUses??'')+'"></label><button class="btn btn-primary" id="saveReferralProgram">Salvar programa</button>',{width:'460px'});
+    document.getElementById('referralProgramType').value=referralConfig?.discountType||'percent';
+    document.getElementById('saveReferralProgram').onclick=async e=>{
+      const discountType=document.getElementById('referralProgramType').value,discountValue=Number(document.getElementById('referralProgramValue').value),maxUses=Number(document.getElementById('referralProgramUses').value);
+      if(!Number.isSafeInteger(discountValue)||discountValue<1||!Number.isSafeInteger(maxUses)||maxUses<1){showToast('Informe os valores.');return;}
+      if(!confirm('Ativar indicação automática para clientes pagas, com o benefício informado?'))return;
+      e.currentTarget.disabled=true;try{await api(endpoint,{method:'PUT',body:JSON.stringify({discountType,discountValue,maxUses,confirmed:true})});close();await reload();showToast('Programa salvo.');}catch(error){showToast(error.message);e.currentTarget.disabled=false;}
+    };
+  };
 
   document
     .getElementById('newCoupon')

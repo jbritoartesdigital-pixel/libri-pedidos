@@ -182,11 +182,12 @@ export async function renderCentral(openOrder,{ordersOnly=false}={}) {
   viewRoot.innerHTML = `
     ${!ordersOnly?`<section class="admin-hero" aria-label="Resumo executivo"><div class="admin-hero-copy"><span class="hero-kicker">LIBRI / ESTÚDIO EM MOVIMENTO</span><h2>Seu dia, em ordem.</h2><p>${esc(dateBr(c.today))} · Visão da operação</p></div><div class="hero-revenue"><small>Recebido neste mês</small><strong>${money(c.finance.cashCents)}</strong><span>Vendas: ${money(c.finance.salesCents)} · A receber: ${money(c.finance.receivableCents)}</span></div><img class="hero-emblem" src="/images/libri-emblem.png" alt=""></section>`:''}
     <div class="central-quick-summary" aria-label="Resumo operacional">
-      <a href="#central-new" class="central-quick-item"><small>Novos pedidos</small><strong>${newOrders.length}</strong><span>Conferir e programar</span></a>
+      <a href="#central-new" class="central-quick-item"><small>Novos pedidos</small><strong>${newOrders.length}</strong><span>Iniciar produção</span></a>
       <a href="#central-payments" class="central-quick-item"><small>Pagamentos pendentes</small><strong>${pendingPayments.length}</strong><span>Entradas e saldos</span></a>
       <a href="#central-ongoing" class="central-quick-item"><small>Pedidos integrados em andamento</small><strong>${modular.length}</strong><span>Serviços ativos</span></a>
       <a href="#central-deadlines" class="central-quick-item"><small>Prazos próximos</small><strong>${soon.length}</strong><span>Até 7 dias</span></a>
     </div>
+    <div class="recovery-quick"><a href="#central-recovery" class="central-recovery-link"><span><strong>Recuperar vendas</strong><small>${(c.modularQueues?.recoverable||[]).length?`${(c.modularQueues?.recoverable||[]).length} oportunidades para conferir`:"Nenhuma oportunidade elegível agora"}</small></span><span aria-hidden="true">›</span></a></div>
     ${exceptions.length?`<section class="card admin-critical-alerts" style="margin-top:14px"><div class="section-title"><h2>Conferências necessárias</h2><span class="status">${exceptions.length}</span></div><div class="list">${exceptions.map(attentionRow).join('')}</div></section>`:''}
     <section class="card attention-center">
       <div class="section-title">
@@ -299,7 +300,7 @@ export async function renderCentral(openOrder,{ordersOnly=false}={}) {
             </div>
           </details>` : ''}
       </section>
-      <details class="card" id="central-recovery"><summary>Possíveis vendas a retomar (${(c.modularQueues?.recoverable||[]).length})</summary><p class="muted">Pedidos da loja sem pagamento confirmado e sem atividade recente. Confira cada pedido antes de iniciar contato. Jornadas anônimas não aparecem nesta lista.</p><div class="list">${(c.modularQueues?.recoverable||[]).map(item=>`<button type="button" class="row-card" data-open-order="${esc(item.code)}"><strong>${esc(item.code)} · ${esc(item.customerName)}</strong><small>Abrir pedido e revisar mensagem de retomada</small></button>`).join('')||empty('Nenhuma oportunidade identificada.')}</div></details>
+      <details class="card" id="central-recovery" open><summary>Recuperar vendas (${(c.modularQueues?.recoverable||[]).length})</summary><p class="muted">Pedidos da loja sem pagamento confirmado e sem atividade recente. Confira cada pedido antes de iniciar contato. Jornadas anônimas não aparecem nesta lista.</p><div class="list">${(c.modularQueues?.recoverable||[]).map(item=>`<button type="button" class="row-card" data-open-order="${esc(item.code)}"><strong>${esc(item.code)} · ${esc(item.customerName)}</strong><small>Abrir pedido e revisar mensagem de retomada</small></button>`).join('')||empty('Nenhuma oportunidade identificada.')}</div></details>
     <section class="card" id="central-payments">
         <div class="section-title">
           <h2>Pagamentos pendentes</h2>
@@ -513,7 +514,7 @@ export async function renderCentral(openOrder,{ordersOnly=false}={}) {
   if(!ordersOnly){const timeline=[...active.filter(s=>s.deliveryWindow?.end).map(s=>({code:s.code,title:s.honoreeName+' · '+s.productName,day:s.deliveryWindow.end,label:'Entrega',key:s.code+'|'+s.family})),...(c.workload?.orders||[]).map(s=>({code:s.code,title:s.honoreeName,day:s.end,label:'Entrega',key:s.code+'|legacy'})),...(c.partiesUpcoming||[]).map(s=>({code:s.code,title:s.honoreeName,day:s.eventDate,label:'Festa',key:s.code+'|party'}))].filter(x=>x.day).sort((a,b)=>a.day.localeCompare(b.day));const unique=[...new Map(timeline.map(x=>[x.key,x])).values()].slice(0,8);const el=document.createElement('section');el.className='card admin-day-timeline';el.innerHTML='<div class="section-title"><h2>Próximos compromissos</h2></div><div class="timeline-list">'+(unique.map(x=>'<button type="button" class="timeline-item" data-open-order="'+esc(x.code)+'"><span>'+dateBr(x.day)+'</span><div><strong>'+esc(x.title)+'</strong><small>'+esc(x.label)+'</small></div></button>').join('')||empty('Nenhum compromisso previsto.'))+'</div>';panels.today.append(el);}
   function showSection(id){if(!panels[id])return;for(const [k,el] of Object.entries(panels))el.hidden=k!==id;for(const b of nav.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.centralSection===id));}
   nav.addEventListener('click',e=>{const b=e.target.closest('[data-central-section]');if(b)showSection(b.dataset.centralSection);});
-  for(const link of viewRoot.querySelectorAll('.central-quick-summary a'))link.addEventListener('click',e=>{e.preventDefault();showSection('orders');const target=viewRoot.querySelector(link.getAttribute('href'));if(target?.tagName==='DETAILS')target.open=true;target?.scrollIntoView({block:'start'});});
+  for(const link of viewRoot.querySelectorAll('.central-quick-summary a,.central-recovery-link'))link.addEventListener('click',e=>{e.preventDefault();showSection('orders');const target=viewRoot.querySelector(link.getAttribute('href'));if(target?.tagName==='DETAILS')target.open=true;target?.scrollIntoView({block:'start'});});
   if(ordersOnly){
     viewRoot.querySelector('.central-quick-summary')?.remove();
     panels.orders.classList.add('admin-orders-page');

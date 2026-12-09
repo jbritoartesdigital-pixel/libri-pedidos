@@ -29,3 +29,35 @@ export async function createReferralForOrder(db,orderCode,input={}){
   return referralForCustomer(db,ctx.order.customer_id);
  });
 }
+
+const PROGRAM_KEY='v3_referral_program';
+export async function referralProgram(db){
+ const row=await db.prepare('SELECT value FROM v2_settings WHERE key=?').bind(PROGRAM_KEY).first();
+ try{const v=JSON.parse(row?.value||'null');if(v&&['percent','fixed'].includes(v.discountType)&&Number.isSafeInteger(v.discountValue)&&v.discountValue>0&&v.discountValue<=(v.discountType==='percent'?99:100000000)&&Number.isSafeInteger(v.maxUses)&&v.maxUses>0&&v.maxUses<=1000000)return v;}catch{}
+ return null;
+}
+export async function saveReferralProgram(db,input={}){
+ if(input.confirmed!==true||!['percent','fixed'].includes(input.discountType)||!Number.isSafeInteger(input.discountValue)||input.discountValue<1||input.discountValue>(input.discountType==='percent'?99:100000000)||!Number.isSafeInteger(input.maxUses)||input.maxUses<1||input.maxUses>1000000)throw new Error('Informe um benefício e um limite de usos válidos.');
+ const value={discountType:input.discountType,discountValue:input.discountValue,maxUses:input.maxUses};
+ await db.prepare("INSERT INTO v2_settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(PROGRAM_KEY,JSON.stringify(value)).run();
+ return value;
+}
+export async function runAutomaticReferrals(db,{limit=20}={}){
+ const policy=await referralProgram(db);if(!policy)return {created:0,configured:false};
+ // Skip cancelled, archived and not-yet-paid orders. The actual payment lock and
+ // exact financial evaluation in createReferralForOrder are the final gate.
+ const rows=(await db.prepare("SELECT o.order_code AS code FROM v2_orders o JOIN v3_order_checkout_snapshots s ON s.order_id=o.id JOIN v2_order_pricing p ON p.order_id=o.id WHERE o.archived_at IS NULL AND o.status NOT IN ('cancelled','configuring','awaiting_payment') AND o.briefing_status!='locked' AND NOT EXISTS(SELECT 1 FROM v3_referral_coupons r WHERE r.customer_id=o.customer_id) AND NOT EXISTS(SELECT 1 FROM v3_paid_cancellations x WHERE x.order_id=o.id) AND NOT EXISTS(SELECT 1 FROM v2_payments a WHERE a.order_id=o.id AND (a.status IN ('pending','refunded') OR (a.payment_type='refund' AND a.status='approved'))) AND (SELECT COALESCE(SUM(a.amount_cents),0) FROM v2_payments a WHERE a.order_id=o.id AND a.status='approved' AND a.payment_type!='refund')=p.total_cents GROUP BY o.customer_id ORDER BY o.id DESC LIMIT ?").bind(Math.max(1,Math.min(50,Number(limit)||20))).all()).results||[];
+ let created=0,failed=0;
+ for(const row of rows){try{await createReferralForOrder(db,row.code,{...policy,confirmed:true});created++;}catch{failed++;}}
+ return {created,failed,configured:true};
+}
+export async function customerReferral(db,token){
+ const ctx=await contextV3Briefing(db,token);
+ if(!ctx||ctx.locked||ctx.cancellation||ctx.order.archived_at||!ctx.finance?.fullyPaid||ctx.order.status==='cancelled')return null;
+ const existing=await referralForCustomer(db,ctx.order.customer_id);
+ // Read-only customer endpoint. Automatic issuance is handled by the existing scheduler.
+ if(!existing||!existing.active)return null;
+ const coupon=await db.prepare("SELECT max_uses,valid_until,valid_from FROM v2_coupons WHERE code=?").bind(existing.code).first();
+ if(!coupon||(coupon.valid_until&&Date.parse(coupon.valid_until)<Date.now())||(coupon.valid_from&&Date.parse(coupon.valid_from)>Date.now()))return null;
+ return {code:existing.code,discountType:existing.discountType,discountValue:existing.discountValue};
+}

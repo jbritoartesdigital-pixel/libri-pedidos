@@ -1,3 +1,4 @@
+# Release usabilidade 09/12: preservar catálogo comercial, manter validações e backup.
 # Release simplificação 09/12: migrations 0069 e 0070 com backup obrigatório; não reativar nem reprificar catálogo.
 # Release Álbum da Festa: manutenção de checkout/integração, sem migrations pendentes nem reativação de catálogo.
 # Release 06/12/2026: seis pacotes de retrospectiva, migration 0068, backup e gates completos.
@@ -332,7 +333,7 @@ jobs:
 
       - name: Liberar catálogo V3 aprovado somente na publicação integral
         if: >-
-          ${{ !inputs.preflight_only && !(github.event_name == 'push' && (github.event.head_commit.message == 'release: libri-pedidos-v3-integral marketing-report 20261201' || startsWith(github.event.head_commit.message, 'release: libri-pedidos-v3-integral central-comercial 20261205') || startsWith(github.event.head_commit.message, 'release: libri-pedidos-v3-integral album-festa 20261208') || startsWith(github.event.head_commit.message, 'release: libri-pedidos-v3-integral simplificacao 20261209'))) }}
+          ${{ !inputs.preflight_only && !(github.event_name == 'push' && (github.event.head_commit.message == 'release: libri-pedidos-v3-integral marketing-report 20261201' || startsWith(github.event.head_commit.message, 'release: libri-pedidos-v3-integral central-comercial 20261205') || startsWith(github.event.head_commit.message, 'release: libri-pedidos-v3-integral album-festa 20261208') || startsWith(github.event.head_commit.message, 'release: libri-pedidos-v3-integral simplificacao 20261209') || startsWith(github.event.head_commit.message, 'release: libri-pedidos-v3-integral usabilidade 20261209'))) }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

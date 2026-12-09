@@ -45,7 +45,7 @@ function googleCalendarLink(day,code,label){
  const q=new URLSearchParams({action:'TEMPLATE',text:'Libri · '+label+' · '+code,dates:start+'/'+end});
  return '<a class="btn btn-ghost btn-small" href="https://calendar.google.com/calendar/render?'+esc(q.toString())+'" target="_blank" rel="noopener noreferrer">Google Agenda</a>';
 }
-function agendaListHtml(days){return days.map(day=>{const events=day.events||[],deliveries=day.deliveries||[],s=capacityState(day);return '<article class="agenda-list-day"><header><strong>'+dateBr(day.day)+'</strong><small>'+esc(s.label)+' · '+(s.free/100).toFixed(1)+' pt livres</small><button type="button" class="btn btn-ghost btn-small" data-edit-day="'+esc(day.day)+'">Ver dia</button></header><div class="agenda-list-events">'+[...events.map(x=>({x,label:'Festa'})),...deliveries.map(x=>({x,label:FAMILY_LABELS[x.serviceFamily]||'Entrega'}))].map(({x,label})=>'<button type="button" class="agenda-list-event" data-open-order="'+esc(x.code)+'"><span>'+esc(label)+'</span><strong>'+esc(x.honoreeName||x.customerName)+'</strong><small>'+esc(x.productName||x.customerName||'')+'</small></button>'+googleCalendarLink(day.day,x.code,label)).join('')+'</div></article>';}).join('')||empty('Nenhuma festa ou entrega no período.');}
+function agendaListHtml(days){return days.map(day=>{const events=day.events||[],deliveries=day.deliveries||[],s=capacityState(day);return '<article class="agenda-list-day"><header><strong>'+dateBr(day.day)+'</strong><small>'+esc(s.label)+' · '+(s.free/100).toFixed(1)+' pt livres</small><button type="button" class="btn btn-ghost btn-small" data-edit-day="'+esc(day.day)+'">Ver dia</button></header><div class="agenda-list-events">'+[...events.map(x=>({x,label:'Festa'})),...deliveries.map(x=>({x,label:FAMILY_LABELS[x.serviceFamily]||'Entrega'}))].map(({x,label})=>'<button type="button" class="agenda-list-event" data-open-order="'+esc(x.code)+'"><span>'+esc(label)+'</span><strong>'+esc(x.honoreeName||x.customerName)+'</strong><small>'+esc(x.productName||x.customerName||'')+'</small></button>').join('')+'</div></article>';}).join('')||empty('Nenhuma festa ou entrega no período.');}
 function capacityMapHtml(days){return '<div class="capacity-map-legend">'+[['free','Livre'],['busy','Parcial'],['full','Sem vagas'],['over','Acima da capacidade'],['blocked','Bloqueado']].map(([k,label])=>'<span><i class="capacity-swatch capacity-'+k+'"></i>'+label+'</span>').join('')+'</div><div class="capacity-map">'+days.map(day=>{const s=capacityState(day);return '<button type="button" class="capacity-tile capacity-'+s.key+'" data-edit-day="'+esc(day.day)+'" aria-label="'+esc(dateBr(day.day)+' '+s.label+' '+(s.free/100).toFixed(1)+' pontos livres')+'"><strong>'+esc(day.day.slice(8))+'</strong><span>'+esc(s.label)+'</span><small>'+(s.free/100).toFixed(1)+' pt livres</small><span class="capacity-tile-bar"><i style="width:'+Math.max(0,Math.min(100,s.capacity?100*s.used/s.capacity:0))+'%"></i></span></button>';}).join('')+'</div><small class="muted">A capacidade inclui produção, reservas de cascata e checkout. Toque em um dia para conferir a distribuição de pontos e editar.</small>';}
 
 function isoDay(
@@ -818,7 +818,6 @@ export async function renderAgenda(
       </div>
 
       <div class="agenda-actions">
-        <button id="calendarSubscription" class="btn btn-secondary" type="button">Sincronizar Google Agenda</button>
         <button
           id="blockPeriod"
           class="btn btn-warning"
@@ -843,6 +842,7 @@ export async function renderAgenda(
       </div>
     ` : ''}
 
+    <div class="agenda-settings-row"><button id="calendarSubscription" type="button" class="libri-icon-action" aria-label="Configurar Google Agenda" title="Configurar Google Agenda"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-13 5h8m-3-3 3 3-3 3"/></svg><span>Google Agenda</span></button></div>
     <nav class="admin-segmented agenda-view-switch" aria-label="Visualização da agenda">${[['calendar','Mês'],['week','Semana'],['list','Lista'],['capacity','Capacidade']].map(([id,label])=>`<button type="button" data-agenda-mode="${id}" aria-pressed="false">${label}</button>`).join('')}</nav>
     <section class="card agenda-calendar-card" data-agenda-page="calendar">
       <div class="section-title">

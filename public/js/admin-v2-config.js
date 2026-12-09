@@ -21,7 +21,7 @@ import {
 import {
   renderStoreCombos,
   renderStoreCoupons,
-} from './admin-v2-store-commercial.js';
+} from './admin-v2-store-commercial.js?v=143';
 import { renderBlackLibri } from './admin-v2-black-libri.js?v=20261124-v95';
 import { renderAtelieStore } from './admin-v2-atelie.js?v=20261124-admin-v3-83';
 

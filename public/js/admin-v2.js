@@ -42,7 +42,7 @@ import {
 
 import {
   renderStore,
-} from './admin-v2-config.js?v=151';
+} from './admin-v2-config.js?v=152';
 
 import {
   refreshBell,

@@ -2,6 +2,10 @@ import {renderRetrospectiveStore} from './admin-v3-retrospective-store.js?v=83';
 import {renderV3Campaigns} from './admin-v2-campaigns-v3.js';
 import {
   api,
+  esc,
+  money,
+  dateTimeBr,
+  showToast,
   setViewMeta,
   viewRoot,
 } from './admin-v2-core.js';
@@ -25,6 +29,20 @@ import {
 import { renderBlackLibri } from './admin-v2-black-libri.js?v=20261124-v95';
 import { renderAtelieStore } from './admin-v2-atelie.js?v=20261124-admin-v3-83';
 
+async function renderStoreHistory(panel,offset=0){
+ panel.innerHTML='<section class="card"><p>Consultando histórico…</p></section>';
+ try{
+ const {history}=await api('/api/admin/v2/store-config/history?offset='+offset+'&limit=30');
+ if(!panel.isConnected)return;
+ const labels={variant:'Preço de modelo',addon:'Preço de adicional',coupon:'Cupom',setting:'Configuração'};
+ const fieldLabels={price_cents:'Preço',discount_type:'Tipo de desconto',discount_value:'Desconto',min_order_cents:'Pedido mínimo',max_uses:'Limite de usos',max_uses_per_customer:'Limite por cliente',valid_from:'Início',valid_until:'Fim',active:'Ativo',restrictions_json:'Restrições',value:'Valor'};
+ const display=(x,key,value)=>value===null?'Não definido':key==='price_cents'||key==='min_order_cents'||key==='discount_value'&&x.discount_type==='fixed'?money(value):key==='discount_value'&&x.discount_type==='percent'?value+'%':key==='active'?(value?'Sim':'Não'):key==='discount_type'?(value==='fixed'?'Valor fixo':'Percentual'):String(value);
+ panel.innerHTML='<section class="card"><div class="section-title"><h2>Histórico de configurações</h2><span class="status">'+history.total+'</span></div><p class="muted">Registra alterações a partir desta versão. Restaurar afeta apenas novas contratações e configurações atuais; não modifica pedidos já registrados. Chaves Pix e dados de contato não são guardados neste histórico.</p><div class="list">'+(history.items.map(item=>'<details class="row-card"><summary><strong>'+esc(labels[item.kind]||item.kind)+' · '+esc(item.key)+'</strong><small> '+esc(dateTimeBr(item.changedAt))+'</small></summary><div>'+Object.entries(item.after).filter(([k,v])=>!item.before||item.before[k]!==v).map(([k,v])=>'<p><strong>'+esc(fieldLabels[k]||k)+'</strong><br>'+esc(item.before?display(item.before,k,item.before[k]):'Novo')+' → '+esc(display(item.after,k,v))+'</p>').join('')+(item.before?'<button class="btn btn-secondary" type="button" data-undo-history="'+item.id+'">Restaurar valor anterior</button>':'<small>Criação: desative o cupom pela seção Cupons, se necessário.</small>')+'</div></details>').join('')||'<p>Nenhuma alteração registrada.</p>')+'</div><p class="muted">'+(history.items.length?'Mostrando '+(offset+1)+' a '+(offset+history.items.length)+' de '+history.total:'0 registros')+'</p><button type="button" class="btn btn-ghost" data-history-prev '+(offset?'':'disabled')+'>Anterior</button> <button type="button" class="btn btn-secondary" data-history-next '+(offset+30<history.total?'':'disabled')+'>Próxima</button></section>';
+ panel.querySelector('[data-history-prev]').onclick=()=>renderStoreHistory(panel,Math.max(0,offset-30));
+ panel.querySelector('[data-history-next]').onclick=()=>renderStoreHistory(panel,offset+30);
+ panel.querySelectorAll('[data-undo-history]').forEach(b=>b.onclick=async()=>{if(!confirm('Restaurar os valores anteriores? Se outra edição tiver ocorrido, a restauração será bloqueada.'))return;b.disabled=true;try{await api('/api/admin/v2/store-config/history/'+b.dataset.undoHistory+'/undo',{method:'POST',body:JSON.stringify({confirmed:true})});showToast('Configuração restaurada.');await renderStoreHistory(panel,offset);}catch(e){showToast(e.message);b.disabled=false;}});
+ }catch(e){if(panel.isConnected)panel.textContent=e.message;}
+}
 export async function renderStore() {
   setViewMeta(
     'Loja',
@@ -64,7 +82,7 @@ export async function renderStore() {
       <div class="store-navigation-group">
         <span class="store-navigation-label">Administração</span>
         <div class="store-navigation-buttons">
-          <button type="button" class="settings-tab" data-store-tab="settings">Configurações</button>
+          <button type="button" class="settings-tab" data-store-tab="settings">Configurações</button><button type="button" class="settings-tab" data-store-tab="history">Histórico</button>
           <button type="button" class="settings-tab" data-store-tab="terms">Termos</button>
           <button type="button" class="settings-tab" data-store-tab="contracts">Contratos</button>
         </div>
@@ -94,6 +112,7 @@ export async function renderStore() {
             ),
         );
 
+      if(tab==='history'){void renderStoreHistory(panel);return;}
       if(tab==='retrospectives'){void renderRetrospectiveStore(panel);return;}
       if (tab === 'atelie') {
         void renderAtelieStore(panel);
@@ -191,7 +210,7 @@ export async function renderStore() {
 
   const availableTabs = new Set([
     'products', 'atelie', 'retrospectives', 'addons', 'combos', 'gallery',
-    'coupons', 'campaigns', 'black-libri', 'settings', 'terms', 'contracts',
+    'coupons', 'campaigns', 'black-libri', 'settings', 'terms', 'contracts', 'history',
   ]);
   document.querySelectorAll('[data-store-tab]').forEach(button =>
     button.addEventListener('click', () => {

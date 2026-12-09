@@ -1,3 +1,4 @@
+import {listStoreChangeHistory,undoStoreChange} from '../lib/v2-store-change-history.js';
 import {createReferralForOrder,referralProgram,saveReferralProgram} from '../lib/v3-referrals.js';
 import {listV3RetrospectivePackages} from '../lib/v3-retrospective-catalog.js';
 import {listV3CombinedCampaigns,createV3CombinedCampaign,pauseV3CombinedCampaign} from '../lib/v3-promotions.js';
@@ -47,6 +48,11 @@ export async function handleAdminStoreConfigV2Api(
   const path =
     url.pathname;
 
+  if(method==='GET'&&path==='/api/admin/v2/store-config/history'){
+    try{return json({ok:true,history:await listStoreChangeHistory(env.DB,Object.fromEntries(url.searchParams))});}catch(e){return routeError(e);}
+  }
+  const undoMatch=path.match(/^\/api\/admin\/v2\/store-config\/history\/(\d+)\/undo$/);
+  if(undoMatch&&method==='POST'){try{return json({ok:true,result:await undoStoreChange(env.DB,Number(undoMatch[1]),(await readJson(request)).confirmed)});}catch(e){return routeError(e);}}
   if (
     method
     === 'GET'

@@ -19,3 +19,22 @@ CREATE TABLE IF NOT EXISTS v2_admin_sensitive_audit (
  device_label TEXT, occurred_at TEXT NOT NULL, response_status INTEGER
 );
 CREATE INDEX IF NOT EXISTS v2_admin_sensitive_audit_time ON v2_admin_sensitive_audit(occurred_at);
+
+-- Only reversible commercial fields; no tokens, contact information or PIX keys.
+CREATE TABLE IF NOT EXISTS v2_admin_store_history(id INTEGER PRIMARY KEY,kind TEXT NOT NULL,entity_key TEXT NOT NULL,before_json TEXT,after_json TEXT NOT NULL,changed_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS v2_admin_store_history_by_time ON v2_admin_store_history(id DESC);
+CREATE TRIGGER IF NOT EXISTS v2_history_variant_update AFTER UPDATE ON v2_product_variants WHEN json_object('price_cents',OLD.price_cents) IS NOT json_object('price_cents',NEW.price_cents) BEGIN
+ INSERT INTO v2_admin_store_history(kind,entity_key,before_json,after_json,changed_at) VALUES('variant',NEW.code,json_object('price_cents',OLD.price_cents),json_object('price_cents',NEW.price_cents),strftime('%Y-%m-%dT%H:%M:%fZ','now'));
+END;
+CREATE TRIGGER IF NOT EXISTS v2_history_addon_update AFTER UPDATE ON v2_addons WHEN json_object('price_cents',OLD.price_cents) IS NOT json_object('price_cents',NEW.price_cents) BEGIN
+ INSERT INTO v2_admin_store_history(kind,entity_key,before_json,after_json,changed_at) VALUES('addon',NEW.code,json_object('price_cents',OLD.price_cents),json_object('price_cents',NEW.price_cents),strftime('%Y-%m-%dT%H:%M:%fZ','now'));
+END;
+CREATE TRIGGER IF NOT EXISTS v2_history_coupon_update AFTER UPDATE ON v2_coupons WHEN json_object('discount_type',OLD.discount_type,'discount_value',OLD.discount_value,'min_order_cents',OLD.min_order_cents,'max_uses',OLD.max_uses,'max_uses_per_customer',OLD.max_uses_per_customer,'valid_from',OLD.valid_from,'valid_until',OLD.valid_until,'active',OLD.active,'restrictions_json',OLD.restrictions_json) IS NOT json_object('discount_type',NEW.discount_type,'discount_value',NEW.discount_value,'min_order_cents',NEW.min_order_cents,'max_uses',NEW.max_uses,'max_uses_per_customer',NEW.max_uses_per_customer,'valid_from',NEW.valid_from,'valid_until',NEW.valid_until,'active',NEW.active,'restrictions_json',NEW.restrictions_json) BEGIN
+ INSERT INTO v2_admin_store_history(kind,entity_key,before_json,after_json,changed_at) VALUES('coupon',NEW.code,json_object('discount_type',OLD.discount_type,'discount_value',OLD.discount_value,'min_order_cents',OLD.min_order_cents,'max_uses',OLD.max_uses,'max_uses_per_customer',OLD.max_uses_per_customer,'valid_from',OLD.valid_from,'valid_until',OLD.valid_until,'active',OLD.active,'restrictions_json',OLD.restrictions_json),json_object('discount_type',NEW.discount_type,'discount_value',NEW.discount_value,'min_order_cents',NEW.min_order_cents,'max_uses',NEW.max_uses,'max_uses_per_customer',NEW.max_uses_per_customer,'valid_from',NEW.valid_from,'valid_until',NEW.valid_until,'active',NEW.active,'restrictions_json',NEW.restrictions_json),strftime('%Y-%m-%dT%H:%M:%fZ','now'));
+END;
+CREATE TRIGGER IF NOT EXISTS v2_history_coupon_create AFTER INSERT ON v2_coupons BEGIN
+ INSERT INTO v2_admin_store_history(kind,entity_key,before_json,after_json,changed_at) VALUES('coupon',NEW.code,NULL,json_object('discount_type',NEW.discount_type,'discount_value',NEW.discount_value,'min_order_cents',NEW.min_order_cents,'max_uses',NEW.max_uses,'max_uses_per_customer',NEW.max_uses_per_customer,'valid_from',NEW.valid_from,'valid_until',NEW.valid_until,'active',NEW.active,'restrictions_json',NEW.restrictions_json),strftime('%Y-%m-%dT%H:%M:%fZ','now'));
+END;
+CREATE TRIGGER IF NOT EXISTS v2_history_setting_update AFTER UPDATE ON v2_settings WHEN json_object('value',OLD.value) IS NOT json_object('value',NEW.value) AND NEW.key IN ('default_sellable_points_per_day_units','default_internal_buffer_points_per_day_units','recommended_delivery_days_before_event','urgency_percent','pix_deposit_percent','preview_expiry_hours','checkout_hold_minutes','mercado_pago_max_installments','gallery_max_upload_mb','monthly_revenue_goal_cents','production_costs_json','upload_retention_days') BEGIN
+ INSERT INTO v2_admin_store_history(kind,entity_key,before_json,after_json,changed_at) VALUES('setting',NEW.key,json_object('value',OLD.value),json_object('value',NEW.value),strftime('%Y-%m-%dT%H:%M:%fZ','now'));
+END;

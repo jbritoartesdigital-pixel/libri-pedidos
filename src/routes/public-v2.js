@@ -36,6 +36,13 @@ import {
   validateMercadoPagoWebhook,
 } from '../lib/v2-mercadopago.js';
 
+// Only the public business contact is exposed, never other Admin settings.
+async function publicStoreWhatsapp(db) {
+  const row = await db.prepare("SELECT value FROM v2_settings WHERE key='libri_whatsapp' LIMIT 1").first();
+  const phone = String(row?.value || '').replace(/\D/g, '');
+  return /^[1-9]\d{9,14}$/.test(phone) ? phone : null;
+}
+
 function cleanPublicGalleryCode(
   value,
 ) {
@@ -71,6 +78,7 @@ async function listPublicV2Gallery(
     );
 
   const strictEvent=url.searchParams.get('strictEvent')==='1'&&!!eventType;
+  const showcase=url.searchParams.get('showcase')==='1';
   const result =
     await env.DB
       .prepare(
@@ -88,6 +96,7 @@ async function listPublicV2Gallery(
           FROM v2_gallery_items
           WHERE
             active = 1
+            AND (? = 0 OR authorization_confirmed_at IS NOT NULL)
             AND (
               ? = ''
               OR product_code = ?
@@ -104,6 +113,7 @@ async function listPublicV2Gallery(
         `,
       )
       .bind(
+        showcase?1:0,
         productCode,
         productCode,
         eventType,
@@ -519,6 +529,7 @@ export async function handlePublicV2Api(
     return json({
       ok: true,
       catalog: restrictPublicMomentsCatalog(catalog),
+      storeWhatsapp: await publicStoreWhatsapp(env.DB),
     });
   }
 

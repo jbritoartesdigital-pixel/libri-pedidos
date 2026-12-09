@@ -195,10 +195,10 @@ try{
  await catalogue.route('**/*',route=>route.request().url().startsWith(origin+'/')?route.continue():route.abort());
  const cp=await catalogue.newPage();cp.on('pageerror',e=>errors.push(e.message));
  await cp.goto(origin+'/loja');await cp.locator('[data-shop-view="home"]').waitFor();
- assert.equal(await cp.locator('.shop-family-card').count(),3);assert.equal(await cp.locator('.v3-progress').count(),0);assert.equal(await cp.locator('#v3-live-basket').isVisible(),false);
+ assert.equal(await cp.locator('.shop-family-card').count(),3);assert.equal(await cp.locator('.shop-hero').count(),1);assert.equal(await cp.locator('.shop-featured-grid .shop-product').count(),2);assert.equal(await cp.locator('.v3-progress').count(),0);assert.equal(await cp.locator('#v3-live-basket').isVisible(),false);
  await cp.screenshot({path:'artifacts/v3-browser/vitrine-home-'+width+'.png',fullPage:true});
  await click(cp,'shop-family','invitation');await cp.locator('[data-shop-view="events"]').waitFor();assert.equal(await cp.locator('.shop-event-card').count(),5);await cp.screenshot({path:'artifacts/v3-browser/vitrine-eventos-'+width+'.png',fullPage:true});
- await click(cp,'shop-event','birthday');await cp.locator('[data-shop-view="catalog"]').waitFor();assert.equal(await cp.locator('.shop-product').count(),5);assert.equal(await cp.locator('.shop-product-grid [data-value="book"]').count(),0);
+ await click(cp,'shop-event','birthday');await cp.locator('[data-shop-view="catalog"]').waitFor();assert.equal(await cp.locator('.shop-product').count(),5);if(width<=700)assert.equal(await cp.locator('.shop-product-grid').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),2);assert.equal(await cp.locator('.shop-product-copy p').count(),0);assert.equal(await cp.locator('.shop-product-grid [data-value="book"]').count(),0);
  assert.equal(await cp.locator('.shop-product h2').first().evaluate(el=>getComputedStyle(el).textTransform),'none');
  assert.equal(await cp.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
  await cp.screenshot({path:'artifacts/v3-browser/vitrine-modelos-'+width+'.png',fullPage:true});

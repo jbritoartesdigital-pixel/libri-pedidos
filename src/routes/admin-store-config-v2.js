@@ -1,3 +1,4 @@
+import {createReferralForOrder} from '../lib/v3-referrals.js';
 import {listV3RetrospectivePackages} from '../lib/v3-retrospective-catalog.js';
 import {listV3CombinedCampaigns,createV3CombinedCampaign,pauseV3CombinedCampaign} from '../lib/v3-promotions.js';
 import {
@@ -72,6 +73,8 @@ export async function handleAdminStoreConfigV2Api(
   }
   const campaign=path.match(/^\/api\/admin\/v2\/store-config\/v3\/campaigns\/(\d+)\/pause$/);
   if(campaign&&method==='POST'){try{return json({ok:true,campaigns:await pauseV3CombinedCampaign(env.DB,Number(campaign[1]))});}catch(e){return routeError(e);}}
+  const referral=path.match(/^\/api\/admin\/v2\/store-config\/v3\/referrals\/(LIBRI-\d{1,12})$/);
+  if(referral){if(method!=='POST')return fail('Método não permitido.',405);try{return json({ok:true,result:await createReferralForOrder(env.DB,referral[1],await readJson(request))});}catch(e){return routeError(e);}}
   const productMatch =
     path.match(
       /^\/api\/admin\/v2\/store-config\/products\/([a-z0-9_-]+)$/i,

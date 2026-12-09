@@ -43,6 +43,12 @@ export async function openV3AdminOrder(code,initial,onChanged){
  const actions=(s.whatsappActions||[]).filter(a=>kinds.includes(a.kind)&&typeof a.url==='string'&&a.url.startsWith('https://wa.me/'));
  return actions.length?'<div class="notice"><p>Mensagens prontas para envio manual:</p>'+actions.map(a=>'<a class="btn btn-secondary" href="'+esc(a.url)+'" target="_blank" rel="noopener noreferrer">'+esc(a.label)+' pelo WhatsApp</a>').join('')+'<small>Confira a conversa e toque em enviar no WhatsApp. Abrir o link não confirma o envio.</small></div>':'';
  }
+ function referralHtml(){
+ if(brief.cancellation||brief.lifecycle?.archived||brief.locked||!brief.payment.fullyPaid)return '';
+ const r=brief.referral,phone=String(brief.customer?.whatsapp||'').replace(/\D/g,'');
+ if(r){const label=r.discountType==='percent'?r.discountValue+'%':money(r.discountValue);return '<details class="card"><summary>Indicação · '+esc(r.code)+'</summary><p>'+esc(label)+' · '+esc(r.confirmedSales)+' compras com pagamento confirmado (sem reembolso registrado)</p>'+(r.active&&/^\d{10,15}$/.test(phone)?'<a class="btn btn-secondary" href="https://wa.me/'+esc(phone)+'?text='+esc(encodeURIComponent('Seu cupom de indicação Libri é '+r.code+'! Compartilhe com suas amigas. Desconto: '+label+'. Sujeito às condições e disponibilidade do cupom.'))+'" target="_blank" rel="noopener noreferrer">Preparar envio do cupom</a>':'<p>Cupom inativo ou sem contato disponível.</p>')+'</details>';}
+ return '<details class="card"><summary>Criar cupom de indicação</summary><p>Defina o benefício para novas clientes. Nenhuma recompensa automática será gerada.</p><label>Tipo <select data-referral-type><option value="percent">Percentual (%)</option><option value="fixed">Valor fixo em centavos</option></select></label><label>Desconto <input type="number" min="1" step="1" data-referral-value></label><label>Limite total de usos <input type="number" min="1" step="1" data-referral-uses></label><button class="btn btn-secondary" data-v3-admin="create-referral">Criar cupom</button></details>';
+ }
  function customerSuggestionsHtml(){
  const suggestions=customerMessageSuggestions(brief);
  return suggestions.length?'<details class="card"><summary>Respostas sugeridas e pós-venda</summary>'+suggestions.map(m=>'<p>'+esc(m.message)+'</p><a class="btn btn-secondary" href="'+esc(m.url)+'" target="_blank" rel="noopener noreferrer">'+esc(m.label)+'</a>').join('')+'<small>Revise no WhatsApp antes de enviar. Nenhum envio automático.</small></details>':'';
@@ -206,7 +212,7 @@ export async function openV3AdminOrder(code,initial,onChanged){
   summary.after(nav);
   for(const t of tabs){const page=document.createElement('section');page.dataset.v3AdminPage=t[0];page.className='v3-admin-tab-page';page.setAttribute('aria-label',t[1]);host.append(page);pages.set(t[0],page);}
   const statuses={pending:'Aguardando programação',ready:'Pronto para produzir',in_production:'Em produção',waiting_customer:'Aguardando aprovação',adjustments:'Ajustes solicitados',approved:'Aprovado',delivered:'Entregue'};
-  pages.get('summary').innerHTML=(brief.adminPayment?.canRecoverPix?'<button class="btn btn-primary" data-v3-admin="finance-recover-pix">Liberar briefing do Pix já registrado</button>':brief.adminPayment?.canRecordPix||brief.adminPayment?.canRecordBalance?'<button class="btn btn-primary" data-v3-admin-tab="finance">Registrar Pix recebido</button>':'')+(brief.adminPayment?.canEditManual?'<button class="btn btn-primary" data-v3-admin="revision-editor">Editar pedido</button>':'')+folderButton()+customerLink()+unifiedDeliveryHtml()+customerSuggestionsHtml()+'<h3>Serviços contratados</h3>'+brief.services.map(purchasedHtml).join('');
+  pages.get('summary').innerHTML=(brief.adminPayment?.canRecoverPix?'<button class="btn btn-primary" data-v3-admin="finance-recover-pix">Liberar briefing do Pix já registrado</button>':brief.adminPayment?.canRecordPix||brief.adminPayment?.canRecordBalance?'<button class="btn btn-primary" data-v3-admin-tab="finance">Registrar Pix recebido</button>':'')+(brief.adminPayment?.canEditManual?'<button class="btn btn-primary" data-v3-admin="revision-editor">Editar pedido</button>':'')+folderButton()+customerLink()+unifiedDeliveryHtml()+customerSuggestionsHtml()+referralHtml()+'<h3>Serviços contratados</h3>'+brief.services.map(purchasedHtml).join('');
   pages.get('finance').innerHTML='<details class="card" data-v3-finance-readout><summary>Composição, pagamentos e termos</summary>'+financeReadout()+'</details>';
   if(!brief.locked)pages.get('briefing').innerHTML=briefingActions()+orderGalleryHtml(galleryFiles(),file=>file.contentPath);
   pages.get('history').innerHTML=notesHtml()+lifecycleHtml();
@@ -239,6 +245,12 @@ export async function openV3AdminOrder(code,initial,onChanged){
  host.addEventListener('click',async e=>{
  const tab=e.target.closest('[data-v3-admin-tab]');if(tab&&!busy){selectTab(tab.dataset.v3AdminTab);return;}const b=e.target.closest('[data-v3-admin]');if(!b||busy)return;
  const action=b.dataset.v3Admin,family=b.dataset.family;
+ if(action==='create-referral'){
+ const discountType=host.querySelector('[data-referral-type]')?.value,discountValue=Number(host.querySelector('[data-referral-value]')?.value),maxUses=Number(host.querySelector('[data-referral-uses]')?.value);
+ if(!Number.isSafeInteger(discountValue)||discountValue<1||!Number.isSafeInteger(maxUses)||maxUses<1){showToast('Informe o desconto e o limite de usos.');return;}
+ if(!confirm('Criar cupom de indicação com '+(discountType==='percent'?discountValue+'%':money(discountValue))+' e '+maxUses+' usos?'))return;
+ busy=true;b.disabled=true;try{const res=await api('/api/admin/v2/store-config/v3/referrals/'+encodeURIComponent(code),{method:'POST',body:JSON.stringify({discountType,discountValue,maxUses,confirmed:true})});brief.referral=res.result;showToast('Cupom criado.');}catch(err){showToast(err.message);}finally{busy=false;render();}return;
+ }
  if(action==='moments-link'){const eventId=host.querySelector('[data-moments-event-id]')?.value.trim();if(!eventId||!confirm('Confirma que este ID corresponde exatamente ao álbum do pedido '+code+'? O vínculo não cria uma cobrança.'))return;busy=true;b.disabled=true;try{await api('/api/admin/v2/orders/'+encodeURIComponent(code)+'/v3/moments-link',{method:'POST',body:JSON.stringify({eventId,confirmed:true})});brief=(await api(base)).briefing;showToast('Álbum vinculado ✓');}catch(err){showToast(err.message);}finally{busy=false;render();}return;}
  if(action==='brief-edit'){const m=brief.modules.find(x=>x.module===family);if(!m?.adminEditable)return;editingModule=family;editData={...m.data};const panel=host.querySelector('[data-v3-panel="briefing-'+family+'"]');if(panel)panel.open=true;render();return;}
  if(action==='brief-edit-cancel'){editingModule=null;editData=null;render();return;}

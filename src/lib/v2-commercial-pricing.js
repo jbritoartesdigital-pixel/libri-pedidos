@@ -554,6 +554,7 @@ async function activeCoupon(
     );
   }
 
+  if(customerId!=null&&await db.prepare('SELECT 1 FROM v3_referral_coupons WHERE coupon_id=? AND customer_id=?').bind(coupon.id,customerId).first())throw new Error('O cupom de indicação é exclusivo para outras clientes.');
   const now =
     Date.now();
 

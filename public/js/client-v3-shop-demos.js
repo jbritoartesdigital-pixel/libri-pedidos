@@ -1,7 +1,12 @@
 // Explicitly public, brand-owned demonstration routes from libri-convites-html.
 const origin='https://libriconvites.com.br';
 const demo=(slug,title,format,event,preview='imagens/preview-otimizada.jpg')=>Object.freeze({title,format,event,url:origin+'/'+slug+'/',preview:origin+'/'+slug+'/'+preview,type:'demo'});
+// Public portfolio posts matched to delivered formats; never link private Drive folders or live RSVP.
+const reel=(title,format,event,shortcode)=>Object.freeze({title,format,event,url:'https://www.instagram.com/reel/'+shortcode+'/',preview:'',type:'reel'});
 const demos=Object.freeze([
+ reel('Minnie vermelha · Convite cinematográfico interativo','cinematic_interactive','birthday','DgtEH74OQvF'),
+ reel('Meninas Superpoderosas · Convite cinematográfico interativo','cinematic_interactive','birthday','DggWTgxO0t0'),
+ reel('Jardim de borboletas · 15 anos','cinematic_interactive','15_years','DgbI5MxuRnZ'),
  demo('modelo-frozen-essencial','Frozen · Essencial','interactive_essential','birthday','imagens/final.jpg'),
  demo('modelo-frozen-gif','Frozen · GIF','interactive_gif','birthday','imagens/final.jpg'),
  demo('modelo-frozen-animado','Frozen · Abertura animada','interactive_animated','birthday','imagens/final.jpg'),

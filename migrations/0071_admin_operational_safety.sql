@@ -38,3 +38,6 @@ END;
 CREATE TRIGGER IF NOT EXISTS v2_history_setting_update AFTER UPDATE ON v2_settings WHEN json_object('value',OLD.value) IS NOT json_object('value',NEW.value) AND NEW.key IN ('default_sellable_points_per_day_units','default_internal_buffer_points_per_day_units','recommended_delivery_days_before_event','urgency_percent','pix_deposit_percent','preview_expiry_hours','checkout_hold_minutes','mercado_pago_max_installments','gallery_max_upload_mb','monthly_revenue_goal_cents','production_costs_json','upload_retention_days') BEGIN
  INSERT INTO v2_admin_store_history(kind,entity_key,before_json,after_json,changed_at) VALUES('setting',NEW.key,json_object('value',OLD.value),json_object('value',NEW.value),strftime('%Y-%m-%dT%H:%M:%fZ','now'));
 END;
+
+-- A confirmation is an administrative attestation, not independently verified consent.
+ALTER TABLE v2_gallery_items ADD COLUMN authorization_confirmed_at TEXT;

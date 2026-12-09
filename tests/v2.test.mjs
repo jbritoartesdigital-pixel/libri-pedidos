@@ -3738,6 +3738,7 @@ test('gallery supports real interactive invitation links instead of forcing vide
 
   const updated = await updateV2GalleryItem(DB, id, {
     externalUrl: 'https://libriconvites.com.br/demo-real',
+    authorizationConfirmed:true,
   });
 
   assert.equal(

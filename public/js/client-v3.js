@@ -3,6 +3,7 @@ import {mountStorePrivacy} from './store-privacy.js';
 import {pendingV3CheckoutKey,mountV3PaymentRecovery} from './client-v3-payment-recovery.js?v=79';
 import { mountV3Checkout } from './client-v3-checkout.js?v=102';
 import {commercialEntryCode, commercialEventAllowed} from './client-v3-commercial-entry.js?v=1';
+import {shopHome,shopEvents,shopCatalogue,shopDetail,shopHeading} from './client-v3-shop.js?v=1';
 // Loja integrada: catálogo, cotações e checkout validados no servidor.
 const root = document.getElementById('v3-app');
 const modalRoot = document.getElementById('v3-modal');
@@ -12,6 +13,8 @@ const basketTotal=document.getElementById('v3-basket-total');
 if(basket)basket.open=false;
 const simulationMode=new URLSearchParams(location.search).get('simular')==='1';
 const STORE_KEY = 'libriV3Draft';
+const legacyCommercial=new URLSearchParams(location.search).get('fluxo')==='guiado';
+let shopView='',shopFamily='',shopCode='',shopEntry='',shopError='',shopGalleryCache=new Map(),shopRenderRevision=0;
 if(simulationMode){document.body.dataset.simulation='true';document.querySelector('.v3-header-shell')?.insertAdjacentHTML('afterend','<aside class="v3-simulation-banner" role="status"><strong>MODO DE TESTE</strong> · Nenhum pedido, prêmio ou pagamento real. <a href="/loja">Sair do teste</a></aside>');}
 // Personalização de conversa apenas em memória. Nunca incluir nome no rascunho,
 // nos eventos de análise ou nas solicitações de catálogo/agenda.
@@ -642,7 +645,7 @@ function showCartAdded(){
  modalClose();modalRoot.innerHTML='<div class="v3-modal-card v3-added-card" role="dialog" aria-modal="true" tabindex="-1" aria-labelledby="v3-added-title"><span class="v3-eyebrow">Seu pedido</span><h2 id="v3-added-title">Adicionado ao carrinho</h2><p>Você pode conferir seu pedido ou escolher outro serviço.</p><div class="v3-action-row"><button type="button" class="v3-btn v3-btn-secondary" data-action="added-more">Adicionar outro serviço</button><button type="button" class="v3-btn v3-btn-primary" data-action="added-view">Ver pedido</button></div></div>';modalRoot.hidden=false;modalRoot.querySelector('[role="dialog"]')?.focus({preventScroll:true});
 }
 async function openCart(){
-  if(!state.cartItems.length){cartRevision++;cartQuote=null;cartError='';state.step=state.eventType?'creation':'event';render();return;}
+  if(!state.cartItems.length){cartRevision++;cartQuote=null;cartError='';state.step=state.eventType?'creation':'event';if(!legacyCommercial){shopNavigate('home');return;}render();return;}
   const revision=cartRevision+1;
   if(state.step==='cart'){cartEventDate=root.querySelector('#v3CartEventDate')?.value||cartEventDate;cartOpenDetails=new Set(Array.from(root.querySelectorAll('details[data-cart-group][open]'),el=>el.dataset.cartGroup));}
   hideBasket();state.step='cart';save();cartQuote=null;cartError='';cartRevision++;
@@ -658,7 +661,99 @@ async function openCart(){
   if(revision!==cartRevision||state.step!=='cart')return;
   renderCart();window.scrollTo({top:0,behavior:'auto'});
 }
+
+function shopItems(){
+ if(shopFamily==='invitation')return Object.keys(PRODUCTS).filter(code=>getProduct(code)?.variants.length&&commercialEventAllowed(code,state.eventType)).map(code=>{const p=getProduct(code),prices=p.variants.map(x=>Number(x.priceCents));return {code,name:PRODUCTS[code].title,description:formatShort[code]||PRODUCTS[code].description,price:prices.length>1?startingPrice(prices):money(prices[0]),available:true};});
+ if(shopFamily==='identity')return ateliePackages.map(x=>({code:x.code,coverCode:'atelie_'+x.code,name:x.name,description:eventAtelieCopy(x.shortDescription),price:x.purchaseAvailable?money(x.priceCents):'Consultar disponibilidade',available:!!x.purchaseAvailable,source:x}));
+ return retrosPackages.map(x=>({code:x.code,coverCode:x.productCode,name:x.name,description:'Até '+Number(x.maxPhotos)+' fotos e '+Number(x.maxVideos)+' vídeos.',price:x.previewAvailable?money(x.previewPriceCents):'Consultar disponibilidade',available:!!x.previewAvailable,source:x}));
+}
+function shopBag(){const bag=document.getElementById('shop-bag'),count=document.getElementById('shop-bag-count');if(count)count.textContent=String(state.cartItems.length);if(bag)bag.setAttribute('aria-label','Sacola, '+state.cartItems.length+' serviço(s)');}
+function setShopMode(on){if(on)document.documentElement.dataset.libriShop='on';else delete document.documentElement.dataset.libriShop;shopBag();}
+async function shopGallery(eventType){
+ if(!eventType)return [];
+ if(!shopGalleryCache.has(eventType))shopGalleryCache.set(eventType,request('/api/v2/gallery?strictEvent=1&showcase=1&eventType='+encodeURIComponent(eventType)).then(r=>(r.items||[]).filter(x=>x.eventType===eventType)).catch(()=>[]));
+ return shopGalleryCache.get(eventType);
+}
+async function loadShopArt(revision){
+ const items=await shopGallery(state.eventType);if(revision!==shopRenderRevision||!shopView)return;
+ for(const node of root.querySelectorAll('[data-shop-cover]')){
+   const item=items.find(x=>x.productCode===node.dataset.shopCover&&galleryThumbnail(x));if(!item)continue;
+   const img=document.createElement('img');img.alt='Exemplo autorizado de '+(item.themeLabel||'criação Libri');img.loading='lazy';
+   img.onload=()=>{if(node.isConnected&&revision===shopRenderRevision){const cap=document.createElement('span');cap.className='shop-art-label';cap.textContent='Exemplo Libri · '+(item.themeLabel||labelForEvent());node.replaceChildren(img,cap);}};img.src=galleryThumbnail(item);
+ }
+ for(const node of root.querySelectorAll('[data-shop-examples]')){
+   const samples=items.filter(x=>x.productCode===node.dataset.shopExamples).slice(0,6);
+   if(!samples.length){node.innerHTML='<p class="shop-example-note">A capa é uma demonstração ilustrativa. Sua criação será personalizada.</p>';continue;}
+   node.innerHTML='<details><summary>Ver exemplos da Libri ('+samples.length+')</summary><div class="shop-example-gallery">'+samples.map(x=>{const media=/^\/api\/v2\/gallery\/\d+\/media$/.test(x.mediaPath||'')?x.mediaPath:'',preview=galleryThumbnail(x),url=/^https:\/\//i.test(x.externalUrl||'')?x.externalUrl:'';return '<article>'+(media&&x.mediaType==='video'?'<video controls playsinline preload="none" '+(preview?'poster="'+clean(preview)+'" ':'')+'src="'+clean(media)+'"></video>':preview?'<img src="'+clean(preview)+'" loading="lazy" alt="Exemplo da Libri">':'')+(x.themeLabel?'<strong>'+clean(x.themeLabel)+'</strong>':'')+(url?'<a href="'+clean(url)+'" target="_blank" rel="noopener noreferrer">Abrir demonstração</a>':'')+'</article>';}).join('')+'</div></details>';
+ }
+}
+function shopConfig(){
+ const p=currentProduct();if(!p)return '';
+ const variants=p.variants.slice().sort((a,b)=>Number(a.sceneCount||0)-Number(b.sceneCount||0));
+ const options=variants.length>1?'<section class="shop-detail-section"><h2>Escolha a quantidade de cenas</h2><label for="shop-variant">Cenas e valor</label><select class="shop-select" id="shop-variant"><option value="">Selecione uma opção</option>'+variants.map(v=>'<option value="'+clean(v.code)+'" '+(v.code===state.variantCode?'selected':'')+'>'+clean(v.sceneCount?v.sceneCount+' cena(s)':v.name)+' · '+money(v.priceCents)+'</option>').join('')+'</select><p>A abertura está incluída. O valor é atualizado ao escolher.</p></section>':'';
+ const groups=availableGroups();
+ const addons=state.variantCode&&groups.length?'<section class="shop-detail-section"><h2>Adicionais opcionais</h2><p>Escolha apenas o que fizer sentido para sua festa.</p><div class="shop-options">'+groups.map(([group,name,desc])=>{const options=catalog.addons.filter(a=>a.group===group),selected=selectedAddons().find(a=>a.group===group);return '<button type="button" class="shop-add-on" aria-pressed="'+Boolean(selected)+'" data-action="shop-addon" data-value="'+clean(group)+'"><span><strong>'+clean(name)+'</strong><br><small>'+clean(selected?.name||desc)+'</small></span><span class="shop-variant-price">'+(selected?'✓ '+money(selected.priceCents):'A partir de '+money(Math.min(...options.map(a=>Number(a.priceCents)))))+'</span></button>';}).join('')+'</div></section>':'';
+ return options+addons;
+}
+function renderShop(){
+ hideBasket();setShopMode(true);const revision=++shopRenderRevision;
+ let html;
+ if(shopView==='home')html=shopHome(servicePrice);
+ else if(shopView==='events')html=shopEvents(shopFamily,shopEntry?EVENTS.filter(x=>commercialEventAllowed(shopEntry,x[0])):EVENTS);
+ else if(shopView==='subtype')html='<button class="shop-link" data-action="shop-events">‹ Alterar celebração</button>'+shopHeading(labelForEvent(),'Qual é a celebração?')+'<div class="shop-options">'+(EVENT_SUBTYPES[state.eventType]||[]).map(x=>'<button class="shop-option" data-action="shop-subtype" data-value="'+clean(x[0])+'">'+clean(x[1])+' <span>›</span></button>').join('')+'</div>';
+ else if(shopView==='catalog')html=shopCatalogue(shopFamily,state.eventType,shopItems());
+ else if(shopView==='detail'){
+ const item=shopItems().find(x=>x.code===shopCode);if(!item){shopView='catalog';renderShop();return;}
+ const includes=shopFamily==='identity'?(item.source.scopeApproved?item.source.includedItems.map(eventAtelieCopy):[]):shopFamily==='retrospective'?item.source.included:SCENE_PRODUCTS.has(item.code)?['História animada personalizada','Abertura incluída',...(INTERACTIVE.has(item.code)?['Botões de acesso às informações da festa','Confirmação pelo WhatsApp incluída']:['Vídeo digital para enviar aos convidados'])]:['Arte personalizada para sua festa','Acesso às informações da celebração','Confirmação pelo WhatsApp incluída'];
+ const priced=shopFamily==='invitation'&&quote&&liveQuoteKey===quoteKey()?money(quote.totalCents):item.price;
+ html=shopDetail({family:shopFamily,event:state.eventType,item,includes,configuration:shopFamily==='invitation'?shopConfig():shopFamily==='retrospective'?'<p class="shop-detail-section">Até '+Number(item.source.maxVideoSeconds)+' segundos por vídeo; '+Number(item.source.maxTotalVideoSeconds)/60+' minutos de material bruto no total. A duração final depende da edição.</p>':'',price:priced,available:item.available&&(shopFamily!=='invitation'||Boolean(currentVariant()&&quote&&liveQuoteKey===quoteKey())),error:shopError});
+ }else{shopView='home';renderShop();return;}
+ root.innerHTML='<section class="shop-shell" data-shop-view="'+clean(shopView)+'">'+html+'</section>';
+ root.setAttribute('aria-busy','false');shopBag();
+ if(['catalog','detail'].includes(shopView))void loadShopArt(revision);
+ root.querySelector('#shop-variant')?.addEventListener('change',async ev=>{const value=ev.target.value;if(!currentProduct()?.variants.some(v=>v.code===value))return;const prev=state.variantCode;state.variantCode=value;shopError='';root.setAttribute('aria-busy','true');try{await refreshQuote();save();}catch(e){state.variantCode=prev;shopError=e.message;}renderShop();root.querySelector('#shop-variant')?.focus({preventScroll:true});});
+}
+function shopNavigate(view){shopError='';shopView=view;renderShop();window.scrollTo(0,0);}
+async function openShopDetail(code){
+ const item=shopItems().find(x=>x.code===code);if(!item)return;
+ shopCode=code;shopError='';
+ if(shopFamily==='invitation'){
+  const p=getProduct(code);state.creation='invitation';state.intent=SCENE_PRODUCTS.has(code)?'story':'simple';state.productCode=code;state.variantCode=p.variants.length===1?p.variants[0].code:'';state.addonCodes=[];state.dismissed=[];state.addonQuestion=0;state.offerFinished=true;quote=null;liveQuoteKey='';if(state.variantCode)try{await refreshQuote();}catch(e){shopError=e.message;}
+ }else if(shopFamily==='identity'){state.creation='identity';state.ateliePackage=code;}
+ else state.creation='retrospective';
+ directCatalogSelection=true;shopView='detail';save();renderShop();window.scrollTo(0,0);
+}
+async function shopEventChosen(value,subtype=''){
+ if(state.eventType!==value&&state.cartItems.length&&!confirm('Alterar a celebração? Os serviços continuarão na sacola; as condições serão conferidas novamente.'))return;
+ if(state.eventType!==value||state.eventSubtype!==subtype){state.eventType=value;state.eventSubtype=subtype;state.productCode='';state.variantCode='';state.addonCodes=[];state.ateliePackage='';quote=null;liveQuoteKey='';}
+ save();if(!simulationMode)trackStoreStage('servico');
+ if(EVENT_SUBTYPES[value]&&!subtype){shopNavigate('subtype');return;}
+ if(shopEntry){const entry=shopEntry;shopEntry='';state.entryProductCode='';state.entryViewExamples=false;await openShopDetail(entry);return;}
+ shopNavigate('catalog');
+}
+async function handleShopAction(action,value){
+ if(action==='shop-bag'){if(state.cartItems.length){shopView='';setShopMode(false);await openCart();}else{shopError='Sua sacola está vazia.';shopNavigate('home');}return true;}
+ if(action==='shop-home'){shopEntry='';shopFamily='';shopNavigate('home');return true;}
+ if(action==='shop-family'){if(!['invitation','identity','retrospective'].includes(value))return true;shopFamily=value;shopEntry='';if(state.cartItems.length&&state.eventType)shopNavigate('catalog');else shopNavigate('events');return true;}
+ if(action==='shop-events'){shopNavigate('events');return true;}
+ if(action==='shop-event'){if(EVENTS.some(x=>x[0]===value)&&(!shopEntry||commercialEventAllowed(shopEntry,value)))await shopEventChosen(value);return true;}
+ if(action==='shop-subtype'){if((EVENT_SUBTYPES[state.eventType]||[]).some(x=>x[0]===value))await shopEventChosen(state.eventType,value);return true;}
+ if(action==='shop-catalog'){shopNavigate('catalog');return true;}
+ if(action==='shop-detail'){await openShopDetail(value);return true;}
+ if(action==='shop-addon'){if(!currentVariant()||!availableGroups().some(g=>g[0]===value))return true;const options=catalog.addons.filter(a=>a.group===value);if(options.length===1)await advanceGuided(value,hasGroup(value)?null:options[0].code);else openAddonGroup(value,true);return true;}
+ if(action==='shop-add'){
+  const item=shopItems().find(x=>x.code===shopCode);if(!item?.available)return true;
+  let selectionItem;if(shopFamily==='invitation'){if(!currentVariant())return true;await refreshQuote();if(!quote||liveQuoteKey!==quoteKey())return true;selectionItem={productCode:state.productCode,variantCode:state.variantCode,addonCodes:[...state.addonCodes],comboCode:quote.combo?.code||''};}
+  else if(shopFamily==='identity'){if(!item.source.variantCode)return true;selectionItem={productCode:'atelie_'+item.code,variantCode:item.source.variantCode,addonCodes:[]};}
+  else selectionItem={productCode:item.source.productCode,variantCode:item.source.variantCode,addonCodes:[]};
+  if(putCart(selectionItem)){shopView='';setShopMode(false);await openCart();}return true;
+ }
+ return false;
+}
+
 function render() {
+  if(shopView){renderShop();return;}
+  setShopMode(false);
   if(shouldAskName()){renderWelcome();return;}
   trackStoreStage(({event:'evento',creation:'servico',unready:'servico',atelie:'modelo','atelie-detail':'configuracao','atelie-checkout':'dados',intent:'modelo',format:'modelo',scenes:'configuracao',extras:'adicionais',review:'revisao',cart:'carrinho'})[state.step]||'evento');
   save();
@@ -872,6 +967,7 @@ async function handleStoreClick(event) {
   const action=button.dataset.action, value=button.dataset.value;
   storeActionBusy=true;
   try {
+    if(action.startsWith('shop-')&&await handleShopAction(action,value))return;
     if(action==='skip-intro'){sessionStorage.setItem('libriV3IntroSeen','1');render();return;}
     if(action==='showcase-help'){document.getElementById('v3-store-help')?.click();return;}
     if(action==='showcase-home'){showcaseFamily='';showcaseCatalogFamily='';if(state.cartItems.length){await openCart();return;}state.eventType='';state.eventSubtype='';state.step='event';welcomeAnswered=false;render();return;}
@@ -950,10 +1046,10 @@ async function handleStoreClick(event) {
     if(action==='add-invitation'){
       addConfiguredInvite();return;
     }
-    if(action==='added-more'){modalClose();await go('creation');return;} if(action==='added-view'){modalClose();await openCart();return;} if(action==='open-cart'){await openCart();return;}
+    if(action==='added-more'){modalClose();if(!legacyCommercial){shopNavigate('home');return;}await go('creation');return;} if(action==='added-view'){modalClose();await openCart();return;} if(action==='open-cart'){await openCart();return;}
     if(action==='cart-service-options'){showCartServiceOptions(value);return;}
     if(action==='cart-add-identity'){const item=ateliePackages.find(p=>p.code===value&&p.purchaseAvailable&&p.variantCode);if(!item)return; if(putCart({productCode:'atelie_'+item.code,variantCode:item.variantCode,addonCodes:[]})){modalClose();await openCart();}return;}
-    if(action==='cart-more'){cartEventDate=root.querySelector('#v3CartEventDate')?.value||cartEventDate;await go('creation');return;}
+    if(action==='cart-more'){cartEventDate=root.querySelector('#v3CartEventDate')?.value||cartEventDate;if(!legacyCommercial){shopNavigate('home');return;}await go('creation');return;}
     if(action==='cart-edit'){
       const item=state.cartItems[Number(value)];if(!item)return;
       cartEventDate=root.querySelector('#v3CartEventDate')?.value||cartEventDate;
@@ -1027,6 +1123,7 @@ async function handleStoreClick(event) {
     }
   }catch(err){message(err.message || 'Não foi possível continuar.');}finally{storeActionBusy=false;}
 }
+document.getElementById('shop-bag')?.addEventListener('click',handleStoreClick);
 root.addEventListener('click',handleStoreClick);
 modalRoot.addEventListener('click',event=>{
  if(event.target===modalRoot)modalClose();else handleStoreClick(event);
@@ -1078,6 +1175,7 @@ async function init({skipRecovery=false}={}) {
   if(state.entryProductCode&&state.step!=='event-subtype')state.step='event';
   if(state.step==='event'&&!state.eventType&&!state.cartItems.length&&!state.entryProductCode)welcomeAnswered=false;
   if(state.step==='cart'||state.step==='atelie-checkout'){await openCart();return;}
+  if(!legacyCommercial){if(state.entryProductCode){shopFamily='invitation';shopEntry=state.entryProductCode;shopView='events';}else shopView='home';renderShop();return;}
   if(state.step==='extras'||state.step==='review'){await go(state.step);return;}
   if(state.productCode&&state.variantCode&&['format','scenes'].includes(state.step))await refreshQuote();
   render();

@@ -71,6 +71,7 @@ async function listPublicV2Gallery(
     );
 
   const strictEvent=url.searchParams.get('strictEvent')==='1'&&!!eventType;
+  const showcase=url.searchParams.get('showcase')==='1';
   const result =
     await env.DB
       .prepare(
@@ -88,6 +89,7 @@ async function listPublicV2Gallery(
           FROM v2_gallery_items
           WHERE
             active = 1
+            AND (? = 0 OR authorization_confirmed_at IS NOT NULL)
             AND (
               ? = ''
               OR product_code = ?
@@ -104,6 +106,7 @@ async function listPublicV2Gallery(
         `,
       )
       .bind(
+        showcase?1:0,
         productCode,
         productCode,
         eventType,

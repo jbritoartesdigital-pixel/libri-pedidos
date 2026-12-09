@@ -181,7 +181,7 @@ async function renderCurrent() {
     state.view === 'manual'
   ) {
     try {
-      const {renderV3ManualOrder}=await import('./admin-v3-manual.js?v=134');
+      const {renderV3ManualOrder}=await import('./admin-v3-manual.js?v=141');
       await renderV3ManualOrder(renderManualOrder);
     } catch(error){
       root.innerHTML='<section class="card"><h2>Não foi possível preparar o novo pedido</h2><p>'+esc(error.message)+'</p><button type="button" class="btn btn-secondary" id="manualClassicFallback">Abrir pedido manual clássico</button></section>';

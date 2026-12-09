@@ -19,12 +19,27 @@ function loadManualDraft(){
 }
 function clearManualDraft(){try{localStorage.removeItem(draftKey);}catch{}}
 
+async function receiveIncomingShare(){
+ const u=new URL(location.href),id=u.searchParams.get('incoming');if(!id)return null;
+ try{
+  if(!/^[a-f0-9-]{36}$/.test(id))return '';
+  const worker=navigator.serviceWorker?.controller||(await navigator.serviceWorker?.getRegistration())?.active;
+  if(!worker)return '';
+  return await new Promise(resolve=>{
+   const channel=new MessageChannel(),timeout=setTimeout(()=>{channel.port1.close();resolve('');},2000);
+   channel.port1.onmessage=e=>{clearTimeout(timeout);channel.port1.close();resolve(String(e.data?.text||'').slice(0,12000));};
+   worker.postMessage({incomingShare:id},[channel.port2]);
+  });
+ }catch{return '';}finally{u.searchParams.delete('incoming');history.replaceState({},'',u.pathname+u.search+u.hash);}
+}
 export async function renderV3ManualOrder(back){
  setViewMeta('Novo pedido','Monte a contratação e envie o link privado');
  const {result:catalog}=await api(endpoint+'catalog');
  const form={customer:{name:'',whatsapp:'+55 ',email:''},event:{type:'birthday',honoreeName:'',date:'',subtype:''},items:[],paymentMethod:'pix',depositPercent:100,couponCode:'',manualDiscountCents:0,reason:''};
  let preview=null,busy=false,error='',key=null,created=null;
  let delivery={start:'',end:''};
+ const incoming=await receiveIncomingShare();
+ let incomingText=incoming||'',incomingUnavailable=incoming==='';
  const recovered=loadManualDraft();
  let requestAttempt=recovered?.attempt||null;
  if(recovered){Object.assign(form,recovered.form);delivery=recovered.delivery;}
@@ -54,7 +69,7 @@ export async function renderV3ManualOrder(back){
    viewRoot.innerHTML='<section class="card"><h2>Pedido '+esc(created.orderCode)+' preparado</h2><p>A cliente pode incluir adicionais, conferir o carrinho, aceitar os termos e pagar.</p><label>Link privado <input readonly value="'+esc(url)+'" data-link></label><button data-action="copy" class="btn btn-secondary">Copiar link</button><a class="btn btn-primary" target="_blank" rel="noopener noreferrer" href="https://wa.me/'+esc(wa)+'?text='+encodeURIComponent('Oi! Preparei seu pedido na Libri. Confira a proposta e conclua a contratação: '+url)+'">Enviar no WhatsApp</a><button data-action="back" class="btn btn-secondary">Voltar</button></section>';
    return;
   }
-  viewRoot.innerHTML='<section class="card admin-manual-integrated"><div class="section-title"><h2>Dados da cliente</h2><button class="btn btn-ghost" data-action="back">Pedido manual clássico</button></div><p class="muted">Rascunho salvo neste dispositivo por até 24 horas. Confira os valores antes de criar o pedido.</p><button type="button" class="btn btn-ghost" data-action="discard-draft">Descartar rascunho</button><div class="form-grid">'+['name','whatsapp','email'].map((k,i)=>'<label>'+['Nome','WhatsApp com código do país','E-mail (opcional)'][i]+'<input data-contact="'+k+'" '+(k==='whatsapp'?'type="tel" inputmode="tel" placeholder="+55 61 99999-9999 ou +351 ..."':'')+' value="'+esc(form.customer[k])+'" class="input">'+(k==='whatsapp'?'<small>Troque +55 pelo código do país da cliente, se necessário.</small>':'')+ '</label>').join('')+'</div><h3>Comemoração</h3><label>Tipo <select class="select" data-event="type">'+eventTypes.map(([k,n])=>'<option value="'+k+'" '+(form.event.type===k?'selected':'')+'>'+n+'</option>').join('')+'</select></label>'+['honoreeName','date','subtype'].map((k,i)=>'<label>'+['Homenageado(a)','Data do evento','Detalhes do evento'][i]+(k==='date'?dateField('data-event',k,form.event[k]):'<input data-event="'+k+'" type="text" class="input" value="'+esc(form.event[k])+'">')+'</label>').join('')+'<h3>Entrega</h3><p class="muted">Escolha as datas que combinou com a cliente. A agenda sugere janelas, mas você pode informar outra.</p><div class="form-grid"><label>Início da entrega '+dateField('data-delivery','start',delivery.start)+'</label><label>Fim da entrega '+dateField('data-delivery','end',delivery.end)+'</label></div></section>'+
+  viewRoot.innerHTML=(incomingText||incomingUnavailable?'<section class="card"><h3>Mensagem compartilhada</h3>'+(incomingText?'<p>Confira o texto recebido e copie somente os dados da cliente correta. Nada será inserido automaticamente em outro pedido.</p><textarea rows="5" readonly class="input" data-incoming-text>'+esc(incomingText)+'</textarea><button type="button" class="btn btn-secondary" data-action="copy-incoming">Copiar mensagem</button>':'<p>Não foi possível recuperar a mensagem. Compartilhe novamente ou cole os dados manualmente.</p>')+'<button type="button" class="btn btn-ghost" data-action="dismiss-incoming">Fechar</button></section>':'')+'<section class="card admin-manual-integrated"><div class="section-title"><h2>Dados da cliente</h2><button class="btn btn-ghost" data-action="back">Pedido manual clássico</button></div><p class="muted">Rascunho salvo neste dispositivo por até 24 horas. Confira os valores antes de criar o pedido.</p><button type="button" class="btn btn-ghost" data-action="discard-draft">Descartar rascunho</button><div class="form-grid">'+['name','whatsapp','email'].map((k,i)=>'<label>'+['Nome','WhatsApp com código do país','E-mail (opcional)'][i]+'<input data-contact="'+k+'" '+(k==='whatsapp'?'type="tel" inputmode="tel" placeholder="+55 61 99999-9999 ou +351 ..."':'')+' value="'+esc(form.customer[k])+'" class="input">'+(k==='whatsapp'?'<small>Troque +55 pelo código do país da cliente, se necessário.</small>':'')+ '</label>').join('')+'</div><h3>Comemoração</h3><label>Tipo <select class="select" data-event="type">'+eventTypes.map(([k,n])=>'<option value="'+k+'" '+(form.event.type===k?'selected':'')+'>'+n+'</option>').join('')+'</select></label>'+['honoreeName','date','subtype'].map((k,i)=>'<label>'+['Homenageado(a)','Data do evento','Detalhes do evento'][i]+(k==='date'?dateField('data-event',k,form.event[k]):'<input data-event="'+k+'" type="text" class="input" value="'+esc(form.event[k])+'">')+'</label>').join('')+'<h3>Entrega</h3><p class="muted">Escolha as datas que combinou com a cliente. A agenda sugere janelas, mas você pode informar outra.</p><div class="form-grid"><label>Início da entrega '+dateField('data-delivery','start',delivery.start)+'</label><label>Fim da entrega '+dateField('data-delivery','end',delivery.end)+'</label></div></section>'+
   ['convite','identidade_visual','retrospectiva'].map(f=>{
     const old=form.items.find(x=>x.family===f),variants=catalog.variants.filter(v=>v.family===f),chosen=variants.find(v=>v.variantCode===old?.variantCode);
     return '<section class="card"><h3>'+names[f]+'</h3><label>Pacote <select class="select" data-family="'+f+'"><option value="">Não contratar</option>'+variants.map(v=>'<option value="'+esc(v.variantCode)+'" '+(v.variantCode===old?.variantCode?'selected':'')+'>'+esc(v.name+' · '+v.variantName)+' · '+money(v.priceCents)+'</option>').join('')+'</select></label>'+
@@ -71,6 +86,8 @@ export async function renderV3ManualOrder(back){
  viewRoot.onchange=e=>{if(created||busy)return;if(e.target.matches('[data-native-date]')){const input=viewRoot.querySelector('[data-date-text="'+e.target.dataset.nativeDate+'"]');if(input){input.value=brDate(e.target.value);input.dispatchEvent(new Event('change',{bubbles:true}));}return;}if(e.target.matches('[data-delivery]')){delivery[e.target.dataset.delivery]=e.target.value;const select=viewRoot.querySelector('[data-window]');if(select)select.value='';persistDraft();return;}if(e.target.matches('[data-window]')){const w=e.target.value!==''?preview?.options[Number(e.target.value)]:null;if(w){delivery={start:brDate(w.start),end:brDate(w.end)};for(const k of ['start','end']){viewRoot.querySelector('[data-delivery="'+k+'"]').value=delivery[k];viewRoot.querySelector('[data-native-date="data-delivery-'+k+'"]').value=isoDate(delivery[k]);}}persistDraft();return;}read();persistDraft();if(e.target.matches('[data-family],[data-method],[data-half]')){preview=null;key=null;fingerprint=null;render();}else if(preview&&JSON.stringify(form)!==fingerprint){preview=null;key=null;fingerprint=null;render();}};
  viewRoot.onclick=async e=>{
   const action=e.target.closest('[data-action]')?.dataset.action;if(!action||busy)return;
+  if(action==='copy-incoming'){try{await navigator.clipboard.writeText(incomingText);showToast('Mensagem copiada.');}catch{viewRoot.querySelector('[data-incoming-text]')?.select();}return;}
+  if(action==='dismiss-incoming'){captureDraft();incomingText='';incomingUnavailable=false;render();return;}
   if(action==='discard-draft'){if(!confirm('Descartar os dados deste rascunho neste dispositivo?'))return;clearManualDraft();viewRoot.onclick=null;viewRoot.onchange=null;viewRoot.oninput=null;return renderV3ManualOrder(back);}
   if(action==='back'){captureDraft();viewRoot.onclick=null;viewRoot.onchange=null;viewRoot.oninput=null;await back();return;}
   if(action==='copy'){await navigator.clipboard.writeText(viewRoot.querySelector('[data-link]').value);showToast('Link copiado.');return;}

@@ -26,10 +26,9 @@ export async function contextV3Briefing(db,token){
     FROM v2_orders o JOIN v3_order_checkout_snapshots s ON s.order_id=o.id
     JOIN v2_order_pricing p ON p.order_id=o.id WHERE o.public_token=?`).bind(token).first();
   if(!order)return null;
-  const services=(await db.prepare('SELECT * FROM v3_order_services WHERE order_id=? ORDER BY id').bind(order.id).all()).results.map(s=>({...s,snapshot:parse(s.effective_snapshot_json||s.commercial_snapshot_json)}));
-  const finance=await originalV3FinancialState(db,order.id);
+  const [serviceRows,finance,cancellation]=await Promise.all([db.prepare('SELECT * FROM v3_order_services WHERE order_id=? ORDER BY id').bind(order.id).all(),originalV3FinancialState(db,order.id),getV3Cancellation(db,order.id)]);
+  const services=serviceRows.results.map(s=>({...s,snapshot:parse(s.effective_snapshot_json||s.commercial_snapshot_json)}));
   const paid=finance?.depositConfirmed===true;
-  const cancellation=await getV3Cancellation(db,order.id);
   const locked=!!cancellation||!paid||order.briefing_status==='locked'||['configuring','awaiting_payment','cancelled'].includes(order.status);
   const drafts=Object.create(null),revisions=Object.create(null);
   if(!locked){
@@ -39,19 +38,18 @@ export async function contextV3Briefing(db,token){
   }
   return {order,services,locked,drafts,revisions,finance,cancellation};
 }
-export async function getV3ModularBriefing(db,token){
-  const ctx=await contextV3Briefing(db,token);
+export async function getV3ModularBriefing(db,token,context=null){
+  const ctx=context??await contextV3Briefing(db,token);
   if(!ctx)return null;
   const {order,services,locked,drafts,revisions,finance,cancellation}=ctx;
   const purchased=services.map(s=>({family:s.family,briefingStatus:s.briefing_status,productionStatus:s.production_status,productName:s.snapshot.product.name,
     variantName:s.snapshot.variant?.label||'',submittedAt:s.briefing_submitted_at,complementNote:s.complement_note,reviewedAt:s.reviewed_at,deliveryWindow:s.delivery_start?{start:s.delivery_start,end:s.delivery_end}:null,scheduledAt:s.scheduled_at,dependsOnIdentity:s.depends_on_identity===null?null:Boolean(s.depends_on_identity),totalCents:s.effective_snapshot_json?s.snapshot.totalCents:s.total_cents,originalTotalCents:s.total_cents,productionDays:s.production_days,
     blackLibri:s.snapshot.blackLibri||null,extras:(s.snapshot.v3Extras||[]).map(x=>({name:x.name,quantity:x.quantity,totalCents:x.totalCents}))}));
-  const urgency=await db.prepare('SELECT status,urgency_percent AS percent,decision_note AS note,requested_delivery_start AS start,requested_delivery_end AS end FROM v2_urgency_requests WHERE order_id=?').bind(order.id).first();
-  const capacityReview=!locked&&await pendingPaidCapacityReview(db,order.id);
+  const [urgency,capacityReview]=await Promise.all([db.prepare('SELECT status,urgency_percent AS percent,decision_note AS note,requested_delivery_start AS start,requested_delivery_end AS end FROM v2_urgency_requests WHERE order_id=?').bind(order.id).first(),locked?false:pendingPaidCapacityReview(db,order.id)]);
   const base={cancellation,urgency,capacityReview,orderCode:order.order_code,locked,orderStatus:order.status,aggregate:summarizeV3Order(services,{locked,orderStatus:order.status,capacityReview}),payment:{totalCents:order.total_cents,method:order.payment_method,depositPercent:order.deposit_percent,depositCents:finance?.row.deposit_cents,receivedCents:finance?.paidCents||0,remainingCents:finance?.remainingCents??order.total_cents,fullyPaid:!!finance?.fullyPaid},
     deliveryWindow:{start:order.delivery_start,end:order.delivery_end,provisional:services.some(s=>s.production_days>0)},event:{honoreeName:order.honoree_display_name,date:order.event_date,type:order.event_type},services:purchased};
   if(locked)return {...base,modules:[],revision:await pendingV3Revision(db,order.id)};
-  for(let i=0;i<services.length;i++){purchased[i].progress=await getV3ServiceProgress(db,services[i]);purchased[i].delivery=await getV3Delivery(db,services[i]);}
+  await Promise.all(services.map(async(s,i)=>{[purchased[i].progress,purchased[i].delivery]=await Promise.all([getV3ServiceProgress(db,s),getV3Delivery(db,s)]);}));
   const modules=['shared',...services.map(s=>s.family)].map(module=>({
     module,revision:revisions[module]||0,data:drafts[module]||{},editable:['available','in_progress'].includes(order.briefing_status)&&['briefing_pending','waiting_customer'].includes(order.status)&&
       (module==='shared'?!services.some(s=>s.briefing_status==='completed'):services.some(s=>s.family===module&&['available','in_progress'].includes(s.briefing_status))),schema:buildV3ModuleSchema(order,services,module,drafts)
@@ -78,7 +76,8 @@ export async function getV3ModularBriefing(db,token){
     retro.receipt=await db.prepare('SELECT photo_count AS photoCount,video_count AS videoCount,video_durations_json AS videoDurationsJson,raw_video_seconds AS rawVideoSeconds,received_at AS receivedAt,complete_at AS completeAt FROM v3_retro_material_receipts WHERE order_id=?').bind(order.id).first();
   }
   const schemaContext={order:{event_type:order.event_type,honoree_display_name:order.honoree_display_name,event_date:order.event_date},services:services.map(s=>({family:s.family,product_code:s.product_code,origin_supplement_id:!!s.origin_supplement_id,snapshot:{product:{code:s.snapshot.product.code,name:s.snapshot.product.name},addons:(s.snapshot.addons||[]).map(a=>({code:a.code,name:a.name})),variant:{config:s.family==='identidade_visual'?{atelie:{contractedApplications:s.snapshot.variant?.config?.atelie?.contractedApplications||[],includedMascotPoses:s.snapshot.variant?.config?.atelie?.includedMascotPoses}}:s.family==='retrospectiva'?{retrospective:s.snapshot.variant?.config?.retrospective}:{}},v3Extras:(s.snapshot.v3Extras||[]).map(x=>({code:x.code,quantity:x.quantity})),blackLibri:s.snapshot.blackLibri?.gift?{gift:{name:s.snapshot.blackLibri.gift.name,config:{giftOnly:s.snapshot.blackLibri.gift.config?.giftOnly,blackLibriPrizeCode:s.snapshot.blackLibri.gift.config?.blackLibriPrizeCode}}}:null}}))};
-  return {...base,modules,schemaContext,briefingWhatsappUrl,momentsUpgrades,supplements:await listV3Supplements(db,order.id),financial:await getV3SupplementTotals(db,order.id,order.total_cents)};
+  const [supplements,financial]=await Promise.all([listV3Supplements(db,order.id),getV3SupplementTotals(db,order.id,order.total_cents)]);
+  return {...base,modules,schemaContext,briefingWhatsappUrl,momentsUpgrades,supplements,financial};
 }
 function normalizeField(f,value){
   if(!filled(value))return f.type==='multi_choice'?[]:'';

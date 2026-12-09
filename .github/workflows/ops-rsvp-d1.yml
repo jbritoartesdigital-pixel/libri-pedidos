@@ -11,7 +11,7 @@ concurrency:
 jobs:
   migrate:
     if: >-
-      ${{ github.event.head_commit.message == 'ops: apply authorized RSVP migration 0009' }}
+      ${{ github.event.head_commit.message == 'ops: apply authorized RSVP migration 0010' }}
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
@@ -48,11 +48,11 @@ jobs:
           if(!/^[a-zA-Z0-9_-]{12,120}$/.test(String(bookmark||'')))throw Error('Sem ponto de recuperação válido; migração bloqueada.');
           appendFileSync(process.env.GITHUB_STEP_SUMMARY,'Ponto de recuperação D1 RSVP confirmado antes de '+readFileSync('/tmp/rsvp-before.txt','utf8')+'\nNenhum dado de convidados exportado.\n');
           JS
-      - name: Aplicar somente a migração RSVP 0009
+      - name: Aplicar somente a migração RSVP 0010
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: wrangler d1 execute libri-rsvp-db --config /tmp/rsvp-d1.json --remote --file ops/rsvp/0009_pending_seating.sql
+        run: wrangler d1 execute libri-rsvp-db --config /tmp/rsvp-d1.json --remote --file ops/rsvp/0010_infant_seating.sql
       - name: Verificar estruturas novas
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -68,5 +68,6 @@ jobs:
           const triggers=new Map(result.flatMap(x=>x.results||[]).map(x=>[x.name,x.sql||'']));
           for(const name of ['rsvp_seat_validate_insert','rsvp_seat_validate_update'])if(!triggers.get(name)?.includes("IN ('yes','pending')"))throw Error('Trigger de pendentes não atualizado: '+name);
           if(!triggers.get('rsvp_member_history_update')?.includes("NEW.attendance_status='no'"))throw Error('Trigger de liberação não atualizado');
-          console.log('Migração RSVP 0009 verificada: três triggers atualizados e '+expected.length+' estruturas preservadas.');
+          for(const name of ['rsvp_seat_validate_insert','rsvp_seat_validate_update','rsvp_table_capacity'])if(!triggers.get(name)?.includes("child_age BETWEEN 0 AND 2"))throw Error('Regra de bebês não atualizada: '+name);
+          console.log('Migração RSVP 0010 verificada: três triggers de capacidade atualizados e '+expected.length+' estruturas preservadas.');
           JS

@@ -51,3 +51,5 @@ test('cart delivery API is read-only and rejects malformed dates',async()=>{
   const bad=await worker.fetch(req({...body,eventDate:'invalid'}),env,ctx);
   assert.equal(bad.status,422);
 });
+
+test('next availability is read-only and respects the production minimum',async()=>{const db=database();await setAtelieSaleStatus(db,'essencia',true);const preview=await previewV3CartDelivery(db,{...body,eventDate:day(10),includeNextAvailability:true});assert.equal(preview.delivery.options.length,0);const next=preview.delivery.nextAvailability;assert.ok(next);assert.ok(next.start>=day(15));const confirmed=await previewV3CartDelivery(db,{...body,eventDate:next.eventDate,deliveryWindow:{start:next.start,end:next.end}});assert.ok(confirmed.delivery.selected);for(const table of ['v2_orders','v2_payments','v2_checkout_holds'])assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS n FROM '+table).get().n,0);});

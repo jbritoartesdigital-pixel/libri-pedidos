@@ -707,8 +707,9 @@ async function loadShopArt(revision){
  }
  for(const node of root.querySelectorAll('[data-shop-examples]')){
    const format=node.dataset.shopExamples,event=activeShopEvent(),samples=items.filter(x=>x.productCode===format).slice(0,6),demos=shopDemos(event,format);
+   if(event==='birthday'&&format==='cinematic_video'&&storefrontSettings.reelUrl==='https://www.instagram.com/reel/DgqmdHKuCq3/')demos.push({title:'Uma aventura no Bosque dos Cem Acres',type:'reel',url:storefrontSettings.reelUrl});
    const real=samples.map(x=>{const media=/^\/api\/v2\/gallery\/\d+\/media$/.test(x.mediaPath||'')?x.mediaPath:'',preview=galleryThumbnail(x),url=/^https:\/\//i.test(x.externalUrl||'')?x.externalUrl:'';return '<article>'+(media&&x.mediaType==='video'?'<video controls playsinline preload="none" '+(preview?'poster="'+clean(preview)+'" ':'')+'src="'+clean(media)+'"></video>':preview?'<img src="'+clean(preview)+'" loading="lazy" alt="Exemplo da Libri">':'')+(x.themeLabel?'<strong>'+clean(x.themeLabel)+'</strong>':'')+(url?'<a href="'+clean(url)+'" target="_blank" rel="noopener noreferrer">Abrir demonstração</a>':'')+'</article>';}).join('');
-   const models=demos.map(x=>'<article class="shop-demo-card">'+(x.preview?'<img src="'+clean(x.preview)+'" loading="lazy" decoding="async" alt="'+clean(x.title)+'">':'')+'<small>'+(x.type==='demo'?'Modelo demonstrativo':'Vídeo do portfólio público')+'</small><strong>'+clean(x.title)+'</strong><a href="'+clean(x.url)+'" target="_blank" rel="noopener noreferrer">'+(x.type==='demo'?'Abrir convite demonstrativo':'Assistir ao exemplo no Instagram')+'</a></article>').join('');
+   const models=demos.map(x=>'<article class="shop-demo-card">'+(x.preview?'<img src="'+clean(x.preview)+'" loading="lazy" decoding="async" alt="'+clean(x.title)+'">':'')+'<small>'+(x.type==='demo'?'Modelo demonstrativo':'Trabalho real autorizado')+'</small><strong>'+clean(x.title)+'</strong><a href="'+clean(x.url)+'" target="_blank" rel="noopener noreferrer">'+(x.type==='demo'?'Abrir convite demonstrativo':'Assistir ao exemplo no Instagram')+'</a></article>').join('');
    if(!real&&!models){node.innerHTML='<p class="shop-example-note">Ainda não há exemplos publicados para esta celebração e formato. A capa é ilustrativa; sua criação será personalizada.</p>';continue;}
    node.innerHTML='<details open><summary>Veja o convite em ação</summary><div class="shop-example-gallery">'+(real||models)+'</div></details>';
    node.querySelectorAll('.shop-demo-card img').forEach(img=>{img.addEventListener('error',()=>img.remove(),{once:true});if(img.complete&&!img.naturalWidth)img.remove();});
@@ -790,6 +791,7 @@ window.addEventListener('popstate',event=>{
 });
 function visibleShopPortfolio(filter='',home=false){
  const all=[...shopPublicDemos];
+ if(storefrontSettings.reelUrl==='https://www.instagram.com/reel/DgqmdHKuCq3/')all.unshift({title:storefrontSettings.reelTitle||'Uma aventura no Bosque dos Cem Acres',format:'cinematic_video',event:'birthday',url:storefrontSettings.reelUrl,preview:'',type:'reel'});
  const order=['Carros','Safari','Branca de Neve','Cerejinha','Clara & Henrique','Frozen'];
  const rank=x=>{const i=order.findIndex(t=>x.title.startsWith(t));return i<0?99:i;};
  const entries=all.filter(x=>!filter||x.event===filter).filter(x=>getProduct(x.format)?.variants?.length).sort((a,b)=>rank(a)-rank(b)).map(x=>{const prices=getProduct(x.format).variants.map(v=>Number(v.priceCents));return {...x,price:prices.length>1?startingPrice(prices):money(prices[0])};});

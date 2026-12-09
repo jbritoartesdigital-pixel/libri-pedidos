@@ -1,3 +1,4 @@
+import {loadPublicStorefront} from '../lib/v3-storefront-settings.js';
 import {restrictPublicMomentsCatalog,containsPrivateMomentsAddon,PRIVATE_MOMENTS_MESSAGE} from '../lib/public-moments-catalog.js';
 import {safeLinkStoreOrder} from '../lib/v3-store-funnel.js';
 import {syncV3SupplementPayment} from '../lib/v3-supplement-payment.js';
@@ -530,6 +531,7 @@ export async function handlePublicV2Api(
       ok: true,
       catalog: restrictPublicMomentsCatalog(catalog),
       storeWhatsapp: await publicStoreWhatsapp(env.DB),
+      storefront: await loadPublicStorefront(env.DB),
     });
   }
 

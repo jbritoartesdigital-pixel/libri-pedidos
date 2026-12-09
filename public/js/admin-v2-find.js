@@ -27,6 +27,7 @@ export const ADMIN_FEATURES = Object.freeze([
   { title: 'Configurações da loja', section: 'Loja', view: 'store', tab: 'settings', detail: 'Dados, pagamento, mensagens, metas e experiência' },
   { title: 'Termos de contratação', section: 'Loja', view: 'store', tab: 'terms', detail: 'Versões dos termos' },
   { title: 'Modelos de contrato', section: 'Loja', view: 'store', tab: 'contracts', detail: 'Texto padrão do contrato' },
+  { title: 'Minha loja', section: 'Loja', view: 'store', tab: 'storefront', detail: 'Banner, destaques, prova social, depoimentos e prévia' },
   { title: 'Galeria de exemplos', section: 'Loja', view: 'store', tab: 'gallery', detail: 'Imagens e vídeos de vitrine' },
   { title: 'Notificações', section: 'Sistema', view: 'notifications', detail: 'Avisos e lembretes do painel' },
   { title: 'Segurança', section: 'Sistema', view: 'security', detail: 'Acessos e proteção da Central' },

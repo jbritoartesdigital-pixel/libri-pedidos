@@ -22,6 +22,7 @@ export async function renderSecurity() {
   const data =
     await securityView();
 
+  let audit=null;try{audit=await api('/api/admin/v2/security/audit');}catch{}
   viewRoot.innerHTML = `
     <div class="section-grid">
       <section class="card">
@@ -95,6 +96,7 @@ export async function renderSecurity() {
         </div>
       </section>
     </div>
+    <section class="card" style="margin-top:12px"><div class="section-title"><h2>Alterações sensíveis</h2></div><p class="muted">Registros administrativos a partir desta versão. Nenhuma senha, biometria ou conteúdo dos pedidos é armazenado aqui.</p><p class="muted">${audit?'Mostrando '+audit.events.length+' de '+audit.total:'Histórico indisponível'}</p><div class="list">${audit?.events.map(e=>`<div class="row-card"><strong>${esc(e.method)} · ${esc(e.route)}</strong><small>${esc(e.deviceLabel||'Passkey')} · ${esc(dateTimeBr(e.occurredAt))} · ${e.responseStatus==null?'Resultado não registrado':e.responseStatus>=200&&e.responseStatus<300?'Concluído':'Não concluído ('+e.responseStatus+')'}</small></div>`).join('')||empty('Nenhuma alteração registrada.')}</div></section>
   `;
 
   document

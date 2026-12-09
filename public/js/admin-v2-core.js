@@ -154,7 +154,7 @@ export async function api(path, options = {}) {
     error.data =
       data;
 
-    if(response.status===401&&data?.code==='admin_reauthentication_required'){
+    if(response.status===401&&(data?.details?.code||data?.code)==='admin_reauthentication_required'){
       // No automatic replay of a sensitive write. Preserve the current form.
       if(confirm('Confirme sua Passkey novamente para continuar. Depois, salve a alteração outra vez.')){
         try{const {login}=await import('./admin-v2-auth.js?v=150');await login();showToast('Acesso confirmado. Salve a alteração novamente.');error.message='Acesso confirmado. Salve a alteração novamente.';}catch(e){error.message=e.message||'Não foi possível confirmar a Passkey.';}

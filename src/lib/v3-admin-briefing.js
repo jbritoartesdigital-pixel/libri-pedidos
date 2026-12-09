@@ -15,41 +15,41 @@ import {contextV3Briefing,getV3ModularBriefing} from './v3-modular-briefing.js';
 import {withV2PaymentLock} from './v2-payment-lock.js';
 const fail=(message,status=422)=>{const e=new Error(message);e.status=status;throw e;};
 export async function getV3AdminBriefing(db,token){
- const brief=await getV3ModularBriefing(db,token);
- if(!brief)return null;
+ const financialCtx=await contextV3Briefing(db,token);
+ if(!financialCtx)return null;
+ const brief=await getV3ModularBriefing(db,token,financialCtx);
  // Do not disclose the customer bearer token in the administrative view.
  const base='/api/admin/v2/orders/'+encodeURIComponent(brief.orderCode)+'/v3/briefing/';
  for(const m of brief.modules){
    for(const u of m.uploads||[])u.contentPath=base+m.module+'/uploads/'+u.id+'/content';
  }
- const financialCtx=await contextV3Briefing(db,token);
  const order=financialCtx.order;
- const [contactRow,customer,history,acceptances]=await Promise.all([
+ const [contactRow,customer,history,acceptances,contracts,notes,cancellation,referral]=await Promise.all([
  db.prepare('SELECT quote_json FROM v3_order_checkout_snapshots WHERE order_id=?').bind(order.id).first(),
  db.prepare('SELECT name,whatsapp,email FROM v2_customers WHERE id=?').bind(order.customer_id).first(),
  getV3OrderHistory(db,order.id),
- db.prepare('SELECT terms_version,accepted_at FROM v2_order_terms_acceptances WHERE order_id=? ORDER BY accepted_at DESC LIMIT 20').bind(order.id).all()]);
+ db.prepare('SELECT terms_version,accepted_at FROM v2_order_terms_acceptances WHERE order_id=? ORDER BY accepted_at DESC LIMIT 20').bind(order.id).all(),listV2ContractsForAdmin(db,order.order_code),db.prepare('SELECT id,note,created_at FROM v2_internal_notes WHERE order_id=? ORDER BY created_at DESC,id DESC').bind(order.id).all(),getV3Cancellation(db,order.id,{admin:true}),referralForCustomer(db,order.customer_id)]);
  const quote=JSON.parse(contactRow?.quote_json||'{}'),contact=quote.contactSnapshot||{};
  if(contact.instagram&&/^[A-Za-z0-9._]{1,30}$/.test(contact.instagram))brief.instagram=contact.instagram;
  brief.customer={name:contact.name||customer?.name||'',whatsapp:contact.whatsapp||customer?.whatsapp||'',email:contact.email||customer?.email||''};
  brief.orderMeta={createdAt:order.created_at,updatedAt:order.updated_at,source:order.source,nextAction:order.next_action,eventSubtype:order.event_subtype};
  brief.history=history;
  brief.lifecycle=v3AdminLifecycle(financialCtx);
- brief.contracts=(await listV2ContractsForAdmin(db,order.order_code))?.contracts||[];
+ brief.contracts=contracts?.contracts||[];
  for(const m of brief.modules){const affected=m.module==='shared'?financialCtx.services:financialCtx.services.filter(s=>s.family===m.module);m.adminEditable=!brief.locked&&!order.archived_at&&['available','in_progress'].includes(order.briefing_status)&&['briefing_pending','waiting_customer'].includes(order.status)&&affected.length>0&&affected.every(s=>['pending','ready','in_production'].includes(s.production_status)&&(s.production_status==='pending'||s.briefing_status!=='completed'));}
- brief.notes=((await db.prepare('SELECT id,note,created_at FROM v2_internal_notes WHERE order_id=? ORDER BY created_at DESC,id DESC').bind(order.id).all()).results||[]).map(n=>({id:n.id,note:n.note,createdAt:n.created_at}));
+ brief.notes=(notes.results||[]).map(n=>({id:n.id,note:n.note,createdAt:n.created_at}));
  brief.termsAcceptances=acceptances.results||[];
  brief.paymentAttempts=(financialCtx.finance?.payments||[]).map(p=>({provider:p.provider,type:p.payment_type,status:p.status,amountCents:p.amount_cents,method:p.method,paidAt:p.paid_at}));
  brief.priceBreakdown={grossCents:quote.grossCents,discountCents:quote.discountCents,cardFeeCents:quote.cardFeeCents,couponCode:quote.coupon?.code||''};
  for(const s of financialCtx.services){const line=brief.services.find(x=>x.family===s.family);if(!line)continue;line.sceneCount=s.snapshot.variant?.sceneCount||null;line.addons=(s.snapshot.addons||[]).filter(a=>!a.config?.blackLibriGift).map(a=>({name:a.name,priceCents:a.priceCents}));}
 
- brief.cancellation=await getV3Cancellation(db,financialCtx.order.id,{admin:true});
+ brief.cancellation=cancellation;
  brief.adminPayment={canCancelPaid:!brief.cancellation&&!financialCtx.order.archived_at&&brief.orderStatus!=='cancelled'&&financialCtx.finance?.payments.some(p=>p.paid_at||['approved','refunded'].includes(p.status)),canChangeDeposit:brief.locked&&brief.payment.method==='pix'&&['configuring','awaiting_payment'].includes(brief.orderStatus)&&!financialCtx.order.archived_at,canCancelUnpaid:brief.locked&&['configuring','awaiting_payment'].includes(brief.orderStatus)&&!financialCtx.order.archived_at,canRecordPix:brief.locked&&brief.payment.method==='pix'&&brief.payment.receivedCents===0&&['configuring','awaiting_payment'].includes(brief.orderStatus)&&!financialCtx.order.archived_at&&(!brief.revision||brief.revision.kind==='manual'),canRecordBalance:!brief.locked&&brief.payment.depositPercent===50&&brief.payment.remainingCents>0};
  brief.adminPayment.canEditManual=brief.revision?.kind==='manual'&&brief.adminPayment.canCancelUnpaid&&!await db.prepare('SELECT 1 FROM v2_payments WHERE order_id=? UNION ALL SELECT 1 FROM v2_checkout_holds WHERE order_id=? UNION ALL SELECT 1 FROM v2_contracts WHERE order_id=? UNION ALL SELECT 1 FROM v2_order_terms_acceptances WHERE order_id=?').bind(financialCtx.order.id,financialCtx.order.id,financialCtx.order.id,financialCtx.order.id).first();
  brief.adminPayment.canRecoverPix=!brief.cancellation&&!order.archived_at&&financialCtx.finance?.valid===true&&financialCtx.finance.payments.some(p=>p.provider==='direct_pix'&&p.status==='approved'&&['deposit','full_payment'].includes(p.payment_type))&&(brief.locked||brief.services.some(s=>s.briefingStatus==='locked'&&s.productionStatus==='pending'));
  if(brief.cancellation){brief.adminPayment={};}
- if(!brief.locked){const ctx=financialCtx;const customer=await db.prepare('SELECT name,whatsapp FROM v2_customers WHERE id=?').bind(ctx.order.customer_id).first();for(const s of ctx.services){const line=brief.services.find(x=>x.family===s.family);line.delivery=await getV3Delivery(db,s,{admin:true});line.capacityRelease=await getV3CapacityRelease(db,s,{eligible:!ctx.order.archived_at&&ctx.finance?.fullyPaid===true});line.supplementCatalog=await supplementCatalog(db,s);line.changeCatalog=await changeCatalog(db,ctx,s);line.whatsappActions=ctx.order.archived_at?[]:v3ServiceWhatsappActions({service:line,customer,order:ctx.order});}}
- brief.referral=await referralForCustomer(db,order.customer_id);
+ if(!brief.locked){const ctx=financialCtx;await Promise.all(ctx.services.map(async s=>{const line=brief.services.find(x=>x.family===s.family);[line.delivery,line.capacityRelease,line.supplementCatalog,line.changeCatalog]=await Promise.all([getV3Delivery(db,s,{admin:true}),getV3CapacityRelease(db,s,{eligible:!ctx.order.archived_at&&ctx.finance?.fullyPaid===true}),supplementCatalog(db,s),changeCatalog(db,ctx,s)]);line.whatsappActions=ctx.order.archived_at?[]:v3ServiceWhatsappActions({service:line,customer,order:ctx.order});}));}
+ brief.referral=referral;
  return brief;
 }
 export async function reviewV3ServiceBriefing(db,token,family,input={}){

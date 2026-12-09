@@ -207,3 +207,13 @@ html[data-libri-shop="on"] #v3-theme-toggle{background:transparent!important;bor
  .shop-cart .v105-cart-item-copy strong{font-size:18px}
  .shop-cart .shop-cart-summary{padding:17px!important}
 }
+
+/* Minimal neutral loading indicator; errors and payment messages stay visible. */
+.v3-main .v3-panel.v3-simple-loading{display:grid!important;place-items:center!important;min-height:60dvh!important;padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important}
+.v3-simple-spinner{display:block;width:28px;height:28px;border:2px solid #b68d903b;border-top-color:#87545e;border-radius:50%;animation:libri-spin .8s linear infinite;box-sizing:border-box}
+html[data-v3-theme=dark] .v3-simple-spinner{border-color:#e4b6a538;border-top-color:#e4b6a5}
+@keyframes libri-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.v3-simple-spinner{animation-duration:2s}}
+html:has(.v3-simple-loading) .v3-main{border:0!important;box-shadow:none!important;background:transparent!important;backdrop-filter:none!important}
+html:has(.v3-simple-loading) .v3-simple-loading:before,html:has(.v3-simple-loading) .v3-simple-loading:after{display:none!important}
+.v3-brand .v98-brand-copy{display:flex;flex-direction:column}

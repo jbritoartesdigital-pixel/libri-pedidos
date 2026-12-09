@@ -180,6 +180,14 @@ try{
  assert.equal(await ep.locator('[data-action="event"]').count(),1);await click(ep,'event','wedding');
  await ep.locator('#v3-example-title').waitFor();await click(ep,'close-modal');
  await ep.locator('[data-format="book"]').waitFor();assert.equal(await ep.locator('[data-format="book"] [data-action="product"]').getAttribute('aria-pressed'),'true');await samples.close();
+ const staleContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
+ await staleContext.addInitScript(()=>{localStorage.setItem('libriPrivacyV1','deny');localStorage.setItem('libriV3Draft',JSON.stringify({step:'cart',eventType:'wedding',cartItems:[]}));sessionStorage.setItem('libriV3WelcomeSeen','1');});
+ await staleContext.route('**/*',route=>route.request().url().startsWith(origin+'/')?route.continue():route.abort());
+ const stalePage=await staleContext.newPage();await stalePage.goto(origin+'/loja');
+ await stalePage.locator('[data-action="event"]').first().waitFor();assert.equal(await stalePage.locator('.v3-stage-cart').count(),0);
+ await stalePage.locator('#v3-store-help').click();await stalePage.locator('#store-help-title').waitFor();await click(stalePage,'close-modal');
+ await click(stalePage,'event','wedding');assert.match(await stalePage.locator('[data-action="creation"][data-value="invitation"]').innerText(),/A partir de/);
+ await staleContext.close();
  const loadContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
  await loadContext.addInitScript(()=>localStorage.setItem('libriPrivacyV1','deny'));
  const loadPage=await loadContext.newPage();

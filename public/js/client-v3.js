@@ -1,10 +1,10 @@
-import {shopDeliveryHtml,bindShopDelivery} from './client-v3-shop-delivery.js?v=1';
+import {shopDeliveryHtml,bindShopDelivery} from './client-v3-shop-delivery.js?v=2';
 import {trackStoreStage,setJourneyName} from './store-funnel.js';
 import {mountStorePrivacy} from './store-privacy.js';
 import {pendingV3CheckoutKey,mountV3PaymentRecovery} from './client-v3-payment-recovery.js?v=79';
 import { mountV3Checkout } from './client-v3-checkout.js?v=102';
 import {commercialEntryCode, commercialEventAllowed} from './client-v3-commercial-entry.js?v=1';
-import {shopHome,shopEvents,shopCatalogue,shopDetail,shopHeading,shopCartCover,shopBrowse} from './client-v3-shop.js?v=8';
+import {shopHome,shopEvents,shopCatalogue,shopDetail,shopHeading,shopCartCover,shopBrowse} from './client-v3-shop.js?v=9';
 // Loja integrada: catálogo, cotações e checkout validados no servidor.
 const root = document.getElementById('v3-app');
 const modalRoot = document.getElementById('v3-modal');
@@ -303,7 +303,7 @@ async function loadShowcaseMedia(){
    const item=items.find(x=>x.productCode===node.dataset.publicModel&&(galleryThumbnail(x)||x.mediaType==='video'&&/^\/api\/v2\/gallery\/\d+\/media$/.test(x.mediaPath||'')));if(!item)continue;
    const caption=document.createElement('span');caption.className='libri-demo-label';caption.textContent='Exemplo publicado · '+(item.themeLabel||EVENTS.find(e=>e[0]===item.eventType)?.[1]||'Libri');
    if(item.mediaType==='video'&&/^\/api\/v2\/gallery\/\d+\/media$/.test(item.mediaPath||'')){const video=document.createElement('video');video.controls=true;video.playsInline=true;video.preload='none';video.src=item.mediaPath;if(galleryThumbnail(item))video.poster=galleryThumbnail(item);node.replaceChildren(video,caption);}
-   else{const img=document.createElement('img');img.alt='Exemplo publicado de '+(item.themeLabel||'criação Libri');img.loading='lazy';img.onload=()=>{if(node.isConnected)node.replaceChildren(img,caption);};img.src=galleryThumbnail(item);}
+   else{const img=document.createElement('img');img.alt='Exemplo publicado de '+(item.themeLabel||'criação Libri');img.loading='lazy';img.decoding='async';img.onload=()=>{if(node.isConnected)node.replaceChildren(img,caption);};img.src=galleryThumbnail(item);}
   }
   for(const node of root.querySelectorAll('[data-showcase-media]')){
    const item=items.find(x=>cartFamily(x.productCode)===node.dataset.showcaseMedia&&galleryThumbnail(x));if(!item)continue;
@@ -719,12 +719,13 @@ function shopPreviewItems(){
  const old=state.cartItems.find(x=>x.productCode===next.productCode&&x.variantCode===next.variantCode);if(old?.extras?.length)next.extras=old.extras;
  return state.cartItems.filter(x=>cartFamily(x.productCode)!==cartFamily(next.productCode)).concat(next);
 }
-function mountShopDelivery(context,items){bindShopDelivery(root,{date:cartEventDate,eventType:state.eventType,items,request,context,onDate:date=>{cartEventDate=date;}});}
+function shopDeliveryModels(event){const models=[];for(const p of catalog?.products||[]){if(!PRODUCTS[p.code]||!commercialEventAllowed(p.code,event))continue;for(const v of p.variants)models.push({label:PRODUCTS[p.code].title+(v.sceneCount?' · '+v.sceneCount+' cenas':'')+' · '+money(v.priceCents),item:{productCode:p.code,variantCode:v.code,addonCodes:[]}});}for(const p of ateliePackages.filter(x=>x.purchaseAvailable&&x.variantCode))models.push({label:'Identidade Visual · '+p.name+' · '+money(p.priceCents),item:{productCode:'atelie_'+p.code,variantCode:p.variantCode,addonCodes:[]}});for(const p of retrosPackages.filter(x=>x.previewAvailable&&x.variantCode))models.push({label:'Retrospectiva · '+p.name+' · '+money(p.previewPriceCents),item:{productCode:p.productCode,variantCode:p.variantCode,addonCodes:[]}});return models;}
+function mountShopDelivery(context,items){bindShopDelivery(root,{date:cartEventDate,eventType:state.eventType,items,request,context,modelsForEvent:shopDeliveryModels,onDate:date=>{cartEventDate=date;}});}
 function renderShop(){
  hideBasket();setShopMode(true);const revision=++shopRenderRevision;
  let html;
- if(shopView==='home')html=shopHome(servicePrice,(storefrontSettings.featured??['cinematic_video','cinematic_interactive']).flatMap(code=>{const p=getProduct(code);if(!p?.variants.length)return [];const prices=p.variants.map(v=>Number(v.priceCents));return [{code,name:PRODUCTS[code].title,price:prices.length>1?startingPrice(prices):money(prices[0])}];}),storefrontSettings,shopDeliveryHtml(cartEventDate,'home'));
- else if(shopView==='browse')html=shopBrowse(EVENTS,shopBrowseFilter,Object.keys(PRODUCTS).flatMap(code=>{const p=getProduct(code);const event=shopBrowseFilter||EVENTS.find(([key])=>commercialEventAllowed(code,key))?.[0];if(!p?.variants.length||!event||!commercialEventAllowed(code,event))return [];const prices=p.variants.map(v=>Number(v.priceCents));return [{code,event,name:PRODUCTS[code].title,price:prices.length>1?startingPrice(prices):money(prices[0])}];}));
+ if(shopView==='home')html=shopHome(servicePrice,(storefrontSettings.featured??['cinematic_video','cinematic_interactive']).flatMap(code=>{const p=getProduct(code);if(!p?.variants.length)return [];const prices=p.variants.map(v=>Number(v.priceCents));return [{code,name:PRODUCTS[code].title,description:formatShort[code],price:prices.length>1?startingPrice(prices):money(prices[0])}];}),storefrontSettings,shopDeliveryHtml(cartEventDate,'home',EVENTS));
+ else if(shopView==='browse')html=shopBrowse(EVENTS,shopBrowseFilter,Object.keys(PRODUCTS).flatMap(code=>{const p=getProduct(code);const event=shopBrowseFilter||EVENTS.find(([key])=>commercialEventAllowed(code,key))?.[0];if(!p?.variants.length||!event||!commercialEventAllowed(code,event))return [];const prices=p.variants.map(v=>Number(v.priceCents));return [{code,event,name:PRODUCTS[code].title,description:formatShort[code],price:prices.length>1?startingPrice(prices):money(prices[0])}];}));
  else if(shopView==='events')html=shopEvents(shopFamily,shopEntry?EVENTS.filter(x=>commercialEventAllowed(shopEntry,x[0])):EVENTS);
  else if(shopView==='subtype')html='<button class="shop-link" data-action="shop-events">‹ Alterar celebração</button>'+shopHeading(labelForEvent(),'Qual é a celebração?')+'<div class="shop-options">'+(EVENT_SUBTYPES[state.eventType]||[]).map(x=>'<button class="shop-option" data-action="shop-subtype" data-value="'+clean(x[0])+'">'+clean(x[1])+' <span>›</span></button>').join('')+'</div>';
  else if(shopView==='catalog')html=shopCatalogue(shopFamily,state.eventType,shopItems());
@@ -766,9 +767,9 @@ async function handleShopAction(action,value){
  if(action==='shop-browse'){shopFamily='invitation';shopEntry='';shopBrowseFilter='';shopNavigate('browse');return true;}
  if(action==='shop-filter'){if(value&&!EVENTS.some(([key])=>key===value))return true;shopBrowseFilter=value;renderShop();return true;}
  if(action==='shop-contact'){const contact=document.getElementById('shop-whatsapp');if(contact?.href&&!contact.hidden)window.open(contact.href,'_blank','noopener,noreferrer');else window.open('https://www.instagram.com/libriconvites/','_blank','noopener,noreferrer');return true;}
- if(action==='shop-hero'){shopReturnView='catalog';shopFamily='invitation';shopEntry='';if(state.cartItems.length&&state.eventType)shopNavigate('catalog');else shopNavigate('events');return true;}
- if(action==='shop-feature'){shopReturnView=shopView==='browse'?'browse':'catalog';if(!PRODUCTS[value]||!getProduct(value)?.variants.length)return true;shopFamily='invitation';shopEntry=value;if(shopView==='browse'&&shopBrowseFilter&&commercialEventAllowed(value,shopBrowseFilter)){await shopEventChosen(shopBrowseFilter,state.eventType===shopBrowseFilter?state.eventSubtype:'');return true;}if(state.eventType&&state.cartItems.length&&commercialEventAllowed(value,state.eventType)&&!(shopView==='browse'&&shopBrowseFilter&&shopBrowseFilter!==state.eventType)){shopEntry='';await openShopDetail(value);}else shopNavigate('events');return true;}
- if(action==='shop-family'){shopReturnView='catalog';if(!['invitation','identity','retrospective'].includes(value))return true;shopFamily=value;shopEntry='';if(state.cartItems.length&&state.eventType)shopNavigate('catalog');else shopNavigate('events');return true;}
+ if(action==='shop-hero'){shopReturnView='catalog';shopFamily='invitation';shopEntry='';if(state.eventType)shopNavigate('catalog');else shopNavigate('events');return true;}
+ if(action==='shop-feature'){shopReturnView=shopView==='browse'?'browse':'catalog';if(!PRODUCTS[value]||!getProduct(value)?.variants.length)return true;shopFamily='invitation';shopEntry=value;if(shopView==='browse'&&shopBrowseFilter&&commercialEventAllowed(value,shopBrowseFilter)){await shopEventChosen(shopBrowseFilter,state.eventType===shopBrowseFilter?state.eventSubtype:'');return true;}if(state.eventType&&commercialEventAllowed(value,state.eventType)&&!(shopView==='browse'&&shopBrowseFilter&&shopBrowseFilter!==state.eventType)){shopEntry='';await openShopDetail(value);}else shopNavigate('events');return true;}
+ if(action==='shop-family'){shopReturnView='catalog';if(!['invitation','identity','retrospective'].includes(value))return true;shopFamily=value;shopEntry='';if(state.eventType)shopNavigate('catalog');else shopNavigate('events');return true;}
  if(action==='shop-events'){shopNavigate('events');return true;}
  if(action==='shop-event'){if(EVENTS.some(x=>x[0]===value)&&(!shopEntry||commercialEventAllowed(shopEntry,value)))await shopEventChosen(value);return true;}
  if(action==='shop-subtype'){if((EVENT_SUBTYPES[state.eventType]||[]).some(x=>x[0]===value))await shopEventChosen(state.eventType,value);return true;}

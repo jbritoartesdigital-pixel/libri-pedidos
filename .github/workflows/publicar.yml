@@ -1,3 +1,4 @@
+# Publicação de usabilidade da vitrine de 09/12; mesmas condições e validações existentes.
 # Release usabilidade 09/12: preservar catálogo comercial, manter validações e backup.
 # Release simplificação 09/12: migrations 0069 e 0070 com backup obrigatório; não reativar nem reprificar catálogo.
 # Release Álbum da Festa: manutenção de checkout/integração, sem migrations pendentes nem reativação de catálogo.

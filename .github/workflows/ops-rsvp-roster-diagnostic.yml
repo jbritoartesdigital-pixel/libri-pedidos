@@ -1,0 +1,25 @@
+name: Diagnóstico RSVP somente contagens
+on:
+  push:
+    branches: [ops/rsvp-d1-migration-20261209]
+    paths: ['.github/workflows/ops-rsvp-roster-diagnostic.yml']
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Consultar somente totais anonimizados
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          cat >/tmp/rsvp-d1.json <<'JSON'
+          {"name":"libri-rsvp","compatibility_date":"2026-08-15","d1_databases":[{"binding":"DB","database_name":"libri-rsvp-db","database_id":"83b4f425-48ae-4b08-b286-83abdae277ed"}]}
+          JSON
+          npm install --prefix /tmp/rsvp-diag --no-save --no-package-lock --ignore-scripts --no-audit --no-fund wrangler@4.168.0
+          /tmp/rsvp-diag/node_modules/.bin/wrangler d1 execute libri-rsvp-db --config /tmp/rsvp-d1.json --remote --json --command "WITH counts AS (SELECT e.id AS eid,(SELECT COUNT(*) FROM guest_members m JOIN guests g ON g.id=m.guest_id WHERE m.event_id=e.id AND m.deleted_at IS NULL AND g.deleted_at IS NULL AND m.attendance_status='yes') AS summary_yes,(SELECT COUNT(*) FROM guest_members m JOIN guests g ON g.id=m.guest_id AND g.event_id=m.event_id WHERE m.event_id=e.id AND m.deleted_at IS NULL AND g.deleted_at IS NULL AND m.attendance_status='yes') AS roster_yes,(SELECT COUNT(*) FROM rsvp_tables t WHERE t.event_id=e.id) AS tables,(SELECT COUNT(*) FROM rsvp_seats s JOIN rsvp_tables t ON t.id=s.table_id WHERE t.event_id=e.id) AS seats FROM events e) SELECT summary_yes,roster_yes,tables,seats,COUNT(*) AS events FROM counts WHERE tables>0 OR summary_yes=38 GROUP BY summary_yes,roster_yes,tables,seats ORDER BY tables DESC; SELECT COUNT(*) AS mismatch FROM guest_members m JOIN guests g ON g.id=m.guest_id WHERE m.deleted_at IS NULL AND g.deleted_at IS NULL AND m.event_id<>g.event_id; SELECT COUNT(*) AS total_active_members,SUM(CASE WHEN attendance_status='yes' THEN 1 ELSE 0 END) AS confirmed FROM guest_members WHERE deleted_at IS NULL;" 

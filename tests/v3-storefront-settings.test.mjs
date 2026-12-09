@@ -5,6 +5,8 @@ import {loadAdminStorefront,loadPublicStorefront,saveStorefrontDraft,publishStor
 test('storefront draft is private until explicit publish; authorization, stale revision and public data minimization',async()=>{
  const db=database();
  const before=await loadPublicStorefront(db), initial=await loadAdminStorefront(db);
+ assert.equal(before.testimonials.length,10);assert.equal(initial.draft.testimonials.length,10);
+ assert.equal(before.testimonials[0].name,'Luana');assert.equal(before.testimonials[9].name,'Camiila');assert.ok(initial.draft.testimonials.every(t=>t.authorized&&t.visible&&t.source));assert.ok(before.testimonials.every(t=>!Object.hasOwn(t,'source')&&!Object.hasOwn(t,'authorized')));
  const draft={...initial.draft,headline:'Teste de vitrine',testimonials:[{name:'Cliente teste',quote:'Texto sintético',service:'Convite',source:'Registro interno sintético',authorized:false,visible:false}]};
  await assert.rejects(saveStorefrontDraft(db,{data:{...draft,heroGalleryId:999999},revision:null}),/capa infantil/);
  await assert.rejects(saveStorefrontDraft(db,{data:{...draft,testimonials:[{...draft.testimonials[0],visible:true}]},revision:null}),/autorização/);

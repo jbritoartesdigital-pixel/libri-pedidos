@@ -229,6 +229,7 @@ function gateHtml(auth) {
       >
         Entrar com Passkey
       </button>
+      ${auth.recoveryConfigured?`<details style="text-align:left;margin-top:16px"><summary>Perdi acesso ao aparelho</summary><p class="muted">Use sua chave de recuperação para cadastrar uma Passkey neste aparelho.</p><div class="field"><label for="deviceLabel">Nome do aparelho</label><input id="deviceLabel" class="input" autocomplete="off"></div><div class="field"><label for="recoverySecret">Chave de recuperação</label><input id="recoverySecret" class="input" type="password" autocomplete="off"></div><button id="registerPasskey" type="button" class="btn btn-secondary btn-full">Cadastrar nova Passkey</button></details>`:'<p class="muted">Se perder acesso ao aparelho, será necessário configurar uma recuperação segura.</p>'}
     </section>
   `;
 }

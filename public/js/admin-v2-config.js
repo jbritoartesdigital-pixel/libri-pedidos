@@ -9,14 +9,14 @@ import {
 import {
   renderStoreProducts,
   renderStoreAddons,
-} from './admin-v2-store-products.js?v=20261124-admin-v3-82';
+} from './admin-v2-store-products.js?v=148';
 
 import {
   renderStoreSettings,
   renderStoreTerms,
   renderStoreContracts,
   renderStoreGallery,
-} from './admin-v2-store-settings.js?v=20261008-growth-1';
+} from './admin-v2-store-settings.js?v=148';
 
 import {
   renderStoreCombos,

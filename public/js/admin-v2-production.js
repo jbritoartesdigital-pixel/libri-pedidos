@@ -6,6 +6,7 @@ import {
   setViewMeta,
   statusClass,
   viewRoot,
+  showToast,
 } from './admin-v2-core.js';
 
 const ATELIE_STAGES = [
@@ -113,7 +114,12 @@ export async function renderProduction(openOrder) {
   const v3Stage={pending:'briefing_pending',ready:'ready_for_production',in_production:'in_production',waiting_customer:'waiting_customer',adjustments:'adjustments',approved:'approved',delivered:'finalized'};
   const nextAction={briefing_pending:'Conferir dados e agenda',ready_for_production:'Iniciar produção',in_production:'Preparar prévia',waiting_customer:'Acompanhar aprovação',adjustments:'Realizar ajustes',approved:'Conferir entrega final',balance_pending:'Conferir saldo',ready_for_delivery:'Entregar',finalized:'Consultar histórico'};
   function visibleServices(o){const status=document.getElementById('productionStatus').value,when=document.getElementById('productionWhen').value;return o.services.filter(s=>(!familyMap[serviceControl.value]||familyMap[serviceControl.value]===s.family)&&(!status||v3Stage[s.productionStatus]===status)&&(!['new','in_production'].includes(when)||v3Stage[s.productionStatus]===(when==='new'?'ready_for_production':'in_production'))&&(quick!=='late'||(s.deliveryWindow?.end&&s.deliveryWindow.end<today()&&!['delivered','cancelled'].includes(s.productionStatus))));}
-  function board(orders,v3Orders){const cols=new Map(stages.map(([k])=>[k,[]]));const add=(o,s,stage)=>{const key=cols.has(stage)?stage:'other';cols.get(key).push({o,s,stage});};for(const o of v3Orders)for(const s of visibleServices(o)){if(s.productionStatus!=='cancelled')add(o,s,v3Stage[s.productionStatus]);}for(const o of orders)add(o,null,o.status);return '<div class="production-board" aria-label="Quadro por etapa; somente consulta">'+stages.filter(([k])=>k!=='other'||cols.get(k).length).map(([k,label])=>'<section class="board-lane"><header><h3>'+esc(label)+'</h3><span>'+cols.get(k).length+'</span></header><div class="board-items">'+(cols.get(k).map(({o,s,stage})=>'<article class="board-item"><small>'+esc(o.code)+'</small><strong>'+esc(o.honoreeName)+'</strong><span>'+esc(s?.productName||o.productName||'Pedido')+'</span><small>'+esc(s?.deliveryWindow?.end?dateBr(s.deliveryWindow.end):o.deliveryWindow?.end?dateBr(o.deliveryWindow.end):'Prazo a definir')+'</small><p>'+esc(s?(nextAction[stage]||s.statusLabel):o.nextAction||nextAction[stage]||'Consultar ficha')+'</p><button type="button" class="btn btn-secondary" data-open-order="'+esc(o.code)+'">Abrir ficha</button></article>').join('')||'<p class="muted board-empty">Sem itens</p>')+'</div></section>').join('')+'</div><p class="muted board-note">Cada cartão representa um serviço contratado ou um pedido clássico. A mudança de etapa é feita na ficha, com as validações existentes.</p>';}
+  function quickActions(o,s){
+   const phone=String(o.whatsapp||'').replace(/\D/g,'');
+   const wa=phone.length===10||phone.length===11?'55'+phone:phone;
+   return '<div class="production-quick-actions" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">'+(/^\d{10,15}$/.test(wa)?'<a class="btn btn-ghost btn-small" target="_blank" rel="noopener noreferrer" href="https://wa.me/'+wa+'">WhatsApp</a>':'')+'<button type="button" class="btn btn-ghost btn-small" data-copy-production="'+esc(o.code)+'" data-copy-service="'+esc(s?.productName||'')+'">Copiar ficha</button></div>';
+  }
+  function board(orders,v3Orders){const cols=new Map(stages.map(([k])=>[k,[]]));const add=(o,s,stage)=>{const key=cols.has(stage)?stage:'other';cols.get(key).push({o,s,stage});};for(const o of v3Orders)for(const s of visibleServices(o)){if(s.productionStatus!=='cancelled')add(o,s,v3Stage[s.productionStatus]);}for(const o of orders)add(o,null,o.status);return '<div class="production-board" aria-label="Bancada de produção por etapa">'+stages.filter(([k])=>k!=='other'||cols.get(k).length).map(([k,label])=>'<section class="board-lane"><header><h3>'+esc(label)+'</h3><span>'+cols.get(k).length+'</span></header><div class="board-items">'+(cols.get(k).map(({o,s,stage})=>'<article class="board-item"><small>'+esc(o.code)+'</small><strong>'+esc(o.honoreeName)+'</strong><span>'+esc(s?.productName||o.productName||'Pedido')+'</span><small>'+esc(s?.deliveryWindow?.end?dateBr(s.deliveryWindow.end):o.deliveryWindow?.end?dateBr(o.deliveryWindow.end):'Prazo a definir')+'</small><p>'+esc(s?(nextAction[stage]||s.statusLabel):o.nextAction||nextAction[stage]||'Consultar ficha')+'</p><button type="button" class="btn btn-secondary" data-open-order="'+esc(o.code)+'">Abrir ficha</button>'+quickActions(o,s)+'</article>').join('')||'<p class="muted board-empty">Sem itens</p>')+'</div></section>').join('')+'</div><p class="muted board-note">Cada cartão representa um serviço contratado ou um pedido clássico. A mudança de etapa é feita na ficha, com as validações existentes.</p>';}
   function syncWorkbar(){viewRoot.querySelectorAll('[data-production-layout]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.productionLayout===layout)));viewRoot.querySelectorAll('[data-production-quick]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.productionQuick===quick)));}
   syncWorkbar();
   const serviceControl = document.getElementById('productionService');
@@ -186,7 +192,7 @@ export async function renderProduction(openOrder) {
   function renderRows(){if(!currentData||!list.isConnected)return;let orders=currentData.orders||[],v3Orders=currentData.v3Orders||[];const status=document.getElementById('productionStatus').value;
     if(quick==='late'){orders=orders.filter(o=>o.deliveryWindow?.end&&o.deliveryWindow.end<today()&&!['finalized','cancelled'].includes(o.status));v3Orders=v3Orders.filter(o=>visibleServices(o).length);}
     if(layout==='board'){list.innerHTML=board(orders,v3Orders);return;}
-    const modular=v3Orders.map(order=>`<article class="order-card"><div><span class="status ${statusClass(order.aggregate.status)}">${esc(order.aggregate.label)}</span><h3>${esc(order.code)} • ${esc(order.honoreeName)}</h3><div class="order-meta"><strong>${esc(order.customerName)}</strong> • festa ${dateBr(order.eventDate)}<br>${order.aggregate.deliveredServices} de ${order.aggregate.totalServices} serviços entregues</div>${visibleServices(order).map(s=>`<div class="production-service-line"><strong>${esc(s.productName)}</strong><span>${esc(s.statusLabel)}</span>${s.deliveryWindow?`<small>${dateBr(s.deliveryWindow.start)} a ${dateBr(s.deliveryWindow.end)}</small>`:''}</div>`).join('')}</div><button class="btn btn-primary" type="button" data-open-order="${esc(order.code)}">Abrir pedido</button></article>`).join('');
+    const modular=v3Orders.map(order=>`<article class="order-card"><div><span class="status ${statusClass(order.aggregate.status)}">${esc(order.aggregate.label)}</span><h3>${esc(order.code)} • ${esc(order.honoreeName)}</h3><div class="order-meta"><strong>${esc(order.customerName)}</strong> • festa ${dateBr(order.eventDate)}<br>${order.aggregate.deliveredServices} de ${order.aggregate.totalServices} serviços entregues</div>${visibleServices(order).map(s=>`<div class="production-service-line"><strong>${esc(s.productName)}</strong><span>${esc(s.statusLabel)}</span>${s.deliveryWindow?`<small>${dateBr(s.deliveryWindow.start)} a ${dateBr(s.deliveryWindow.end)}</small>`:''}</div>`).join('')}</div><button class="btn btn-primary" type="button" data-open-order="${esc(order.code)}">Abrir pedido</button>${quickActions(order)}</article>`).join('');
 
     list.innerHTML =
       orders.length||v3Orders.length
@@ -253,6 +259,7 @@ export async function renderProduction(openOrder) {
               >
                 Abrir pedido
               </button>
+              ${quickActions(order)}
             </article>
           `,
         ).join('')
@@ -307,7 +314,9 @@ export async function renderProduction(openOrder) {
 
   list.addEventListener(
     'click',
-    (event) => {
+    async (event) => {
+      const copy=event.target.closest('[data-copy-production]');
+      if(copy){const o=[...(currentData?.orders||[]),...(currentData?.v3Orders||[])].find(x=>x.code===copy.dataset.copyProduction);if(!o)return;const lines=[o.code,o.honoreeName,'Cliente: '+(o.customerName||''),'Festa: '+dateBr(o.eventDate),copy.dataset.copyService||o.productName||'',...(o.services||[]).filter(x=>!copy.dataset.copyService||x.productName===copy.dataset.copyService).map(x=>x.productName+' · '+x.statusLabel+' · '+dateBr(x.deliveryWindow?.end)),o.nextAction||''].filter(Boolean);try{await navigator.clipboard.writeText(lines.join('\n'));showToast('Ficha resumida copiada ✓');}catch{showToast('Não foi possível copiar a ficha.');}return;}
       const button =
         event.target.closest(
           '[data-open-order]',

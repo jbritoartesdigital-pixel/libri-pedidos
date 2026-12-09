@@ -7,6 +7,18 @@ import {
 } from './admin-v2-core.js';
 import { sceneLinkUrl } from './v2-scene-links.js?v=20261026-scene-links-1';
 
+// Accept explicitly formatted BRL, never interpret raw input as cents.
+function readBrl(id){
+ const value=document.getElementById(id).value.trim().replace(/^R\$\s*/,'');
+ if(!/^(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{1,2})?$/.test(value))throw new Error('Informe o valor em reais, por exemplo 89,90.');
+ const [whole,fraction='']=value.replace(/\./g,'').split(',');
+ const result=Number(whole)*100+Number(fraction.padEnd(2,'0'));
+ if(!Number.isSafeInteger(result)||result<0)throw new Error('Valor inválido.');
+ return result;
+}
+function confirmBrl(id,old){
+ try{const next=readBrl(id);return next===old||confirm('Confirme a alteração de '+money(old)+' para '+money(next)+' (diferença '+money(next-old)+').')?next:null;}catch(error){showToast(error.message);return null;}
+}
 async function copyProductUrl(url, successMessage) {
   try {
     if (!navigator.clipboard?.writeText) throw new Error('Clipboard API unavailable');
@@ -157,8 +169,8 @@ export function renderStoreProducts(
                     </div>
 
                     <div class="field">
-                      <label for="variantPrice">Preço em centavos</label>
-                      <input id="variantPrice" class="input" type="number" value="${esc(variant.priceCents)}">
+                      <label for="variantPrice">Preço (R$)</label>
+                      <input id="variantPrice" class="input" type="text" inputmode="decimal" value="${esc((Number(variant.priceCents)/100).toFixed(2).replace('.',','))}" placeholder="89,90">
                     </div>
 
                     <div class="field">
@@ -197,6 +209,7 @@ export function renderStoreProducts(
               .addEventListener(
                 'click',
                 async () => {
+                  const nextPrice=confirmBrl('variantPrice',variant.priceCents);if(nextPrice===null)return;
                   await api(
                     `/api/admin/v2/store-config/variants/${variant.code}`,
                     {
@@ -209,12 +222,7 @@ export function renderStoreProducts(
                               .getElementById('variantLabel')
                               .value
                               .trim(),
-                          priceCents:
-                            Number(
-                              document
-                                .getElementById('variantPrice')
-                                .value,
-                            ),
+                          priceCents: nextPrice,
                           pointsUnits:
                             Number(
                               document
@@ -301,8 +309,8 @@ export function renderStoreAddons(
                     </div>
 
                     <div class="field">
-                      <label for="addonPrice">Preço em centavos</label>
-                      <input id="addonPrice" class="input" type="number" value="${esc(addon.priceCents)}">
+                      <label for="addonPrice">Preço (R$)</label>
+                      <input id="addonPrice" class="input" type="text" inputmode="decimal" value="${esc((Number(addon.priceCents)/100).toFixed(2).replace('.',','))}" placeholder="89,90">
                     </div>
 
                     <div class="field">
@@ -341,6 +349,7 @@ export function renderStoreAddons(
               .addEventListener(
                 'click',
                 async () => {
+                  const nextPrice=confirmBrl('addonPrice',addon.priceCents);if(nextPrice===null)return;
                   await api(
                     `/api/admin/v2/store-config/addons/${addon.code}`,
                     {
@@ -353,12 +362,7 @@ export function renderStoreAddons(
                               .getElementById('addonName')
                               .value
                               .trim(),
-                          priceCents:
-                            Number(
-                              document
-                                .getElementById('addonPrice')
-                                .value,
-                            ),
+                          priceCents: nextPrice,
                           pointsUnits:
                             Number(
                               document

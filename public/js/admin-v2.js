@@ -22,7 +22,7 @@ import {
 
 import {
   renderProduction,
-} from './admin-v2-production.js?v=20261124-admin-v3-87';
+} from './admin-v2-production.js?v=148';
 
 import {
   openOrder,
@@ -42,7 +42,7 @@ import {
 
 import {
   renderStore,
-} from './admin-v2-config.js?v=20261209-v143';
+} from './admin-v2-config.js?v=148';
 
 import {
   refreshBell,

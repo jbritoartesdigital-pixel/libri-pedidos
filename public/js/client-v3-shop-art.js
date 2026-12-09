@@ -1,5 +1,9 @@
 // Original fictitious invitation artwork. No customer's images, names or dates.
 const palettes={
+ birthday_adult:['#ded4c7','#66514d','#fff7ea','#9c8b75','Um novo ciclo','Vamos celebrar'],
+ baptism:['#eee5d8','#857c66','#fffdf5','#9da694','Batizado','Uma celebração especial'],
+ graduation:['#d3d6df','#575e78','#f9f6eb','#8a91a2','Formatura','Uma conquista'],
+ corporate:['#d9dce0','#565c68','#f8f9fa','#8b9099','Evento especial','Encontro e celebração'],
  birthday:['#e9c9c0','#8f565c','#f7e6cd','#75927a','Jardim das fadas','Uma festa encantada'],
  '15_years':['#d8c9e8','#694d80','#fff0dd','#9b759b','Noite de estrelas','Uma noite especial'],
  wedding:['#e7ddc8','#67745e','#fff8e8','#87917c','Entre flores','Celebre o amor'],

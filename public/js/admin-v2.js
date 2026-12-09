@@ -25,10 +25,6 @@ import {
 } from './admin-v2-production.js?v=20261124-admin-v3-87';
 
 import {
-  renderManualOrder,
-} from './admin-v2-manual.js?v=108-v134';
-
-import {
   openOrder,
 } from './admin-v2-order.js?v=20261124-admin-v3-83&detail=139';
 
@@ -182,10 +178,10 @@ async function renderCurrent() {
   ) {
     try {
       const {renderV3ManualOrder}=await import('./admin-v3-manual.js?v=142');
-      await renderV3ManualOrder(renderManualOrder);
+      await renderV3ManualOrder(()=>navigateTo('orders'));
     } catch(error){
-      root.innerHTML='<section class="card"><h2>Não foi possível preparar o novo pedido</h2><p>'+esc(error.message)+'</p><button type="button" class="btn btn-secondary" id="manualClassicFallback">Abrir pedido manual clássico</button></section>';
-      root.querySelector('#manualClassicFallback').addEventListener('click',renderManualOrder);
+      root.innerHTML='<section class="card"><h2>Não foi possível preparar o novo pedido</h2><p>'+esc(error.message)+'</p><button type="button" class="btn btn-secondary" id="manualRetry">Tentar novamente</button></section>';
+      root.querySelector('#manualRetry').addEventListener('click',()=>renderCurrent());
     }
   } else if(state.view==='orders') {
     await renderCentral(open,{ordersOnly:true});

@@ -1307,6 +1307,8 @@ export async function updateV2Product(
           : 0
       );
 
+  if(body.eventType!==undefined&&!['birthday','15_years','wedding','celebration','other'].includes(eventType))throw new Error('Selecione um tipo de evento válido.');
+  if(active&&body.active!==undefined&&(!['birthday','15_years','wedding','celebration','other'].includes(eventType)||body.authorizationConfirmed!==true))throw new Error('Confirme o evento e a autorização de divulgação.');
   const sortOrder =
     body.sortOrder
     === undefined
@@ -2396,6 +2398,10 @@ export async function saveV2Coupon(
       )
       || null;
 
+  for(const value of [validFrom,validUntil]){
+    if(value&&!Number.isFinite(Date.parse(value)))throw new Error('Validade do cupom inválida.');
+  }
+  if(validFrom&&validUntil&&Date.parse(validFrom)>Date.parse(validUntil))throw new Error('A data final precisa ser igual ou posterior à inicial.');
   const restrictions =
     body.restrictions
     === undefined
@@ -2876,6 +2882,11 @@ export async function createV2GalleryItem(
     await request
       .formData();
 
+  const eventTypes=new Set(['birthday','15_years','wedding','celebration','other']);
+  const eventType=String(form.get('eventType')||'').trim();
+  if(!eventTypes.has(eventType))throw new Error('Selecione um tipo de evento válido.');
+  const publish=form.get('active')==='true';
+  if(publish&&form.get('authorizationConfirmed')!=='true')throw new Error('Confirme a autorização de divulgação.');
   const productCode =
     safeCode(
       form.get(
@@ -3055,12 +3066,7 @@ export async function createV2GalleryItem(
 
           externalUrl,
 
-          form.get(
-            'active',
-          )
-          === 'false'
-            ? 0
-            : 1,
+          publish ? 1 : 0,
 
           Number.parseInt(
             form.get(

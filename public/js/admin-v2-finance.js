@@ -1,6 +1,7 @@
 import {
   api,
   dateBr,
+  dateTimeBr,
   empty,
   esc,
   modal,
@@ -507,7 +508,7 @@ export async function renderFinance(openOrderDetail = null) {
 
           <section class="card" data-finance-page="receivables">
             <div class="section-title">
-              <h2>Saldos Pix em aberto</h2>
+              <h2>Saldos Pix em aberto</h2><span class="status">${receivables.length} pedidos</span>
             </div>
 
             <div class="list">
@@ -527,8 +528,10 @@ export async function renderFinance(openOrderDetail = null) {
                           • restante
                           ${money(item.remainingCents)}
                         </small>
+                        <small>${item.saleAt?'Entrada em '+dateTimeBr(item.saleAt)+' · '+Math.max(0,Math.floor((Date.parse(todaySaoPaulo()+'T12:00:00-03:00')-Date.parse(item.saleAt))/86400000))+' dias desde o recebimento':'Data da entrada não disponível'} · ${item.deliveryWindow?.end?'Entrega prevista '+dateBr(item.deliveryWindow.end):'Sem prazo registrado'}</small>
 
                         <div style="margin-top:10px">
+                          <button class="btn btn-ghost btn-small" data-finance-open-order="${esc(item.orderCode)}">Abrir pedido e cobrar</button>
                           <button
                             class="btn btn-secondary btn-small"
                             type="button"

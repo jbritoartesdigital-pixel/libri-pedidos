@@ -1354,6 +1354,7 @@ async function openReceivables(
                 AND initial.status = 'approved'
                 AND initial.payment_type != 'refund'
             )
+          AND pr.total_cents > COALESCE((SELECT SUM(pay.amount_cents) FROM v2_payments pay WHERE pay.order_id=o.id AND pay.status='approved' AND pay.payment_type!='refund'),0)-COALESCE((SELECT SUM(ref.amount_cents) FROM v2_payments ref WHERE ref.order_id=o.id AND ref.status='approved' AND ref.payment_type='refund'),0)
           ORDER BY
             CASE o.status
               WHEN 'balance_pending'
@@ -1363,11 +1364,7 @@ async function openReceivables(
             o.delivery_start,
             o.event_date,
             o.created_at
-          LIMIT ?
         `,
-      )
-      .bind(
-        safeLimit,
       )
       .all();
 

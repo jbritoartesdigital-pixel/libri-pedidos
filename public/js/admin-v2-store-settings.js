@@ -923,6 +923,7 @@ export function renderStoreGallery(
                                 .value
                               || 0,
                             ),
+                          authorizationConfirmed: document.getElementById('editGalleryAuthorized').checked,
                           active:
                             document
                               .getElementById('editGalleryActive')

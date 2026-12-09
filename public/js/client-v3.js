@@ -3,7 +3,7 @@ import {mountStorePrivacy} from './store-privacy.js';
 import {pendingV3CheckoutKey,mountV3PaymentRecovery} from './client-v3-payment-recovery.js?v=79';
 import { mountV3Checkout } from './client-v3-checkout.js?v=102';
 import {commercialEntryCode, commercialEventAllowed} from './client-v3-commercial-entry.js?v=1';
-import {shopHome,shopEvents,shopCatalogue,shopDetail,shopHeading,shopCartCover} from './client-v3-shop.js?v=3';
+import {shopHome,shopEvents,shopCatalogue,shopDetail,shopHeading,shopCartCover} from './client-v3-shop.js?v=4';
 // Loja integrada: catálogo, cotações e checkout validados no servidor.
 const root = document.getElementById('v3-app');
 const modalRoot = document.getElementById('v3-modal');
@@ -1152,6 +1152,14 @@ async function init({skipRecovery=false}={}) {
     request('/api/v3/retrospectivas/catalog').catch(()=>({packages:[]}))
   ]);
   catalog=result.catalog;
+  const contact=document.getElementById('shop-whatsapp');
+  const phone=String(result.storeWhatsapp||'');
+  if(contact){
+    if(/^[1-9]\d{9,14}$/.test(phone)&&!simulationMode){
+      contact.href='https://wa.me/'+phone;
+      contact.hidden=false;
+    }else{contact.hidden=true;contact.removeAttribute('href');}
+  }
   ateliePackages=atelie.packages || [];
   retrosPackages=retrospective.packages || [];
   if(state.ateliePackage && !ateliePackages.some(p=>p.code===state.ateliePackage)) state.ateliePackage='';

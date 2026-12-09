@@ -210,7 +210,7 @@ export async function renderCentral(openOrder,{ordersOnly=false}={}) {
       <div class="section-title">
         <div>
           <span class="eyebrow">Prioridade</span>
-          <h2 style="margin:4px 0 0">Hoje</h2><small class="muted">Uma fila por pedido, com conferências e prazos prioritários</small>
+          <h2 style="margin:4px 0 0">Hoje</h2><small class="muted">Hoje precisa da sua atenção. Uma fila por pedido, com prazos prioritários.</small>
         </div>
         <span class="status">${todayItems.length} pedidos</span>
       </div>

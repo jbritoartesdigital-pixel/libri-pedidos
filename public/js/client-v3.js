@@ -20,6 +20,7 @@ try{welcomeAnswered=!simulationMode&&sessionStorage.getItem('libriV3WelcomeSeen'
 function personalTitle(text){const name=conversationName&&conversationName===conversationName.toLocaleUpperCase('pt-BR')?conversationName.toLocaleLowerCase('pt-BR').replace(/(^|\s)\p{L}/gu,x=>x.toLocaleUpperCase('pt-BR')):conversationName;return name?clean(name)+', '+text:text.charAt(0).toUpperCase()+text.slice(1);}
 function finishWelcome(name=''){conversationName=String(name).replace(/[\u0000-\u001f\u007f]/g,' ').trim().replace(/\s+/g,' ').slice(0,60);welcomeAnswered=true;if(!simulationMode)setJourneyName(conversationName);try{if(!simulationMode)sessionStorage.setItem('libriV3WelcomeSeen','1');}catch{}render();}
 function shouldAskName(){return !welcomeAnswered&&state.step==='event'&&!state.eventType&&!state.cartItems.length;}
+let showcaseFamily='';
 const EVENTS = [
  ['birthday','Aniversário','Infantil ou adulto'],['15_years','15 anos','Uma celebração especial'],['wedding','Casamento','A história do casal'],['celebration','Chá ou celebração','Bebê, revelação, chá de panela e outros'],['other','Outra celebração','Formatura, bodas e mais']
 ];
@@ -223,7 +224,7 @@ function renderBasket(){
 function studioArtwork(){const kind=state.creation==='identity'?'identity':state.creation==='retrospective'?'retrospective':'invitation';return '<div class="studio-art studio-art--'+kind+'" aria-hidden="true"><div class="studio-orbit"></div><div class="studio-paper studio-paper-back"></div><div class="studio-paper studio-paper-front"><img src="/images/libri-emblem.png" alt="" width="48" height="48"><span class="studio-paper-line"></span><span class="studio-paper-line studio-paper-line-short"></span></div><div class="studio-paper studio-paper-glass"></div></div>';}
 function panel(title, subtitle, content, buttons, index=0) {
   const fixed=['event','event-subtype','creation','intent','format','scenes','atelie','unready','atelie-detail','extras','review'].includes(state.step);
-  const stageLabel={event:'Sua celebração','event-subtype':'Sua celebração',creation:'Escolha seu serviço',intent:'Seu convite',format:'Formato do convite',scenes:'Duração da história',atelie:'Libri Ateliê','atelie-detail':'Detalhes do pacote',unready:'Retrospectivas',extras:'Personalize seu pedido',review:'Confira suas escolhas',cart:'Carrinho'}[state.step]||'';
+  const stageLabel={event:'Sua celebração','event-subtype':'Sua celebração',creation:'Escolha seu serviço',intent:'Seu convite',format:'Formato do convite',scenes:'Duração da história',atelie:'Identidade Visual','atelie-detail':'Detalhes do pacote',unready:'Retrospectivas',extras:'Personalize seu pedido',review:'Confira suas escolhas',cart:'Carrinho'}[state.step]||'';
   root.innerHTML = '<section class="v3-panel v3-stage-'+clean(state.step)+(fixed?' v3-panel--guided':'')+'">' +
     (fixed||state.step==='cart'?'':'<div class="v3-stage-progress">'+stepBar(index)+'</div>') +
     (fixed?'<div class="v3-stage-heading">':'')+
@@ -259,16 +260,40 @@ function intro() {
 }
 function renderWelcome(){
   hideBasket();
-  root.innerHTML='<section class="v3-panel v3-panel--guided v3-stage-welcome"><div class="v3-stage-heading"><span class="v3-welcome-kicker">VAMOS COMEÇAR?</span><h1 class="v3-title">Como posso chamar você?</h1><p class="v3-text">Quero conhecer um pouquinho de você antes de criarmos algo especial.</p></div><div class="v3-stage-body"><form id="v3-welcome-form" class="v3-welcome-form"><label for="v3-welcome-name">Seu primeiro nome (opcional)</label><input id="v3-welcome-name" class="v3-at-input" maxlength="60" type="text" autocomplete="given-name" placeholder="Como você prefere ser chamada ou chamado?"><button type="submit" class="v3-btn v3-btn-primary">Continuar</button><button type="button" class="v3-btn v3-btn-text" data-action="welcome-skip">Prefiro não informar</button></form></div></section>';
+  if(state.entryProductCode){root.innerHTML='<section class="libri-showcase"><h1 class="v3-title">'+clean(PRODUCTS[state.entryProductCode]?.title||'Seu convite')+'</h1><p>Escolha o tipo de evento para conhecer o modelo e os valores.</p><button class="v3-btn v3-btn-primary" data-action="welcome-skip">Continuar para o evento</button></section>';root.setAttribute('aria-busy','false');return;}
+  const categories=[
+   ['invitation','Convites Digitais','Convide de um jeito inesquecível.','Explorar modelos','Convites'],
+   ['identity','Identidade Visual','Uma identidade única para cada detalhe.','Conhecer pacotes','Identidade'],
+   ['retrospective','Retrospectivas','Transforme lembranças em um filme especial.','Ver pacotes','Retrospectivas']
+  ];
+  const cards=categories.map(([family,title,description,cta,label])=>'<article class="libri-showcase-card"><div class="libri-showcase-media libri-showcase-media--'+family+'" data-showcase-media="'+family+'"><span class="libri-showcase-illustration" aria-hidden="true">'+(family==='invitation'?'✉':family==='identity'?'✳':'▷')+'</span><span class="libri-showcase-media-caption">Conheça nossos formatos</span></div><div class="libri-showcase-copy"><h2>'+title+'</h2><p>'+description+'</p><strong>'+clean(servicePrice(family)||'Consulte as opções')+'</strong><button class="v3-btn v3-btn-primary" type="button" data-action="showcase-service" data-value="'+family+'">'+cta+' <span aria-hidden="true">›</span></button></div></article>').join('');
+  root.innerHTML='<section class="libri-showcase"><header class="libri-showcase-hero"><span>LIBRI CONVITES · ESTÚDIO CRIATIVO</span><h1 class="v3-title">Sua celebração, do seu jeito.</h1><p>Convites, artes e memórias personalizados para tornar seu dia ainda mais especial.</p></header><div class="libri-showcase-grid">'+cards+'</div><section class="libri-showcase-how"><h2>Do sonho à entrega</h2><p>Escolha sua criação, confira o prazo e o valor, finalize o pagamento e envie os detalhes na área do seu pedido.</p><button class="v3-btn v3-btn-secondary" type="button" data-action="showcase-help">Como funciona</button></section><button type="button" class="v3-btn v3-btn-text" data-action="welcome-skip">Prefiro começar pelo tipo de evento</button><details class="libri-showcase-personal"><summary>Personalizar atendimento (opcional)</summary><form id="v3-welcome-form" class="v3-welcome-form"><label for="v3-welcome-name">Seu primeiro nome</label><input id="v3-welcome-name" class="v3-at-input" maxlength="60" type="text" autocomplete="given-name"><button type="submit" class="v3-btn v3-btn-secondary">Continuar</button></form></details></section>';
   root.setAttribute('aria-busy','false');
   root.querySelector('#v3-welcome-form').addEventListener('submit',event=>{event.preventDefault();finishWelcome(root.querySelector('#v3-welcome-name').value);});
+  loadShowcaseMedia();
+}
+async function loadShowcaseMedia(){
+ try{
+  const result=await request('/api/v2/gallery');if(!root.querySelector('.libri-showcase'))return;
+  const items=(result.items||[]).filter(x=>EVENTS.some(e=>e[0]===x.eventType));
+  for(const node of root.querySelectorAll('[data-showcase-media]')){
+   const item=items.find(x=>cartFamily(x.productCode)===node.dataset.showcaseMedia&&galleryThumbnail(x));if(!item)continue;
+   const img=document.createElement('img');img.alt='Exemplo publicado: '+(item.themeLabel||'criação Libri');img.loading='lazy';img.src=galleryThumbnail(item);
+   img.onload=()=>{if(node.isConnected){const label=document.createElement('span');label.className='libri-showcase-media-caption';label.textContent=item.themeLabel||EVENTS.find(e=>e[0]===item.eventType)?.[1]||'Exemplo publicado';node.replaceChildren(img,label);}};
+  }
+ }catch{}
+}
+async function continueShowcaseFamily(){
+ const family=showcaseFamily;showcaseFamily='';state.creation=family;
+ if(family==='invitation'){state.intent='all';await go('format');}
+ else await go(family==='identity'?'atelie':'unready');
 }
 function renderEvent() {
   const entry=state.entryProductCode;
   const entries=entry?EVENTS.filter(item=>commercialEventAllowed(entry,item[0])):EVENTS;
   panel(personalTitle('qual é o seu evento?'), entry?'Você escolheu '+PRODUCTS[entry].title+'. Informe a celebração para continuar.':'',
     '<div class="v3-grid">' + entries.map(item => choice(item[0],item[1],item[2],state.eventType,'event')).join('') + '</div>',
-    entry?'<button type="button" class="v3-btn v3-btn-text" data-action="cancel-commercial-entry">Escolher outro formato</button>':'',0);
+    entry?'<button type="button" class="v3-btn v3-btn-text" data-action="cancel-commercial-entry">Escolher outro formato</button>':'<button type="button" class="v3-btn v3-btn-text" data-action="showcase-home">Voltar à vitrine</button>',0);
 }
 async function continueCommercialEntry(){
   const code=state.entryProductCode,product=getProduct(code),viewExamples=state.entryViewExamples;
@@ -288,7 +313,7 @@ function renderEventSubtype(){
 }
 function startingPrice(values){const prices=values.filter(v=>Number.isFinite(v)&&v>0);return prices.length?'A partir de '+money(Math.min(...prices)):'';}
 function servicePrice(family){
- if(family==='invitation')return startingPrice((catalog?.products||[]).filter(p=>PRODUCTS[p.code]&&commercialEventAllowed(p.code,state.eventType)).flatMap(p=>p.variants.map(v=>v.priceCents)));
+ if(family==='invitation')return startingPrice((catalog?.products||[]).filter(p=>PRODUCTS[p.code]&&(!state.eventType||commercialEventAllowed(p.code,state.eventType))).flatMap(p=>p.variants.map(v=>v.priceCents)));
  if(family==='identity')return startingPrice(ateliePackages.filter(p=>p.purchaseAvailable).map(p=>p.priceCents));
  return startingPrice(retrosPackages.filter(p=>p.previewAvailable).map(p=>p.previewPriceCents));
 }
@@ -370,7 +395,7 @@ function formatCodes() {
   const codes = ['interactive_essential','interactive_gif','interactive_animated'];
   if (state.eventType === 'wedding') codes.push('book','infinite');
   if (state.eventType === '15_years' || state.eventType === 'other') codes.push('infinite');
-  return codes;
+  return state.intent==='all'?['cinematic_video','cinematic_interactive',...codes]:codes;
 }
 // Illustrative demonstrations of how each format behaves, not portfolio artwork.
 const formatShort={cinematic_video:'História animada personalizada, enviada pelo WhatsApp.',cinematic_interactive:'História animada com acesso à localização, confirmação de presença e presentes.',interactive_essential:'Arte da festa com acesso à localização, confirmação de presença e presentes.',interactive_gif:'Arte com detalhes em movimento e atalhos para as informações da festa.',interactive_animated:'Uma abertura animada revela o convite com os atalhos da festa.',book:'Um convite de casamento em páginas que o convidado folheia pelo celular.',infinite:'Um convite em que o convidado desliza a tela para descobrir os detalhes da festa.'};
@@ -822,11 +847,14 @@ async function handleStoreClick(event) {
   storeActionBusy=true;
   try {
     if(action==='skip-intro'){sessionStorage.setItem('libriV3IntroSeen','1');render();return;}
-    if(action==='welcome-skip'){finishWelcome();return;}
+    if(action==='showcase-help'){document.getElementById('v3-store-help')?.click();return;}
+    if(action==='showcase-home'){showcaseFamily='';if(state.cartItems.length){await openCart();return;}state.eventType='';state.eventSubtype='';state.step='event';welcomeAnswered=false;render();return;}
+    if(action==='showcase-service'&&['invitation','identity','retrospective'].includes(value)){showcaseFamily=value;finishWelcome();return;}
+    if(action==='welcome-skip'){showcaseFamily='';finishWelcome();return;}
     if(action==='retry'){await init();return;}
     if(action==='cancel-commercial-entry'){state.entryProductCode='';state.entryViewExamples=false;await go('event');return;}
-    if(action==='event'){if(!EVENTS.some(x=>x[0]===value)||state.entryProductCode&&!commercialEventAllowed(state.entryProductCode,value))return;if(state.eventType===value){if(state.entryProductCode&&!EVENT_SUBTYPES[value]){await continueCommercialEntry();return;}await go(EVENT_SUBTYPES[value]?'event-subtype':'creation');return;}if(state.eventType!==value&&state.cartItems.length&&!window.confirm('Alterar o tipo de evento? Os serviços serão mantidos no carrinho, mas os valores e as condições precisarão ser conferidos novamente.'))return;state.eventType=value;state.eventSubtype='';state.creation='';state.ateliePackage='';state.intent='';state.productCode='';state.variantCode='';state.addonCodes=[];state.addonQuestion=0;quote=null;liveQuoteKey='';if(state.entryProductCode&&!EVENT_SUBTYPES[value]){await continueCommercialEntry();return;}await go(EVENT_SUBTYPES[value]?'event-subtype':'creation');return;}
-    if(action==='event-subtype'){if(!(EVENT_SUBTYPES[state.eventType]||[]).some(x=>x[0]===value))return;state.eventSubtype=value;if(state.entryProductCode){await continueCommercialEntry();return;}await go('creation');return;}
+    if(action==='event'){if(!EVENTS.some(x=>x[0]===value)||state.entryProductCode&&!commercialEventAllowed(state.entryProductCode,value))return;if(state.eventType===value){if(state.entryProductCode&&!EVENT_SUBTYPES[value]){await continueCommercialEntry();return;}if(showcaseFamily&&!EVENT_SUBTYPES[value]){await continueShowcaseFamily();return;}await go(EVENT_SUBTYPES[value]?'event-subtype':'creation');return;}if(state.eventType!==value&&state.cartItems.length&&!window.confirm('Alterar o tipo de evento? Os serviços serão mantidos no carrinho, mas os valores e as condições precisarão ser conferidos novamente.'))return;state.eventType=value;state.eventSubtype='';state.creation='';state.ateliePackage='';state.intent='';state.productCode='';state.variantCode='';state.addonCodes=[];state.addonQuestion=0;quote=null;liveQuoteKey='';if(state.entryProductCode&&!EVENT_SUBTYPES[value]){await continueCommercialEntry();return;}if(showcaseFamily&&!EVENT_SUBTYPES[value]){await continueShowcaseFamily();return;}await go(EVENT_SUBTYPES[value]?'event-subtype':'creation');return;}
+    if(action==='event-subtype'){if(!(EVENT_SUBTYPES[state.eventType]||[]).some(x=>x[0]===value))return;state.eventSubtype=value;if(state.entryProductCode){await continueCommercialEntry();return;}if(showcaseFamily){await continueShowcaseFamily();return;}await go('creation');return;}
     if(action==='creation'){if(!['invitation','identity','retrospective'].includes(value))return;if(state.creation!==value)state.ateliePackage='';state.creation=value;await go(value==='invitation'?'intent':value==='identity'?'atelie':'unready');return;}
     if(action==='atelie-package'){if(!ateliePackages.some(p=>p.code===value))return;state.ateliePackage=value;await go('atelie-detail');return;}
     if(action==='atelie-detail'){if(state.ateliePackage)await go('atelie-detail');return;}
@@ -948,7 +976,7 @@ async function handleStoreClick(event) {
     if(action==='back'){
       const previous={
         'event-subtype':'event',creation:EVENT_SUBTYPES[state.eventType]?'event-subtype':'event',unready:'creation',atelie:'creation','atelie-detail':'atelie',intent:'creation',
-        format:'intent',scenes:'format',
+        format:state.intent==='all'?'creation':'intent',scenes:'format',
         extras:SCENE_PRODUCTS.has(state.productCode)?'scenes':'format',
         review:'extras'
       };
@@ -1021,16 +1049,7 @@ async function init({skipRecovery=false}={}) {
   if(state.step==='cart'||state.step==='atelie-checkout'){await openCart();return;}
   if(state.step==='extras'||state.step==='review'){await go(state.step);return;}
   if(state.productCode&&state.variantCode&&['format','scenes'].includes(state.step))await refreshQuote();
-  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if(!simulationMode&&!sessionStorage.getItem('libriV3IntroSeen')&&state.step==='event'&&!reduced){
-    intro();
-    window.setTimeout(()=>{
-      if(!sessionStorage.getItem('libriV3IntroSeen')){
-        sessionStorage.setItem('libriV3IntroSeen','1');
-        render();
-      }
-    },2300);
-  }else render();
+  render();
 }
 document.getElementById('v3-store-help')?.addEventListener('click',()=>{
  modalRoot.innerHTML='<div class="v3-modal-card" role="dialog" aria-modal="true" aria-labelledby="store-help-title" tabindex="-1"><h2 id="store-help-title">Como funciona a Libri</h2><ol class="v3-help-steps"><li><strong>Escolha o serviço.</strong> Veja os formatos e pacotes com os valores atuais.</li><li><strong>Monte seu pedido.</strong> Adicione apenas o que desejar e confira a previsão de entrega disponível.</li><li><strong>Confirme a contratação.</strong> Escolha Pix integral ou cartão integral e consulte as condições.</li><li><strong>Envie os dados.</strong> Após o pagamento confirmado, preencha o briefing na área do pedido. Para retrospectivas, envie os materiais pelo WhatsApp.</li><li><strong>Receba seu trabalho.</strong> A Libri prepara a arte personalizada e disponibiliza a entrega conforme o serviço contratado.</li></ol><details><summary>Quando recebo?</summary><p>Convites: conforme agenda. Ateliê e retrospectivas: mínimo de 15 dias corridos após pagamento, briefing e materiais necessários completos.</p></details><details><summary>Recebo produtos impressos?</summary><p>Não. Os serviços desta loja são digitais.</p></details><p><a href="https://www.instagram.com/libriconvites/" target="_blank" rel="noopener noreferrer">Tire suas dúvidas com a Libri no Instagram</a></p><button class="v3-btn v3-btn-secondary" data-action="close-modal">Voltar à loja</button></div>';modalRoot.hidden=false;modalRoot.querySelector('[role="dialog"]')?.focus();

@@ -22,11 +22,11 @@ import {
 
 import {
   renderProduction,
-} from './admin-v2-production.js?v=149';
+} from './admin-v2-production.js?v=154';
 
 import {
   openOrder,
-} from './admin-v2-order.js?v=20261124-admin-v3-83&detail=143';
+} from './admin-v2-order.js?v=20261124-admin-v3-83&detail=154';
 
 import {
   renderAgenda,
@@ -167,10 +167,10 @@ async function renderCurrent() {
   loading();
 
   const open =
-    async (code) =>
+    async (code,initialView={}) =>
       openOrder(
         code,
-        renderCurrent,
+        renderCurrent,initialView,
       );
 
   if (

@@ -14,11 +14,11 @@ import { initAdminFeatureFinder } from './admin-v2-find.js?v=20261124-admin-v3-8
 import {
   ensureAuth,
   logout,
-} from './admin-v2-auth.js?v=147';
+} from './admin-v2-auth.js?v=150';
 
 import {
   renderCentral,
-} from './admin-v2-central.js?v=20261209-admin-v3-147';
+} from './admin-v2-central.js?v=150';
 
 import {
   renderProduction,

@@ -4,6 +4,7 @@ import {
   empty,
   esc,
   money,
+  modal,
   setViewMeta,
   showToast,
   statusClass,
@@ -195,6 +196,10 @@ export async function renderCentral(openOrder,{ordersOnly=false}={}) {
   for(const item of newOrders)addToday(item,item.nextAction||'Iniciar produção',item.deliveryWindow?.end||'',2);
   for(const item of active.filter(x=>x.deliveryWindow?.end&&x.deliveryWindow.end<=c.today))addToday(item,(item.productName||'Serviço')+' · entrega '+dateBr(item.deliveryWindow.end),item.deliveryWindow.end,1);
   for(const item of (c.workload?.orders||[]).filter(x=>x.end&&x.end<=c.today))addToday(item,'Entrega '+dateBr(item.end),item.end,1);
+  let followups=[];let followupsUnavailable=false;try{followups=(await api('/api/admin/v2/followups')).followups||[];}catch{followupsUnavailable=true;}
+  for(const item of followups.filter(x=>x.nextContactDay&&x.nextContactDay<=c.today))addToday(item,'Retorno: '+(item.purpose||'Conferir contato'),item.nextContactDay,2);
+  const followupByCode=new Map(followups.map(x=>[x.code,x]));
+  const followupAction=item=>{const f=followupByCode.get(item.code);return '<div class="followup-line"><small>'+(f?.lastContactAt?'Último contato: '+esc(dateBr(f.lastContactAt.slice(0,10))):'Sem contato registrado')+(f?.nextContactDay?' · Retorno '+esc(dateBr(f.nextContactDay)):'')+'</small><button type="button" class="btn btn-ghost btn-small" data-followup="'+esc(item.code)+'">Registrar contato / retorno</button></div>';};
   const todayItems=[...todayMap.values()].sort((a,b)=>a.priority===0&&b.priority!==0?-1:b.priority===0&&a.priority!==0?1:(a.due||'9999').localeCompare(b.due||'9999')||a.priority-b.priority||a.code.localeCompare(b.code)).map(x=>({...x,attentionReason:[...x.reasons,...(x.due?['Prazo '+dateBr(x.due)]:[])].join(' · '),statusLabel:x.statusLabel||'Entrega a conferir'}));
   viewRoot.innerHTML = `
     ${!ordersOnly?`<section class="admin-hero" aria-label="Resumo executivo"><div class="admin-hero-copy"><span class="hero-kicker">LIBRI / ESTÚDIO EM MOVIMENTO</span><h2>Seu dia, em ordem.</h2><p>${esc(dateBr(c.today))} · Visão da operação</p></div><div class="hero-revenue"><small>Recebido neste mês</small><strong>${money(c.finance.cashCents)}</strong><span>Vendas: ${money(c.finance.salesCents)} · A receber: ${money(c.finance.receivableCents)}</span></div><img class="hero-emblem" src="/images/libri-emblem.png" alt=""></section>`:''}
@@ -218,7 +223,7 @@ export async function renderCentral(openOrder,{ordersOnly=false}={}) {
       <div class="list">
         ${
           todayItems.length
-            ? todayItems.map(attentionRow).join('')
+            ? todayItems.map(item=>attentionRow(item)+followupAction(item)).join('')
             : empty('Nenhuma pendência prioritária agora.')
         }
       </div>
@@ -317,7 +322,7 @@ export async function renderCentral(openOrder,{ordersOnly=false}={}) {
             </div>
           </details>` : ''}
       </section>
-      <details class="card" id="central-recovery" open><summary>Recuperar vendas (${(c.modularQueues?.recoverable||[]).length})</summary><p class="muted">Pedidos da loja sem pagamento confirmado e sem atividade recente. Confira cada pedido antes de iniciar contato. Jornadas anônimas não aparecem nesta lista.</p><div class="list">${(c.modularQueues?.recoverable||[]).map(item=>`<button type="button" class="row-card" data-open-order="${esc(item.code)}"><strong>${esc(item.code)} · ${esc(item.customerName)}</strong><small>Abrir pedido e revisar mensagem de retomada</small></button>`).join('')||empty('Nenhuma oportunidade identificada.')}</div></details>
+      <details class="card" id="central-recovery" open><summary>Recuperar vendas (${(c.modularQueues?.recoverable||[]).length})</summary><p class="muted">Pedidos da loja sem pagamento confirmado e sem atividade recente. Confira cada pedido antes de iniciar contato. Jornadas anônimas não aparecem nesta lista.</p><div class="list">${(c.modularQueues?.recoverable||[]).map(item=>`<button type="button" class="row-card" data-open-order="${esc(item.code)}"><strong>${esc(item.code)} · ${esc(item.customerName)}</strong><small>Abrir pedido e revisar mensagem de retomada</small></button>${followupAction(item)}`).join('')||empty('Nenhuma oportunidade identificada.')}</div></details>
     <section class="card" id="central-payments">
         <div class="section-title">
           <h2>Pagamentos pendentes</h2>
@@ -343,7 +348,7 @@ export async function renderCentral(openOrder,{ordersOnly=false}={}) {
                       • ${esc(item.paymentMethod || '')}
                       • ${esc(item.statusLabel||'Aguardando pagamento')} · ${money(item.dueCents)}
                     </small>
-                  </button>
+                  </button>${followupAction(item)}
                 `,
               ).join('')
               : empty('Nenhum pagamento pendente.')
@@ -667,6 +672,11 @@ export async function renderCentral(openOrder,{ordersOnly=false}={}) {
   });
 
   if(ordersOnly)void runOrderSearch();
+  if(followupsUnavailable)showToast('Não foi possível consultar os retornos registrados.');
+  viewRoot.querySelectorAll('[data-followup]').forEach(button=>button.addEventListener('click',()=>{
+    const code=button.dataset.followup,f=followupByCode.get(code);const close=modal('Retorno · '+code,'<p>Registre o contato somente se você realmente falou com a cliente.</p><label>Motivo <input id="followupPurpose" class="input" maxlength="120" value="'+esc(f?.purpose||'')+'"></label><label>Próximo retorno <input id="followupDay" class="input" type="date" min="'+esc(c.today)+'" value="'+esc(f?.nextContactDay&&f.nextContactDay>=c.today?f.nextContactDay:'')+'"></label><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px"><button type="button" class="btn btn-primary" data-followup-action="contacted">Contato realizado</button><button type="button" class="btn btn-secondary" data-followup-action="schedule">Agendar retorno</button><button type="button" class="btn btn-ghost" data-followup-action="clear">Limpar retorno</button></div>',{width:'480px'});
+    document.querySelectorAll('[data-followup-action]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{await api('/api/admin/v2/orders/'+encodeURIComponent(code)+'/followup',{method:'POST',body:JSON.stringify({action:b.dataset.followupAction,purpose:document.getElementById('followupPurpose').value,nextContactDay:b.dataset.followupAction==='clear'?'':document.getElementById('followupDay').value})});close();showToast('Retorno registrado.');await renderCentral(openOrder,{ordersOnly});}catch(e){showToast(e.message);b.disabled=false;}});
+  }));
 
   viewRoot
     .querySelectorAll('[data-open-order]')

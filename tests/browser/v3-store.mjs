@@ -88,8 +88,8 @@ const server=createServer(async(req,res)=>{
    else if(url.pathname==='/api/admin/v2/auth/status'&&req.method==='GET')result=Response.json({ok:true,auth:{authenticated:true}});
    // Test-only authentication fixture, never in the Worker. Restrict local
    // administrative access to read-only central, notifications and fixture.
-   else if(req.method==='GET'&&['/api/admin/v2/central','/api/admin/v2/production','/api/admin/v2/orders/search'].includes(url.pathname))result=await handleAdminV2CoreApi(request,readEnv,url);
-   else if(req.method==='GET'&&['/api/admin/v2/store-config','/api/admin/v2/store-config/v3/retrospectives'].includes(url.pathname))result=await handleAdminStoreConfigV2Api(request,readEnv,url);
+   else if(req.method==='GET'&&['/api/admin/v2/central','/api/admin/v2/production','/api/admin/v2/orders/search','/api/admin/v2/followups'].includes(url.pathname))result=await handleAdminV2CoreApi(request,readEnv,url);
+   else if(req.method==='GET'&&['/api/admin/v2/store-config','/api/admin/v2/store-config/v3/retrospectives','/api/admin/v2/store-config/history'].includes(url.pathname))result=await handleAdminStoreConfigV2Api(request,readEnv,url);
    else if(req.method==='GET'&&url.pathname==='/api/admin/v2/finance')result=await handleAdminFinanceV2Api(request,readEnv,url);
    else if(req.method==='GET'&&['/api/admin/v2/agenda','/api/admin/v2/agenda/cascade'].includes(url.pathname))result=await handleAdminAgendaV2Api(request,readEnv,url);
    else if(req.method==='GET'&&url.pathname==='/api/admin/v2/orders/v3/manual/catalog')result=await handleAdminBriefingV3Api(request,readEnv,url);
@@ -184,10 +184,21 @@ try{
  await staleContext.addInitScript(()=>{localStorage.setItem('libriPrivacyV1','deny');localStorage.setItem('libriV3Draft',JSON.stringify({step:'cart',eventType:'wedding',cartItems:[]}));sessionStorage.setItem('libriV3WelcomeSeen','1');});
  await staleContext.route('**/*',route=>route.request().url().startsWith(origin+'/')?route.continue():route.abort());
  const stalePage=await staleContext.newPage();await stalePage.goto(origin+'/loja');
- await stalePage.locator('[data-action="event"]').first().waitFor();assert.equal(await stalePage.locator('.v3-stage-cart').count(),0);
+ await stalePage.locator('.libri-showcase').waitFor();await click(stalePage,'welcome-skip');await stalePage.locator('[data-action="event"]').first().waitFor();assert.equal(await stalePage.locator('.v3-stage-cart').count(),0);
  await stalePage.locator('#v3-store-help').click();await stalePage.locator('#store-help-title').waitFor();await click(stalePage,'close-modal');
  await click(stalePage,'event','wedding');assert.match(await stalePage.locator('[data-action="creation"][data-value="invitation"]').innerText(),/A partir de/);
  await staleContext.close();
+ const catalogue=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
+ await catalogue.addInitScript(()=>localStorage.setItem('libriPrivacyV1','deny'));
+ await catalogue.route('**/*',route=>route.request().url().startsWith(origin+'/')?route.continue():route.abort());
+ const cataloguePage=await catalogue.newPage();cataloguePage.on('pageerror',e=>errors.push(e.message));
+ await cataloguePage.goto(origin+'/loja');await click(cataloguePage,'showcase-browse','invitation');
+ await cataloguePage.locator('.libri-product-card').first().waitFor();assert.ok(await cataloguePage.locator('.libri-product-card').count()>=7);
+ await cataloguePage.screenshot({path:'artifacts/v3-browser/catalogue-editorial-mobile.png',fullPage:true});
+ await click(cataloguePage,'showcase-model','interactive_essential');await click(cataloguePage,'event','birthday');
+ await cataloguePage.locator('[data-action="guided-finish"]').waitFor();await click(cataloguePage,'guided-finish');
+ await cataloguePage.locator('[data-action="added-view"]').waitFor();assert.equal(await cataloguePage.locator('[data-action="dismiss-offer"]').count(),0);
+ await catalogue.close();
  const loadContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
  await loadContext.addInitScript(()=>localStorage.setItem('libriPrivacyV1','deny'));
  const loadPage=await loadContext.newPage();

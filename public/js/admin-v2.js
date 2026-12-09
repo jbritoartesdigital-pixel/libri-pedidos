@@ -9,7 +9,7 @@ import {
 } from './admin-v2-core.js';
 
 import { initAdminDiagnostics } from './admin-v2-diagnostics.js';
-import { initAdminFeatureFinder } from './admin-v2-find.js?v=20261124-admin-v3-86';
+import { initAdminFeatureFinder } from './admin-v2-find.js?v=153';
 
 import {
   ensureAuth,

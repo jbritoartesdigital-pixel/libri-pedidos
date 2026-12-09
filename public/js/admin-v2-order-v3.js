@@ -1,3 +1,4 @@
+import {buildDeliveryMessage} from './admin-v3-delivery-message.js';
 import {customerMessageSuggestions} from './admin-v3-customer-messages.js';
 import {v3FieldHtml} from './client-v2-area-v3.js?v=129';
 import {buildV3ModuleSchema} from './briefing-schema-v3.v119.js?v=127';
@@ -54,27 +55,9 @@ export async function openV3AdminOrder(code,initial,onChanged){
  return suggestions.length?'<details class="card"><summary>Respostas sugeridas e pós-venda</summary>'+suggestions.map(m=>'<p>'+esc(m.message)+'</p><a class="btn btn-secondary" href="'+esc(m.url)+'" target="_blank" rel="noopener noreferrer">'+esc(m.label)+'</a>').join('')+'<small>Revise no WhatsApp antes de enviar. Nenhum envio automático.</small></details>':'';
  }
  function unifiedDeliveryHtml(){
- const done=brief.services.filter(s=>s.delivery?.delivered);
+ const message=buildDeliveryMessage(brief);if(!message)return '';
  const phone=String(brief.customer?.whatsapp||'').replace(/\D/g,'');
- if(!done.length||!/^\d{10,15}$/.test(phone))return '';
- // Resolve the public private-token URL only from the existing server-built delivery action.
- let areaUrl='';
- for(const s of done){
-  try{const u=new URL(s.whatsappActions?.find(x=>x.kind==='delivery')?.url||'');if(u.origin!=='https://wa.me')continue;
-   const match=(u.searchParams.get('text')||'').match(/https:\/\/pedidos\.libriconvites\.com\.br\/meu-pedido\/ord_[a-f0-9]{36}\b/);
-   if(match){areaUrl=match[0];break;}}catch{}
- }
- const lines=['Oi, '+String(brief.customer?.name||'').trim().split(/\s+/)[0]+'!','',done.length===brief.services.length?'Seu pedido está concluído!':'Estes serviços do seu pedido já foram entregues:'];
- for(const s of done){
-  const d=s.delivery;lines.push('','• '+s.productName);
-  if(d.interactiveUrl)lines.push(d.interactiveUrl);
-  if(d.externalUrl)lines.push(d.externalUrl);
-  if(d.externalChannel==='whatsapp')lines.push('Arquivo enviado nesta conversa.');
-  if(d.downloadAvailable&&d.downloadUntil&&(d.files?.some(f=>f.available)||d.externalUrl))lines.push('Download até '+dateBr(d.downloadUntil.slice(0,10))+'.');
- }
- // Never send the administrative route to the customer.
- if(areaUrl)lines.push('','Área do pedido: '+areaUrl);lines.push('','Obrigada por escolher a Libri!');
- return '<a class="btn btn-primary" target="_blank" rel="noopener noreferrer" href="https://wa.me/'+esc(phone)+'?text='+esc(encodeURIComponent(lines.join('\n')))+'">Preparar mensagem de entrega</a><small>Confira e envie pelo WhatsApp. O link não registra envio.</small>';
+ return '<details class="libri-message-panel"><summary><strong>Mensagem de entrega</strong><small> · pronta para personalizar</small></summary><textarea class="input" aria-label="Mensagem de entrega" data-delivery-message rows="10">'+esc(message)+'</textarea><div class="libri-message-actions"><button type="button" class="btn btn-secondary" data-v3-admin="copy-delivery-message">Copiar</button>'+(/^\d{10,15}$/.test(phone)?'<button type="button" class="btn btn-primary" data-v3-admin="send-delivery-message">Abrir WhatsApp</button>':'')+'</div><small>Revise o texto e os arquivos antes de enviar.</small></details>';
  }
  function deliveryHtml(s){
  const d=s.delivery;if(!d||!['in_production','approved','delivered'].includes(s.productionStatus))return '';
@@ -245,6 +228,12 @@ export async function openV3AdminOrder(code,initial,onChanged){
  host.addEventListener('click',async e=>{
  const tab=e.target.closest('[data-v3-admin-tab]');if(tab&&!busy){selectTab(tab.dataset.v3AdminTab);return;}const b=e.target.closest('[data-v3-admin]');if(!b||busy)return;
  const action=b.dataset.v3Admin,family=b.dataset.family;
+ if(action==='copy-delivery-message'||action==='send-delivery-message'){
+ const message=host.querySelector('[data-delivery-message]')?.value.trim()||'';if(!message){showToast('Escreva a mensagem antes de continuar.');return;}
+ if(action==='copy-delivery-message'){try{await copyText(message);showToast('Mensagem copiada.');}catch(err){showToast(err.message);}return;}
+ const phone=String(brief.customer?.whatsapp||'').replace(/\D/g,'');if(/^\d{10,15}$/.test(phone))window.open('https://wa.me/'+phone+'?text='+encodeURIComponent(message),'_blank','noopener,noreferrer');return;
+ }
+
  if(action==='create-referral'){
  const discountType=host.querySelector('[data-referral-type]')?.value,discountValue=Number(host.querySelector('[data-referral-value]')?.value),maxUses=Number(host.querySelector('[data-referral-uses]')?.value);
  if(!Number.isSafeInteger(discountValue)||discountValue<1||!Number.isSafeInteger(maxUses)||maxUses<1){showToast('Informe o desconto e o limite de usos.');return;}

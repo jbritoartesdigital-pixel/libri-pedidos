@@ -1,0 +1,6 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {buildDeliveryMessage} from '../public/js/admin-v3-delivery-message.js';
+test('delivery message includes actual links and instructions without premature delivery',()=>{
+ const token='ord_'+'a'.repeat(36),area='https://pedidos.libriconvites.com.br/meu-pedido/'+token;
+ const brief={customer:{name:'Ana Maria'},event:{honoreeName:'Clara'},services:[{family:'convite',productName:'Convite digital',delivery:{delivered:true,interactiveUrl:'https://example.com/convite'},whatsappActions:[{kind:'delivery',url:'https://wa.me/5561999999999?text='+encodeURIComponent(area)}]},{family:'retrospectiva',productName:'Retrospectiva',delivery:{delivered:false,externalUrl:'https://example.com/privado'}}]};
+ const m=buildDeliveryMessage(brief);assert.match(m,/Oi, Ana/);assert.match(m,/parte do seu pedido/);assert.ok(m.includes(area));assert.ok(m.includes('https://example.com/convite'));assert.doesNotMatch(m,/privado|Retrospectiva|pedido está prontinho/);
+});

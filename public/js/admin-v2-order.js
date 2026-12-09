@@ -590,15 +590,17 @@ async function writeClipboard(value) {
 }
 
 export async function openOrder(code, onChanged = null, initialView = {}) {
+  const closeLoading=openOrderDrawer(code,'<div class="admin-loading" role="status" id="orderLoading"><strong>Carregando ficha…</strong><span class="admin-loading-line" aria-hidden="true"></span></div>');
+  const marker=document.getElementById('orderLoading');
   try {
     const v3=await api('/api/admin/v2/orders/'+encodeURIComponent(code)+'/v3/briefing');
+    if(!marker?.isConnected)return;
     if(v3.briefing)return openV3AdminOrder(code,v3.briefing,onChanged,initialView);
     throw new Error('Não foi possível identificar o pedido.');
-  }catch(error){if(error.status!==404)throw error;}
-  const data =
-    await api(
-      `/api/admin/v2/orders/${code}`,
-    );
+  }catch(error){if(!marker?.isConnected)return;if(error.status!==404){closeLoading();throw error;}}
+  let data;
+  try{data=await api(`/api/admin/v2/orders/${encodeURIComponent(code)}`);}catch(error){if(!marker?.isConnected)return;closeLoading();throw error;}
+  if(!marker?.isConnected)return;
 
   let detail =
     data.detail;

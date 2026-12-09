@@ -1,0 +1,25 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {database} from './helpers.mjs';
+import {loadAdminStorefront,loadPublicStorefront,saveStorefrontDraft,publishStorefront} from '../src/lib/v3-storefront-settings.js';
+test('storefront draft is private until explicit publish; authorization, stale revision and public data minimization',async()=>{
+ const db=database();
+ const before=await loadPublicStorefront(db), initial=await loadAdminStorefront(db);
+ const draft={...initial.draft,headline:'Teste de vitrine',testimonials:[{name:'Cliente teste',quote:'Texto sintético',service:'Convite',source:'Registro interno sintético',authorized:false,visible:false}]};
+ await assert.rejects(saveStorefrontDraft(db,{data:{...draft,heroGalleryId:999999},revision:null}),/capa infantil/);
+ await assert.rejects(saveStorefrontDraft(db,{data:{...draft,testimonials:[{...draft.testimonials[0],visible:true}]},revision:null}),/autorização/);
+ const saved=await saveStorefrontDraft(db,{data:draft,revision:null});
+ assert.deepEqual(await loadPublicStorefront(db),before);
+ assert.equal(saved.preview.testimonials.length,0);
+ await assert.rejects(saveStorefrontDraft(db,{data:draft,revision:null}),/desatualizado/);
+ await assert.rejects(publishStorefront(db,{revision:saved.revision,confirmed:false}),/confirme/);
+ await publishStorefront(db,{revision:saved.revision,confirmed:true});
+ assert.equal((await loadPublicStorefront(db)).headline,'Teste de vitrine');
+ assert.equal((await loadPublicStorefront(db)).testimonials.length,0);
+ const next=await saveStorefrontDraft(db,{revision:saved.revision,data:{...draft,testimonials:[{...draft.testimonials[0],visible:true,authorized:true}]}});
+ assert.deepEqual(next.preview.testimonials,[{name:'Cliente teste',quote:'Texto sintético',service:'Convite'}]);
+ assert.equal((await loadPublicStorefront(db)).testimonials.length,0);
+ await publishStorefront(db,{revision:next.revision,confirmed:true});
+ assert.deepEqual((await loadPublicStorefront(db)).testimonials,next.preview.testimonials);
+ assert.equal(JSON.stringify(await loadPublicStorefront(db)).includes('Registro interno'),false);
+});

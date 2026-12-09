@@ -728,11 +728,11 @@ async function shopEventChosen(value,subtype=''){
  if(state.eventType!==value||state.eventSubtype!==subtype){state.eventType=value;state.eventSubtype=subtype;state.productCode='';state.variantCode='';state.addonCodes=[];state.ateliePackage='';quote=null;liveQuoteKey='';}
  save();if(!simulationMode)trackStoreStage('servico');
  if(EVENT_SUBTYPES[value]&&!subtype){shopNavigate('subtype');return;}
- if(shopEntry){const entry=shopEntry;shopEntry='';state.entryProductCode='';state.entryViewExamples=false;await openShopDetail(entry);return;}
+ if(shopEntry){const entry=shopEntry;shopEntry='';state.entryProductCode='';const show=state.entryViewExamples;state.entryViewExamples=false;await openShopDetail(entry);if(show){await shopGallery(state.eventType);await loadShopArt(shopRenderRevision);const examples=root.querySelector('.shop-examples details');if(examples){examples.open=true;examples.scrollIntoView({block:'start'});}}return;}
  shopNavigate('catalog');
 }
 async function handleShopAction(action,value){
- if(action==='shop-bag'){if(state.cartItems.length){shopView='';setShopMode(false);await openCart();}else{shopError='Sua sacola está vazia.';shopNavigate('home');}return true;}
+ if(action==='shop-bag'){if(state.cartItems.length){shopView='';setShopMode(false);await openCart();}else{shopNavigate('home');root.querySelector('.shop-shell')?.insertAdjacentHTML('afterbegin','<p class="shop-empty-bag" role="status">Sua sacola está vazia. Explore nossas coleções.</p>');}return true;}
  if(action==='shop-home'){shopEntry='';shopFamily='';shopNavigate('home');return true;}
  if(action==='shop-family'){if(!['invitation','identity','retrospective'].includes(value))return true;shopFamily=value;shopEntry='';if(state.cartItems.length&&state.eventType)shopNavigate('catalog');else shopNavigate('events');return true;}
  if(action==='shop-events'){shopNavigate('events');return true;}
@@ -1054,6 +1054,7 @@ async function handleStoreClick(event) {
       const item=state.cartItems[Number(value)];if(!item)return;
       cartEventDate=root.querySelector('#v3CartEventDate')?.value||cartEventDate;
       const family=cartFamily(item.productCode);state.creation=family;
+      if(!legacyCommercial){shopFamily=family;shopCode=family==='identity'?item.productCode.replace(/^atelie_/,''):family==='retrospective'?retrosPackages.find(p=>p.productCode===item.productCode)?.code:item.productCode;if(!shopCode)return;await openShopDetail(shopCode);if(family==='invitation'){state.variantCode=item.variantCode;state.addonCodes=[...item.addonCodes];await refreshQuote();renderShop();}return;}
       if(family==='invitation'){state.productCode=item.productCode;state.variantCode=item.variantCode;state.intent=SCENE_PRODUCTS.has(item.productCode)?'story':'simple';state.addonCodes=[...item.addonCodes];state.addonQuestion=0;state.offerFinished=true;state.dismissed=[];await go('review');}
       else if(family==='identity'){state.ateliePackage=item.productCode.replace(/^atelie_/,'');await go('atelie-detail');}
       else await go('unready');

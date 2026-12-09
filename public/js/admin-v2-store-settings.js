@@ -542,7 +542,7 @@ export function renderStoreGallery(
   panel.innerHTML = `
     <section class="settings-card">
       <div class="section-title">
-        <h2>Galeria de exemplos</h2>
+        <h2>Galeria e capas da vitrine</h2>
         <span class="status">${(config.gallery || []).length}</span>
       </div>
 
@@ -860,7 +860,7 @@ export function renderStoreGallery(
                     </div>
 
                     <div class="field">
-                      <label for="editGallerySort">Ordem</label>
+                      <label for="editGallerySort">Prioridade na vitrine</label><small>Entre os exemplos com autorização registrada, a menor ordem aparece como capa do formato para este evento.</small>
                       <input id="editGallerySort" class="input" type="number" value="${esc(item.sortOrder || 0)}">
                     </div>
 

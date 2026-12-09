@@ -20,7 +20,7 @@ import {
   renderStoreTerms,
   renderStoreContracts,
   renderStoreGallery,
-} from './admin-v2-store-settings.js?v=155';
+} from './admin-v2-store-settings.js?v=156';
 
 import {
   renderStoreCombos,

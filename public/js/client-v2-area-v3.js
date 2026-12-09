@@ -8,6 +8,11 @@ const briefingLabels={locked:'Aguardando pagamento',available:'Aguardando preenc
 const productionLabels={pending:'Aguardando briefing',ready:'Pronto para produção',in_production:'Em produção',waiting_customer:'Aguardando sua resposta',adjustments:'Em ajustes',approved:'Aprovado',delivered:'Entregue',cancelled:'Cancelado'};
 function safeWhatsApp(value){try{const u=new URL(value);return u.protocol==='https:'&&u.hostname==='wa.me'?u.href:null;}catch{return null;}}
 function safePayment(value){try{const u=new URL(value);return u.protocol==='https:'&&/(^|\.)mercadopago\.com(\.br)?$/.test(u.hostname)?u.href:null;}catch{return null;}}
+export function renderReferralCard(area){
+ const r=area.referral;if(!r||area.locked||area.cancellation||!/^IND-[A-Z0-9]+$/.test(r.code||''))return '';
+ const benefit=r.discountType==='percent'?r.discountValue+'%':money(r.discountValue);
+ return '<section class="card v3-client-service"><h3>Indique a Libri 💕</h3><p>Compartilhe seu código com uma amiga. Ela recebe '+esc(benefit)+' de desconto nas condições do cupom.</p><p><strong style="letter-spacing:.06em;overflow-wrap:anywhere">'+esc(r.code)+'</strong></p><button type="button" class="btn secondary" data-copy-referral>Copiar código</button></section>';
+}
 export function renderMomentsUpgrades(area){
   if(area.locked||area.cancellation)return '';
   if((area.supplements||[]).some(x=>x.kind==='moments_upgrade'&&['offered','accepted','payment_pending','review'].includes(x.status)))return '';
@@ -162,7 +167,7 @@ export async function startV3CustomerArea(root,{token,initial,api}){
   function deliveredSummary(){
     return '<header class="v3-client-header"><span class="v3-client-kicker">'+esc(area.orderCode)+'</span><h1>Seu pedido está pronto! 💛</h1><p>'+esc(area.event.honoreeName)+' · '+day(area.event.date)+'</p></header>'+
     area.services.map(s=>'<section class="card v3-client-service"><h3>'+esc(s.productName)+'</h3>'+deliveryHtml(s)+'<details style="margin-top:16px"><summary>O que você contratou</summary><p>'+esc(s.variantName||'')+'</p>'+ (s.extras||[]).map(x=>'<p>'+esc(x.quantity)+' × '+esc(x.name)+'</p>').join('')+'<p>Valor: '+money(s.totalCents)+'</p><p>Entregue em '+day(s.delivery.deliveredAt.slice(0,10))+'</p></details></section>').join('')+
-    renderMomentsUpgrades(area)+'<section class="card"><a class="btn secondary" href="/pedido">Contratar novo serviço</a></section>';
+    renderReferralCard(area)+renderMomentsUpgrades(area)+'<section class="card"><a class="btn secondary" href="/pedido">Contratar novo serviço</a></section>';
   }
   function productionHtml(s){
     const p=s.progress;if(!p)return '';
@@ -264,7 +269,7 @@ export async function startV3CustomerArea(root,{token,initial,api}){
     root.innerHTML=clientHeader()+saveStatusHtml()+(active==='summary'?briefingHome():'')+completionNotice()+
       (error?'<p role="alert" class="card">'+esc(error)+'</p>':'')+(notice?'<p role="status" class="card">'+esc(notice)+'</p>':'')+
       (active==='contracts'?contractHtml():m?'<section class="card"><h2>'+esc(labels[m.module])+'</h2><p>'+(!m.editable?'Este briefing está disponível apenas para consulta.':'Preencha com calma. As próximas perguntas aparecem conforme suas escolhas.')+'</p><form id="v3-module-form">'+m.schema.sections.map(s=>'<section><h3>'+esc(s.title)+'</h3>'+(s.description?'<p>'+esc(s.description)+'</p>':'')+s.fields.map(f=>v3FieldHtml(f,m.data[f.key],{disabled:busy||!m.editable})).join('')+'</section>').join('')+
-        (m.editable?'<div class="v3-client-form-actions"><button type="submit" class="btn '+(m.module==='shared'?'secondary':'primary')+'" '+(busy?'disabled':'')+'>Salvar rascunho</button>'+(m.module==='shared'?'<button type="button" class="btn primary" data-v3-action="next-briefing" '+(busy?'disabled':'')+'>Salvar e continuar</button>':'')+'</div>':'')+'</form><p class="field-help">As respostas salvas ficam disponíveis quando você voltar.</p></section>'+renderV3Uploads(m,busy,uploadState?.module===m.module?uploadState:null)+renderV3Materials(m)+(m.editable&&m.module!=='shared'?'<section class="card"><button type="button" class="btn primary" data-v3-action="submit" '+(busy?'disabled':'')+'>Enviar dados definitivos</button></section>':''):summary()+renderMomentsUpgrades(area)+paymentHtml());
+        (m.editable?'<div class="v3-client-form-actions"><button type="submit" class="btn '+(m.module==='shared'?'secondary':'primary')+'" '+(busy?'disabled':'')+'>Salvar rascunho</button>'+(m.module==='shared'?'<button type="button" class="btn primary" data-v3-action="next-briefing" '+(busy?'disabled':'')+'>Salvar e continuar</button>':'')+'</div>':'')+'</form><p class="field-help">As respostas salvas ficam disponíveis quando você voltar.</p></section>'+renderV3Uploads(m,busy,uploadState?.module===m.module?uploadState:null)+renderV3Materials(m)+(m.editable&&m.module!=='shared'?'<section class="card"><button type="button" class="btn primary" data-v3-action="submit" '+(busy?'disabled':'')+'>Enviar dados definitivos</button></section>':''):summary()+renderReferralCard(area)+renderMomentsUpgrades(area)+paymentHtml());
     root.setAttribute('aria-busy',String(busy));
   }
   function collect(m){
@@ -412,6 +417,7 @@ export async function startV3CustomerArea(root,{token,initial,api}){
   });
   root.addEventListener('submit',e=>{if(e.target.id==='v3-module-form'){e.preventDefault();save();}});
   root.addEventListener('click',async e=>{
+    if(e.target.closest('[data-copy-referral]')){const b=e.target.closest('[data-copy-referral]');try{await navigator.clipboard.writeText(area.referral.code);b.textContent='Código copiado!';}catch{b.textContent='Selecione e copie o código acima';}return;}
     const tab=e.target.closest('[data-v3-tab]')?.dataset.v3Tab||e.target.closest('[data-v3-start]')?.dataset.v3Start;
     if(tab&&!busy&&!uploadStarting){
       active=tab;notice='';error='';render();window.scrollTo(0,0);void flushDrafts();if(tab==='contracts')void loadContracts();return;

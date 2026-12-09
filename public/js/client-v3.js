@@ -1,3 +1,4 @@
+import {shopDemos} from './client-v3-shop-demos.js?v=1';
 import {shopDeliveryHtml,bindShopDelivery} from './client-v3-shop-delivery.js?v=4';
 import {trackStoreStage,setJourneyName} from './store-funnel.js';
 import {mountStorePrivacy} from './store-privacy.js';
@@ -691,21 +692,26 @@ async function shopGallery(eventType){
  return shopGalleryCache.get(eventType);
 }
 async function loadShopArt(revision){
- const nodes=[...root.querySelectorAll('[data-shop-cover]')];const events=[...new Set([...nodes.map(n=>n.dataset.shopEvent||state.eventType),state.eventType].filter(Boolean))];const groups=new Map(await Promise.all(events.map(async event=>[event,await shopGallery(event)])));if(revision!==shopRenderRevision||!root.querySelector('[data-shop-view]'))return;const items=groups.get(activeShopEvent())||[];
+ const nodes=[...root.querySelectorAll('[data-shop-cover]')];const events=[...new Set([...nodes.map(n=>n.dataset.shopEvent||activeShopEvent()),activeShopEvent()].filter(Boolean))];const groups=new Map(await Promise.all(events.map(async event=>[event,await shopGallery(event)])));if(revision!==shopRenderRevision||!root.querySelector('[data-shop-view]'))return;const items=groups.get(activeShopEvent())||[];
  for(const node of nodes){
-   const group=groups.get(node.dataset.shopEvent||state.eventType)||[];const item=(node.dataset.shopGalleryId?group.find(x=>String(x.id)===node.dataset.shopGalleryId&&galleryThumbnail(x)):null)||group.find(x=>x.productCode===node.dataset.shopCover&&galleryThumbnail(x))||(node.closest('.shop-hero-art')?group.find(x=>x.productCode==='cinematic_interactive'&&galleryThumbnail(x)):null);if(!item)continue;
-   const img=document.createElement('img');img.alt='Exemplo autorizado de '+(item.themeLabel||'criação Libri');img.loading='lazy';
-   img.onload=()=>{if(node.isConnected&&revision===shopRenderRevision){const cap=document.createElement('span');cap.className='shop-art-label';cap.textContent='Exemplo Libri · '+(item.themeLabel||labelForEvent());node.replaceChildren(img,cap);}};img.src=galleryThumbnail(item);
+   const event=node.dataset.shopEvent||activeShopEvent(),format=node.dataset.shopCover,group=groups.get(event)||[];
+   const item=(node.dataset.shopGalleryId?group.find(x=>String(x.id)===node.dataset.shopGalleryId&&galleryThumbnail(x)):null)||group.find(x=>x.productCode===format&&galleryThumbnail(x))||(node.closest('.shop-hero-art')?group.find(x=>x.productCode==='cinematic_interactive'&&galleryThumbnail(x)):null);
+   const demo=shopDemos(event,format).find(x=>x.preview)||(node.closest('.shop-hero-art')?shopDemos(event,'cinematic_interactive').find(x=>x.preview):null);
+   const src=item?galleryThumbnail(item):demo?.preview;if(!src)continue;
+   const title=item?(item.themeLabel||labelForEvent()):demo.title;
+   const img=document.createElement('img');img.alt=(item?'Exemplo autorizado de ':'Modelo demonstrativo · ')+title;img.loading='lazy';img.decoding='async';
+   img.onload=()=>{if(node.isConnected&&revision===shopRenderRevision){const cap=document.createElement('span');cap.className='shop-art-label';cap.textContent=(item?'Exemplo Libri · ':'Modelo demonstrativo · ')+title;node.replaceChildren(img,cap);}};
+   img.src=src;
  }
  for(const node of root.querySelectorAll('[data-shop-examples]')){
-   const samples=items.filter(x=>x.productCode===node.dataset.shopExamples).slice(0,6);
-   if(!samples.length){
-     // The owner-authorized public Reel is a known example of this exact format and event.
-     // Honor editorial removal/replacement of its link; never use it for wedding or another format.
-     const levi=activeShopEvent()==='birthday'&&node.dataset.shopExamples==='cinematic_video'&&storefrontSettings.reelUrl==='https://www.instagram.com/reel/DgqmdHKuCq3/';
-     node.innerHTML=levi?'<section class="shop-real-example"><h2>Veja um convite real</h2><p>Uma aventura no Bosque dos Cem Acres · convite de primeiro aniversário em vídeo.</p><a class="shop-primary" href="'+clean(storefrontSettings.reelUrl)+'" target="_blank" rel="noopener noreferrer">Assistir à demonstração no Instagram</a></section>':'<p class="shop-example-note">Ainda não há exemplos reais publicados para esta celebração e formato. A capa é ilustrativa; sua criação será personalizada.</p>';continue;
-   }
-   node.innerHTML='<details open><summary>Veja o convite em ação</summary><div class="shop-example-gallery">'+samples.map(x=>{const media=/^\/api\/v2\/gallery\/\d+\/media$/.test(x.mediaPath||'')?x.mediaPath:'',preview=galleryThumbnail(x),url=/^https:\/\//i.test(x.externalUrl||'')?x.externalUrl:'';return '<article>'+(media&&x.mediaType==='video'?'<video controls playsinline preload="none" '+(preview?'poster="'+clean(preview)+'" ':'')+'src="'+clean(media)+'"></video>':preview?'<img src="'+clean(preview)+'" loading="lazy" alt="Exemplo da Libri">':'')+(x.themeLabel?'<strong>'+clean(x.themeLabel)+'</strong>':'')+(url?'<a href="'+clean(url)+'" target="_blank" rel="noopener noreferrer">Abrir demonstração</a>':'')+'</article>';}).join('')+'</div></details>';
+   const format=node.dataset.shopExamples,event=activeShopEvent(),samples=items.filter(x=>x.productCode===format).slice(0,6),demos=shopDemos(event,format);
+   const levi=event==='birthday'&&format==='cinematic_video'&&storefrontSettings.reelUrl==='https://www.instagram.com/reel/DgqmdHKuCq3/';
+   const real=samples.map(x=>{const media=/^\/api\/v2\/gallery\/\d+\/media$/.test(x.mediaPath||'')?x.mediaPath:'',preview=galleryThumbnail(x),url=/^https:\/\//i.test(x.externalUrl||'')?x.externalUrl:'';return '<article>'+(media&&x.mediaType==='video'?'<video controls playsinline preload="none" '+(preview?'poster="'+clean(preview)+'" ':'')+'src="'+clean(media)+'"></video>':preview?'<img src="'+clean(preview)+'" loading="lazy" alt="Exemplo da Libri">':'')+(x.themeLabel?'<strong>'+clean(x.themeLabel)+'</strong>':'')+(url?'<a href="'+clean(url)+'" target="_blank" rel="noopener noreferrer">Abrir demonstração</a>':'')+'</article>';}).join('');
+   const models=demos.map(x=>'<article class="shop-demo-card">'+(x.preview?'<img src="'+clean(x.preview)+'" loading="lazy" decoding="async" alt="'+clean(x.title)+'">':'')+'<small>'+(x.type==='demo'?'Modelo demonstrativo':'Vídeo do portfólio público')+'</small><strong>'+clean(x.title)+'</strong><a href="'+clean(x.url)+'" target="_blank" rel="noopener noreferrer">'+(x.type==='demo'?'Abrir convite demonstrativo':'Assistir ao exemplo no Instagram')+'</a></article>').join('');
+   const reel=levi?'<article class="shop-demo-card"><small>Trabalho real</small><strong>Uma aventura no Bosque dos Cem Acres</strong><a href="'+clean(storefrontSettings.reelUrl)+'" target="_blank" rel="noopener noreferrer">Assistir ao convite no Instagram</a></article>':'';
+   if(!real&&!models&&!reel){node.innerHTML='<p class="shop-example-note">Ainda não há exemplos publicados para esta celebração e formato. A capa é ilustrativa; sua criação será personalizada.</p>';continue;}
+   node.innerHTML='<details open><summary>Veja o convite em ação</summary><div class="shop-example-gallery">'+real+models+reel+'</div></details>';
+   node.querySelectorAll('.shop-demo-card img').forEach(img=>{img.addEventListener('error',()=>img.remove(),{once:true});if(img.complete&&!img.naturalWidth)img.remove();});
  }
 }
 function shopConfig(){

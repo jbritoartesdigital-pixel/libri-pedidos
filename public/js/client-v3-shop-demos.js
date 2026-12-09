@@ -9,8 +9,7 @@ const demos=Object.freeze([
  demo('modelo-safari','Safari · História longa','cinematic_interactive','birthday','imagens/final.png'),
  demo('modelo-branca-de-neve','Branca de Neve · História curta','cinematic_interactive','birthday','imagens/final.png'),
  demo('modelo-cerejinha','Cerejinha · História longa','cinematic_interactive','birthday','imagens/final.png'),
- demo('demo-clara-e-henrique','Clara & Henrique · Convite de casamento com rolagem','infinite','wedding','assets/couple-poster.jpg'),
- Object.freeze({title:'Casamento em livro · Apresentação em vídeo',format:'book',event:'wedding',url:'https://www.instagram.com/reel/DgWGwLmuyL4/',preview:'',type:'reel'})
+ demo('demo-clara-e-henrique','Clara & Henrique · Convite de casamento com rolagem','infinite','wedding','assets/couple-poster.jpg')
 ]);
 export const shopPublicDemos=demos;
 export const shopDemos=(event,format)=>demos.filter(x=>x.event===event&&x.format===format);

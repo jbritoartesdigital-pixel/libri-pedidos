@@ -38,6 +38,16 @@ import {
 } from '../lib/v2-mercadopago.js';
 
 // Only the public business contact is exposed, never other Admin settings.
+// Expose only explicitly configured business contact fields, never address or CPF.
+async function publicStoreContact(db) {
+  const rows=await db.prepare("SELECT key,value FROM v2_settings WHERE key IN ('company_email','company_city','company_state','company_document','company_business_hours')").all();
+  const s=Object.fromEntries((rows.results||[]).map(x=>[x.key,String(x.value||'').trim()]));
+  const email=/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(s.company_email||'')?s.company_email.slice(0,160):'';
+  const doc=(s.company_document||'').replace(/\D/g,'');
+  const cnpj=doc.length===14?doc.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/,'$1.$2.$3/$4-$5'):'';
+  return {email,city:(s.company_city||'').slice(0,80),state:(s.company_state||'').slice(0,40),hours:(s.company_business_hours||'').slice(0,120),cnpj};
+}
+
 async function publicStoreWhatsapp(db) {
   const row = await db.prepare("SELECT value FROM v2_settings WHERE key='libri_whatsapp' LIMIT 1").first();
   const phone = String(row?.value || '').replace(/\D/g, '');
@@ -532,6 +542,7 @@ export async function handlePublicV2Api(
       catalog: restrictPublicMomentsCatalog(catalog),
       storeWhatsapp: await publicStoreWhatsapp(env.DB),
       storefront: await loadPublicStorefront(env.DB),
+      storeContact: await publicStoreContact(env.DB),
     });
   }
 

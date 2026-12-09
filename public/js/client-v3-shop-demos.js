@@ -1,15 +1,15 @@
 // Explicitly public, brand-owned demonstration routes from libri-convites-html.
 const origin='https://libriconvites.com.br';
-const demo=(slug,title,format,event,preview='imagens/preview-otimizada.jpg',video='')=>Object.freeze({title,format,event,url:origin+'/'+slug+'/',preview:origin+'/'+slug+'/'+preview,type:'demo',video});
+const demo=(slug,title,format,event,preview='imagens/preview-otimizada.jpg',video='')=>Object.freeze({title,format,event,url:origin+'/'+slug+'/',preview:preview.startsWith('/')?preview:origin+'/'+slug+'/'+preview,type:'demo',video});
 const demos=Object.freeze([
- demo('modelo-frozen-essencial','Frozen · Essencial','interactive_essential','birthday','imagens/final.jpg'),
- demo('modelo-frozen-gif','Frozen · GIF','interactive_gif','birthday','imagens/final.jpg','https://midia.libriconvites.com.br/demo-helena-frozen/loop.mp4'),
- demo('modelo-frozen-animado','Frozen · Abertura animada','interactive_animated','birthday','imagens/final.jpg'),
- demo('modelo-carros','Carros · História curta','cinematic_interactive','birthday','imagens/final.jpg','https://midia.libriconvites.com.br/modelo-carros/abertura.mp4?v=1'),
+ demo('modelo-frozen-essencial','Frozen · Essencial','interactive_essential','birthday','/images/libri-demo-frozen.jpg'),
+ demo('modelo-frozen-gif','Frozen · GIF','interactive_gif','birthday','/images/libri-demo-frozen.jpg','https://midia.libriconvites.com.br/demo-helena-frozen/loop.mp4'),
+ demo('modelo-frozen-animado','Frozen · Abertura animada','interactive_animated','birthday','/images/libri-demo-frozen.jpg','https://midia.libriconvites.com.br/demo-helena-frozen/abertura.mp4'),
+ demo('modelo-carros','Carros · História curta','cinematic_interactive','birthday','/images/libri-demo-carros.jpg','https://midia.libriconvites.com.br/modelo-carros/abertura.mp4?v=1'),
  demo('modelo-safari','Safari · História longa','cinematic_interactive','birthday','imagens/final.png'),
  demo('modelo-branca-de-neve','Branca de Neve · História curta','cinematic_interactive','birthday','imagens/final.png'),
  demo('modelo-cerejinha','Cerejinha · História longa','cinematic_interactive','birthday','imagens/final.png'),
- demo('demo-clara-e-henrique','Clara & Henrique · Convite de casamento com rolagem','infinite','wedding','assets/couple-poster.jpg'),
+ demo('demo-clara-e-henrique','Clara & Henrique · Convite de casamento com rolagem','infinite','wedding','/images/libri-demo-infinito.jpg','/images/libri-demo-infinito.mp4'),
  Object.freeze({title:'Casamento em livro · Apresentação em vídeo',format:'book',event:'wedding',url:'https://www.instagram.com/reel/DgWGwLmuyL4/',preview:'',type:'reel'})
 ]);
 export const shopPublicDemos=demos;

@@ -152,3 +152,58 @@ html[data-v3-theme=dark] .shop-hero-copy p{color:#e2cfc7}
  .shop-how{margin-top:24px}
 }
 @media(max-width:350px){.shop-hero-copy h1{font-size:24px}.shop-hero-cta{font-size:9px!important}.shop-family-card .shop-product-copy h2{font-size:14px}}
+
+/* Final polish: remove inherited configurator frame only from commercial screens. */
+html[data-libri-shop="on"] .v3-main{border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent!important;backdrop-filter:none!important;margin:0 auto!important}
+html[data-libri-shop="on"] .v3-site{border:0!important;box-shadow:none!important;border-radius:0!important;background:transparent!important}
+html[data-libri-shop="on"] #v3-app{border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent!important;padding:0!important}
+html[data-libri-shop="on"] .v3-header-shell{width:100%!important;max-width:none!important;margin:0!important;border:0!important;border-bottom:1px solid var(--store-line)!important;border-radius:0!important;box-shadow:none!important;backdrop-filter:none!important;background:#fcfaf7!important}
+html[data-libri-shop="on"][data-v3-theme="dark"] .v3-header-shell{background:#20181b!important}
+html[data-libri-shop="on"] .v3-header-shell .v3-topbar{display:flex!important;justify-content:flex-start!important;gap:10px;min-height:60px;padding:7px 28px;max-width:1200px;margin:auto}
+html[data-libri-shop="on"] .v3-brand{margin-right:auto;min-width:0;position:static!important;transform:none!important}
+html[data-libri-shop="on"] .v98-brand-mark{width:34px;height:34px}
+html[data-libri-shop="on"] .v98-brand-copy strong{font-size:19px;letter-spacing:-.035em;text-transform:none}
+html[data-libri-shop="on"] .v98-brand-copy small{font-size:10px;letter-spacing:0;text-transform:none}
+html[data-libri-shop="on"] .shop-bag{position:relative;min-width:42px;min-height:42px;justify-content:center;padding:8px;color:var(--store-rose)}
+.shop-bag svg{width:22px;height:22px}
+#shop-bag-count{font-size:10px;min-width:17px;text-align:center}
+html[data-libri-shop="on"] #v3-theme-toggle{background:transparent!important;border:0!important;box-shadow:none!important;min-width:36px}
+.shop-config-jump{display:flex;align-items:center;justify-content:space-between;padding:13px 14px;margin:16px 0;background:#87545e;color:#fff!important;text-decoration:none;border-radius:4px;font-size:13px;font-weight:650}
+#shop-personalize{scroll-margin-top:85px}
+.shop-example-gallery article:first-child{grid-column:1/-1}
+.shop-example-gallery article:first-child :is(img,video){aspect-ratio:auto;max-height:480px;object-fit:contain}
+.shop-example-note{font-size:12px!important}
+.shop-cover:has(img) .shop-art-label{background:#fffaf3f0}
+.shop-cart-layout{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(260px,1fr);gap:30px;align-items:start}
+.shop-cart .v3-cart-list{display:grid;gap:0;overflow:visible!important;max-height:none!important}
+.shop-cart .shop-cart-item{display:grid!important;grid-template-columns:100px minmax(0,1fr);gap:8px 16px!important;background:transparent!important;border:0!important;border-bottom:1px solid var(--shop-line)!important;border-radius:0!important;box-shadow:none!important;padding:16px 0!important;margin:0!important;align-items:start}
+.shop-cart-item>.shop-cover{grid-column:1;grid-row:1/span 5;aspect-ratio:1}
+.shop-cart-item>:not(.shop-cover){grid-column:2;min-width:0}
+.shop-cart .v105-cart-item-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.shop-cart .v105-cart-item-copy strong{font:400 20px/1.25 var(--store-serif);color:var(--shop-ink)}
+.shop-cart .v105-cart-price{font-size:14px;color:var(--shop-ink);white-space:nowrap}
+.shop-cart .v3-mini{font-size:12px;color:var(--shop-muted)}
+.shop-cart .v105-cart-addons{background:transparent!important;padding:0!important;border:0!important}
+.shop-cart .v105-cart-addons span,.shop-cart .v105-cart-addons p{font-size:12px;color:var(--shop-muted)}
+.shop-cart .v3-cart-edit-actions{display:flex!important;justify-content:flex-start!important;gap:16px}
+.shop-cart .v3-btn-text{font-size:12px!important;color:var(--shop-accent)!important;min-height:32px!important;padding:4px 0!important}
+.shop-cart .v105-cart-personalize,.shop-cart .v105-cart-suggestion{background:transparent!important;border:0!important;padding:0!important;margin:0!important}
+.shop-cart .shop-cart-summary{display:block!important;background:var(--shop-paper)!important;border:1px solid var(--shop-line)!important;border-radius:4px!important;box-shadow:none!important;padding:22px!important;position:static!important}
+.shop-cart-summary h2{font:400 26px/1.2 var(--store-serif);margin:0 0 18px;color:var(--shop-ink)}
+.shop-cart-summary .v3-lines{display:block!important;margin:0!important}
+.shop-cart-summary .v3-line{display:flex;justify-content:space-between;font-size:13px;margin:8px 0}
+.shop-cart-summary .v3-total{background:transparent!important;box-shadow:none!important;border:0!important;border-top:1px solid var(--shop-line)!important;border-radius:0!important;padding:14px 0!important;color:var(--shop-ink)!important;display:flex;justify-content:space-between;gap:10px}
+.shop-cart-summary .v3-total :is(strong,b,small){color:var(--shop-ink)!important}
+.shop-cart-summary .v3-total small{display:block;font-size:10px;line-height:1.35;font-weight:400}
+.shop-cart-summary .v3-total b{font-size:22px;white-space:nowrap}
+.shop-cart-hint{font-size:12px;line-height:1.5;color:var(--shop-muted);margin:12px 0 4px}
+@media(max-width:700px){
+ html[data-libri-shop="on"] .v3-header-shell .v3-topbar{padding:6px 16px;min-height:54px}
+ html[data-libri-shop="on"] .v98-brand-mark{width:30px;height:30px}
+ html[data-libri-shop="on"] .v98-brand-copy strong{font-size:17px}
+ html[data-libri-shop="on"] .v98-brand-copy small{font-size:9px}
+ .shop-cart-layout{grid-template-columns:1fr;gap:24px}
+ .shop-cart .shop-cart-item{grid-template-columns:78px minmax(0,1fr);gap:8px 12px!important}
+ .shop-cart .v105-cart-item-copy strong{font-size:18px}
+ .shop-cart .shop-cart-summary{padding:17px!important}
+}

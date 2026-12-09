@@ -1157,7 +1157,9 @@ async function init({skipRecovery=false}={}) {
   ]);
   catalog=result.catalog;
   const contact=document.getElementById('shop-whatsapp');
-  const phone=String(result.storeWhatsapp||'');
+  // Business contact explicitly supplied by the owner; Admin overrides when valid.
+  const configuredPhone=String(result.storeWhatsapp||'');
+  const phone=/^[1-9]\d{9,14}$/.test(configuredPhone)?configuredPhone:'5561995705621';
   if(contact){
     if(/^[1-9]\d{9,14}$/.test(phone)&&!simulationMode){
       contact.href='https://wa.me/'+phone;

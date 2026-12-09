@@ -121,7 +121,7 @@ function save() {
 }
 function loading(title,detail='Só um instante, por favor.'){
   root.setAttribute('aria-busy','true');
-  root.innerHTML='<section class="v3-panel v3-panel--status" role="status"><div class="v3-status-content"><img class="v3-status-emblem" src="/images/libri-emblem.png" alt="" width="56" height="56"><span class="v3-status-brand">LIBRI CONVITES</span><h1 class="v3-status-title">'+clean(title)+'</h1><div class="v3-status-line" aria-hidden="true"></div><p class="v3-status-note">'+clean(detail)+'</p></div></section>';
+  root.innerHTML='<section class="v3-panel v3-panel--status v3-simple-loading" role="status" aria-label="'+clean(title||'Carregando')+'"><span class="v3-simple-spinner" aria-hidden="true"></span></section>';
 }
 function message(text) {
   hideBasket();root.innerHTML = '<section class="v3-panel v3-panel--status v3-panel--error" role="alert"><div class="v3-status-content"><img class="v3-status-emblem" src="/images/libri-emblem.png" alt="" width="56" height="56"><span class="v3-status-brand">LIBRI CONVITES</span><h1 class="v3-status-title">Não conseguimos continuar</h1><p class="v3-status-note">' + clean(text) + '</p><button type="button" class="v3-btn v3-btn-primary" data-action="retry">Tentar novamente</button></div></section>';
@@ -656,7 +656,7 @@ async function openCart(){
   if(state.step==='cart'){cartEventDate=root.querySelector('#v3CartEventDate')?.value||cartEventDate;cartOpenDetails=new Set(Array.from(root.querySelectorAll('details[data-cart-group][open]'),el=>el.dataset.cartGroup));}
   hideBasket();state.step='cart';save();cartQuote=null;cartError='';cartRevision++;
   root.setAttribute('aria-busy','true');
-  root.innerHTML='<section class="v3-panel v3-panel--status v3-cart-transition" role="status"><div class="v3-cart-transition-copy"><span class="v3-cart-transition-line" aria-hidden="true"></span><h1>Preparando seu pedido</h1><p>Conferindo suas escolhas e o valor final.</p></div></section>';
+  root.innerHTML='<section class="v3-panel v3-panel--status v3-simple-loading" role="status" aria-label="Carregando sacola"><span class="v3-simple-spinner" aria-hidden="true"></span></section>';
   if(state.cartItems.length){
     try {
       const [data]=await Promise.all([request('/api/v3/cart/quote',{eventType:state.eventType,paymentMethod:'pix',items:state.cartItems}),...state.cartItems.map(async item=>{if(!cartExtrasCatalog[item.productCode]){const response=await request('/api/v3/extras/catalog?productCode='+encodeURIComponent(item.productCode));cartExtrasCatalog[item.productCode]=response.extras||[];}})]);

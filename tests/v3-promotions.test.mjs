@@ -37,3 +37,15 @@ test('temporary combined campaigns reject overlap, expire automatically, and can
  const fallback=await quoteV3Cart(db,cart);
  assert.equal(fallback.combinedDiscountPercent,5);assert.equal(fallback.discountCents,970);
 });
+
+test('referral coupons cannot be used by their owner and preserve ordinary discounts',async()=>{
+ const db=database();
+ const owner=Number(db.sqlite.prepare("INSERT INTO v2_customers(name,whatsapp) VALUES('Origem','5561999999001')").run().lastInsertRowid);
+ const buyer=Number(db.sqlite.prepare("INSERT INTO v2_customers(name,whatsapp) VALUES('Nova','5561999999002')").run().lastInsertRowid);
+ const coupon=Number(db.sqlite.prepare("INSERT INTO v2_coupons(code,discount_type,discount_value,max_uses,max_uses_per_customer) VALUES('IND-TEST','percent',10,5,1)").run().lastInsertRowid);
+ db.sqlite.prepare('INSERT INTO v3_referral_coupons(customer_id,coupon_id) VALUES(?,?)').run(owner,coupon);
+ const input={eventType:'birthday',paymentMethod:'pix',items:[invite],couponCode:'IND-TEST'};
+ await assert.rejects(quoteV3Cart(db,input,{customerId:owner}),/outras clientes/);
+ assert.equal((await quoteV3Cart(db,input,{customerId:buyer})).selectedDiscount,'coupon');
+ assert.equal(db.sqlite.prepare('SELECT COUNT(*) n FROM v2_coupon_uses').get().n,0);
+});

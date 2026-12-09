@@ -1,0 +1,69 @@
+name: Migração isolada Libri RSVP
+on:
+  push:
+    branches: [ops/rsvp-d1-migration-20261209]
+    paths: ['.github/workflows/ops-rsvp-d1.yml']
+permissions:
+  contents: read
+concurrency:
+  group: rsvp-d1-migration-20261209
+  cancel-in-progress: false
+jobs:
+  migrate:
+    if: >-
+      ${{ github.event.head_commit.message == 'ops: apply authorized RSVP migration 0008' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Preparar configuração exclusiva RSVP
+        run: |
+          cat > /tmp/rsvp-d1.json <<'JSON'
+          {"name":"libri-rsvp","compatibility_date":"2026-08-15","d1_databases":[{"binding":"DB","database_name":"libri-rsvp-db","database_id":"83b4f425-48ae-4b08-b286-83abdae277ed"}]}
+          JSON
+          npm install --prefix /tmp/rsvp-wrangler --no-save --no-package-lock --ignore-scripts --no-audit --no-fund wrangler@4.168.0
+          echo "/tmp/rsvp-wrangler/node_modules/.bin" >> "$GITHUB_PATH"
+      - name: Validar acesso e esquema anterior sem ler registros pessoais
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          wrangler d1 execute libri-rsvp-db --config /tmp/rsvp-d1.json --remote --command "SELECT child_age,attendance_status,qr_token FROM guest_members LIMIT 0; SELECT guest_data_purged_at FROM events LIMIT 0;" --json
+      - name: Registrar ponto de recuperação obrigatório
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          date -u +%FT%TZ > /tmp/rsvp-before.txt
+          wrangler d1 time-travel info libri-rsvp-db --config /tmp/rsvp-d1.json --json > /tmp/rsvp-bookmark.json
+          node --input-type=module <<'JS'
+          import {readFileSync,appendFileSync} from 'node:fs';
+          const info=JSON.parse(readFileSync('/tmp/rsvp-bookmark.json','utf8'));
+          const bookmark=info.bookmark??info.result?.bookmark;
+          if(!/^[a-zA-Z0-9_-]{12,120}$/.test(String(bookmark||'')))throw Error('Sem ponto de recuperação válido; migração bloqueada.');
+          appendFileSync(process.env.GITHUB_STEP_SUMMARY,'Ponto de recuperação D1 RSVP confirmado antes de '+readFileSync('/tmp/rsvp-before.txt','utf8')+'\nNenhum dado de convidados exportado.\n');
+          JS
+      - name: Aplicar somente a migração aditiva RSVP 0008
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: wrangler d1 execute libri-rsvp-db --config /tmp/rsvp-d1.json --remote --file ops/rsvp/0008_guest_planning.sql
+      - name: Verificar estruturas novas
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          wrangler d1 execute libri-rsvp-db --config /tmp/rsvp-d1.json --remote --command "SELECT name,type FROM sqlite_master WHERE name LIKE 'rsvp_%' OR name LIKE 'idx_rsvp_%'" --json > /tmp/rsvp-schema.json
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          const result=JSON.parse(fs.readFileSync('/tmp/rsvp-schema.json','utf8'));
+          const names=new Set(result.flatMap(x=>x.results||[]).map(x=>x.name));
+          const expected=['rsvp_tables','rsvp_seats','rsvp_member_history','rsvp_age_ranges','rsvp_seat_validate_insert','rsvp_seat_validate_update','rsvp_table_capacity','rsvp_member_history_insert','rsvp_member_history_update','rsvp_member_remove_seat','rsvp_guest_remove_seat','rsvp_planning_purge','idx_rsvp_seats_table','idx_rsvp_member_history'];
+          if(expected.some(x=>!names.has(x)))throw Error('Estruturas ausentes: '+expected.filter(x=>!names.has(x)).join(', '));
+          console.log('Migração RSVP 0008 verificada: '+expected.length+' estruturas.');
+          JS

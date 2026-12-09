@@ -324,3 +324,6 @@ html[data-libri-shop="on"] .v3-brand{min-width:0;overflow:visible;display:flex;a
 /* Preserve the original full-resolution wordmark; crop only the empty vertical margins of its square transparent canvas. */
 html[data-libri-shop="on"] .v3-brand .v98-brand-wordmark{width:clamp(150px,19vw,225px);max-width:100%;aspect-ratio:4.2/1;height:auto;object-fit:cover;object-position:center;display:block}
 @media(max-width:700px){html[data-libri-shop="on"] .v3-topbar:has(.shop-contact:not([hidden])) .v3-brand .v98-brand-wordmark{width:clamp(110px,36vw,155px);aspect-ratio:4.2/1;height:auto;object-fit:cover;object-position:center}}
+
+/* The source wordmark has a square transparent canvas. Keep its visible lettering at the same height in the guided flow as in the old horizontal asset. */
+.v3-brand .v98-brand-wordmark{aspect-ratio:4.2/1;height:auto;object-fit:cover;object-position:center;max-width:100%}

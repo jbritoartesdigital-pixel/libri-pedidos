@@ -1,3 +1,4 @@
+import {calendarFeedStatus,rotateCalendarFeed,revokeCalendarFeed} from '../lib/v3-calendar-feed.js';
 import {
   fail,
   json,
@@ -61,6 +62,14 @@ export async function handleAdminAgendaV2Api(
 
   const path =
     url.pathname;
+  if(path==='/api/admin/v2/agenda/calendar-feed'){
+    try{
+      if(method==='GET')return json({ok:true,result:await calendarFeedStatus(env.DB)});
+      if(method==='POST'){const body=await readJson(request);if(body.confirmed!==true)return fail('Confirme a criação ou troca do link privado.',422);const result=await rotateCalendarFeed(env.DB);return json({ok:true,result:{active:true,url:url.origin+'/api/v3/calendar/'+result.token+'.ics'}});}
+      if(method==='DELETE')return json({ok:true,result:await revokeCalendarFeed(env.DB)});
+      return fail('Método não permitido.',405);
+    }catch(error){return agendaError(error);}
+  }
 
   if (
     method

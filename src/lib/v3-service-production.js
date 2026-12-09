@@ -46,6 +46,10 @@ export async function changeV3Production(db,token,family,input={},actor='admin')
  if(actor==='admin'&&action==='start'){
    if(s.production_status!=='ready'||!s.scheduled_at||!s.reviewed_at||s.briefing_status!=='completed')fail('Confirme o briefing e a agenda antes de iniciar.');
    statements=[change(db,s,'in_production'),event(db,s,actor,'started')];
+ }else if(actor==='admin'&&action==='continue_whatsapp'){
+   if(input.confirmed!==true||!['waiting_customer','adjustments','approved'].includes(s.production_status))fail('Confirme a retomada da produção pelo WhatsApp.',422);
+   // Keep the preview itself and all historical approvals; do not invent approval or consume revisions.
+   statements=[change(db,s,'in_production'),event(db,s,actor,'continue_whatsapp','Produção retomada pelo WhatsApp; direitos de ajustes e histórico preservados.',preview?.id||null)];
  }else if(actor==='customer'&&['approve','request_adjustments'].includes(action)){
    if(s.production_status!=='waiting_customer'||preview?.status!=='active'||input.previewId!==preview.id)fail('Confira a prévia mais recente.');
    if(action==='approve'){

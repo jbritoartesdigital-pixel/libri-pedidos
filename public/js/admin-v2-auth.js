@@ -408,6 +408,7 @@ export async function logout() {
     },
   );
 
+  try{localStorage.removeItem('libri.admin.manual.v3.draft.v1');}catch{}
   location.reload();
 }
 

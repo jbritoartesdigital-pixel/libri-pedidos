@@ -1,3 +1,4 @@
+import {referralForCustomer} from './v3-referrals.js';
 import {v3AdminLifecycle} from './v3-admin-lifecycle.js';
 import {listV2ContractsForAdmin} from './v2-contracts.js';
 import {convertHoldToAgenda} from './v2-mercadopago.js';
@@ -48,6 +49,7 @@ export async function getV3AdminBriefing(db,token){
  brief.adminPayment.canRecoverPix=!brief.cancellation&&!order.archived_at&&financialCtx.finance?.valid===true&&financialCtx.finance.payments.some(p=>p.provider==='direct_pix'&&p.status==='approved'&&['deposit','full_payment'].includes(p.payment_type))&&(brief.locked||brief.services.some(s=>s.briefingStatus==='locked'&&s.productionStatus==='pending'));
  if(brief.cancellation){brief.adminPayment={};}
  if(!brief.locked){const ctx=financialCtx;const customer=await db.prepare('SELECT name,whatsapp FROM v2_customers WHERE id=?').bind(ctx.order.customer_id).first();for(const s of ctx.services){const line=brief.services.find(x=>x.family===s.family);line.delivery=await getV3Delivery(db,s,{admin:true});line.capacityRelease=await getV3CapacityRelease(db,s,{eligible:!ctx.order.archived_at&&ctx.finance?.fullyPaid===true});line.supplementCatalog=await supplementCatalog(db,s);line.changeCatalog=await changeCatalog(db,ctx,s);line.whatsappActions=ctx.order.archived_at?[]:v3ServiceWhatsappActions({service:line,customer,order:ctx.order});}}
+ brief.referral=await referralForCustomer(db,order.customer_id);
  return brief;
 }
 export async function reviewV3ServiceBriefing(db,token,family,input={}){

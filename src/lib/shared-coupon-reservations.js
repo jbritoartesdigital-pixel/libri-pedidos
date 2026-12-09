@@ -19,6 +19,7 @@ export async function reserveCheckoutCoupon(db,orderId,holdToken){
    if(existing)fail('O cupom anterior precisa ser conciliado antes de mudar o pedido.');
    return false;
  }
+ if(await db.prepare('SELECT 1 FROM v3_referral_coupons WHERE coupon_id=? AND customer_id=?').bind(coupon.id,order.customer_id).first())fail('O cupom de indicação é exclusivo para outras clientes.');
  if(existing&&(existing.coupon_id!==coupon.id||existing.customer_id!==order.customer_id))fail('O cupom anterior precisa ser conciliado antes de mudar o pedido.');
  const used=await db.prepare('SELECT 1 FROM v2_coupon_uses WHERE order_id=? AND coupon_id=?').bind(orderId,coupon.id).first();
  if(used)return false;

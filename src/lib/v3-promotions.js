@@ -32,6 +32,7 @@ export async function quoteV3Coupon(db,code,lines,eventType,now=new Date(),custo
  code=normalizeV3Coupon(code);if(!code)return null;
  const c=await db.prepare('SELECT * FROM v2_coupons WHERE code=? COLLATE NOCASE AND active=1').bind(code).first();
  if(!c)fail('Cupom inválido ou inativo.');
+ if(customerId!=null&&await db.prepare('SELECT 1 FROM v3_referral_coupons WHERE coupon_id=? AND customer_id=?').bind(c.id,customerId).first())fail('O cupom de indicação é exclusivo para outras clientes.');
  if(c.valid_from&&(!Number.isFinite(Date.parse(c.valid_from))||Date.parse(c.valid_from)>now.getTime()))fail('Este cupom ainda não está válido.');
  if(c.valid_until&&(!Number.isFinite(Date.parse(c.valid_until))||Date.parse(c.valid_until)<now.getTime()))fail('Este cupom expirou.');
  if(c.max_uses!==null&&await couponUsageCount(db,c.id,null,excludeOrderId)>=c.max_uses)fail('Este cupom atingiu o limite de usos disponíveis.');

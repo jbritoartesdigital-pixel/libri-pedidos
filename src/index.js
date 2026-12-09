@@ -1,3 +1,4 @@
+import {serveCalendarFeed} from './lib/v3-calendar-feed.js';
 import {
   fail,
   json,
@@ -478,6 +479,7 @@ const app = {
         }
 
         // Cotação de carrinho V3 isolada. NUNCA executa pagamento.
+        if(url.pathname.startsWith('/api/v3/calendar/'))return await serveCalendarFeed(request,env.DB,url);
         if(url.pathname.startsWith('/api/v3/')) {
           const result=await handlePublicCartV3Api(request,env,url);
           return result || fail('Rota V3 não encontrada.',404);

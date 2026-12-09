@@ -39,7 +39,13 @@ let lastPeriodFeedback = null;
 let agendaMode='calendar';try{const m=localStorage.getItem('libriAdminAgendaMode');if(['calendar','week','list','capacity'].includes(m))agendaMode=m;}catch{}
 let agendaWeek=0;
 function capacityState(day){const capacity=Number(day.sellableCapacityUnits||0),used=Number(day.productionUnits||0)+Number(day.cascadeReservedUnits||0)+Number(day.checkoutHeldUnits||0),free=Number(day.publicFreeUnits||0);return {capacity,used,free,key:day.blocked?'blocked':used>capacity?'over':capacity<=0||free<=0?'full':used>0?'busy':'free',label:day.blocked?'Bloqueado':used>capacity?'Acima da capacidade':capacity<=0||free<=0?'Sem vagas':used>0?'Parcialmente ocupado':'Livre'};}
-function agendaListHtml(days){return days.map(day=>{const events=day.events||[],deliveries=day.deliveries||[],s=capacityState(day);return '<article class="agenda-list-day"><header><strong>'+dateBr(day.day)+'</strong><small>'+esc(s.label)+' · '+(s.free/100).toFixed(1)+' pt livres</small><button type="button" class="btn btn-ghost btn-small" data-edit-day="'+esc(day.day)+'">Ver dia</button></header><div class="agenda-list-events">'+[...events.map(x=>({x,label:'Festa'})),...deliveries.map(x=>({x,label:FAMILY_LABELS[x.serviceFamily]||'Entrega'}))].map(({x,label})=>'<button type="button" class="agenda-list-event" data-open-order="'+esc(x.code)+'"><span>'+esc(label)+'</span><strong>'+esc(x.honoreeName||x.customerName)+'</strong><small>'+esc(x.productName||x.customerName||'')+'</small></button>').join('')+'</div></article>';}).join('')||empty('Nenhuma festa ou entrega no período.');}
+function googleCalendarLink(day,code,label){
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!/^LIBRI-[A-Za-z0-9-]+$/.test(code||''))return '';
+ const start=day.replace(/-/g,''),end=addDays(day,1).replace(/-/g,'');
+ const q=new URLSearchParams({action:'TEMPLATE',text:'Libri · '+label+' · '+code,dates:start+'/'+end});
+ return '<a class="btn btn-ghost btn-small" href="https://calendar.google.com/calendar/render?'+esc(q.toString())+'" target="_blank" rel="noopener noreferrer">Google Agenda</a>';
+}
+function agendaListHtml(days){return days.map(day=>{const events=day.events||[],deliveries=day.deliveries||[],s=capacityState(day);return '<article class="agenda-list-day"><header><strong>'+dateBr(day.day)+'</strong><small>'+esc(s.label)+' · '+(s.free/100).toFixed(1)+' pt livres</small><button type="button" class="btn btn-ghost btn-small" data-edit-day="'+esc(day.day)+'">Ver dia</button></header><div class="agenda-list-events">'+[...events.map(x=>({x,label:'Festa'})),...deliveries.map(x=>({x,label:FAMILY_LABELS[x.serviceFamily]||'Entrega'}))].map(({x,label})=>'<button type="button" class="agenda-list-event" data-open-order="'+esc(x.code)+'"><span>'+esc(label)+'</span><strong>'+esc(x.honoreeName||x.customerName)+'</strong><small>'+esc(x.productName||x.customerName||'')+'</small></button>'+googleCalendarLink(day.day,x.code,label)).join('')+'</div></article>';}).join('')||empty('Nenhuma festa ou entrega no período.');}
 function capacityMapHtml(days){return '<div class="capacity-map-legend">'+[['free','Livre'],['busy','Parcial'],['full','Sem vagas'],['over','Acima da capacidade'],['blocked','Bloqueado']].map(([k,label])=>'<span><i class="capacity-swatch capacity-'+k+'"></i>'+label+'</span>').join('')+'</div><div class="capacity-map">'+days.map(day=>{const s=capacityState(day);return '<button type="button" class="capacity-tile capacity-'+s.key+'" data-edit-day="'+esc(day.day)+'" aria-label="'+esc(dateBr(day.day)+' '+s.label+' '+(s.free/100).toFixed(1)+' pontos livres')+'"><strong>'+esc(day.day.slice(8))+'</strong><span>'+esc(s.label)+'</span><small>'+(s.free/100).toFixed(1)+' pt livres</small><span class="capacity-tile-bar"><i style="width:'+Math.max(0,Math.min(100,s.capacity?100*s.used/s.capacity:0))+'%"></i></span></button>';}).join('')+'</div><small class="muted">A capacidade inclui produção, reservas de cascata e checkout. Toque em um dia para conferir a distribuição de pontos e editar.</small>';}
 
 function isoDay(
@@ -812,6 +818,7 @@ export async function renderAgenda(
       </div>
 
       <div class="agenda-actions">
+        <button id="calendarSubscription" class="btn btn-secondary" type="button">Sincronizar Google Agenda</button>
         <button
           id="blockPeriod"
           class="btn btn-warning"
@@ -1044,6 +1051,17 @@ export async function renderAgenda(
         ),
     );
 
+  document.getElementById('calendarSubscription').onclick=async()=>{
+    try{
+      const {result}=await api('/api/admin/v2/agenda/calendar-feed');
+      modal('Google Agenda', '<p>Adicione uma assinatura privada pelo Google Agenda no computador: Outras agendas → Adicionar por URL. As datas são atualizadas quando o Google consulta o calendário; não é instantâneo.</p><p>Inclui somente festas, prazos e códigos dos pedidos pagos. Não inclui nomes, contatos ou arquivos. Quem tiver o link poderá ler o calendário.</p><p>'+ (result.active?'Assinatura ativa. Gerar novo link invalida o anterior.':'Nenhuma assinatura ativa.')+'</p><button id="createCalendarSubscription" class="btn btn-primary">'+(result.active?'Gerar novo link':'Gerar link privado')+'</button> '+(result.active?'<button id="revokeCalendarSubscription" class="btn btn-secondary">Revogar link</button>':'')+'<div id="calendarSubscriptionResult"></div>',{width:'560px'});
+      document.getElementById('createCalendarSubscription').onclick=async e=>{
+        if(!confirm('Gerar link privado? Um link anterior deixará de funcionar.'))return;
+        e.currentTarget.disabled=true;try{const {result:r}=await api('/api/admin/v2/agenda/calendar-feed',{method:'POST',body:JSON.stringify({confirmed:true})});document.getElementById('calendarSubscriptionResult').innerHTML='<p>Copie o link agora. Por segurança, não será exibido novamente.</p><input class="input" readonly value="'+esc(r.url)+'" id="calendarSecretUrl"><button class="btn btn-secondary" id="copyCalendarSecret">Copiar link</button>';document.getElementById('copyCalendarSecret').onclick=async()=>{try{await navigator.clipboard.writeText(r.url);showToast('Link copiado.');}catch{document.getElementById('calendarSecretUrl').select();}};}catch(error){showToast(error.message);e.currentTarget.disabled=false;}
+      };
+      const revoke=document.getElementById('revokeCalendarSubscription');if(revoke)revoke.onclick=async()=>{if(!confirm('Revogar acesso ao calendário?'))return;try{await api('/api/admin/v2/agenda/calendar-feed',{method:'DELETE'});document.getElementById('calendarSubscriptionResult').textContent='Link revogado. Remova também a assinatura antiga no Google Agenda.';revoke.disabled=true;}catch(error){showToast(error.message);}};
+    }catch(error){showToast(error.message);}
+  };
   const days=agenda.days||[],weekCount=Math.max(1,Math.ceil(days.length/7));
   const todayIndex=days.findIndex(d=>d.day===todayIso());if(month||agendaWeek>=weekCount)agendaWeek=todayIndex>=0?Math.floor(todayIndex/7):0;
   function renderWeek(){const selected=days.slice(agendaWeek*7,agendaWeek*7+7);document.getElementById('agendaWeekLabel').textContent=selected.length?dateBr(selected[0].day)+' a '+dateBr(selected.at(-1).day):'';document.getElementById('agendaWeekPrev').disabled=agendaWeek===0;document.getElementById('agendaWeekNext').disabled=agendaWeek>=weekCount-1;document.getElementById('agendaWeekRows').innerHTML=agendaListHtml(selected);bindDayEditor(agenda,openOrder,document.getElementById('agendaWeekRows'));document.querySelectorAll('#agendaWeekRows [data-open-order]').forEach(b=>b.onclick=()=>openOrder?.(b.dataset.openOrder));}

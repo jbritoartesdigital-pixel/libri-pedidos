@@ -65,9 +65,10 @@ export async function getV3OrderHistory(db,orderId){
 }
 
 export async function getV3CentralQueues(db,production){
- const newOrders=production.filter(o=>!o.capacityReview&&o.services.some(s=>s.productionStatus==='pending'||s.productionStatus==='ready')).map(o=>({...o,status:o.aggregate.status,statusLabel:o.aggregate.label,nextAction:o.services.filter(s=>['pending','ready'].includes(s.productionStatus)).map(s=>s.productName+': '+('Iniciar produção')).join(' · ')}));
- const rows=(await db.prepare(`SELECT o.id,o.order_code,o.honoree_display_name,o.status,o.briefing_status,c.name AS customer_name,p.payment_method,p.total_cents,p.deposit_cents,p.balance_cents,p.deposit_percent,
+ const newOrders=production.filter(o=>o.services.some(s=>s.productionStatus==='pending'||s.productionStatus==='ready')).map(o=>({...o,status:o.aggregate.status,statusLabel:o.aggregate.label,nextAction:o.services.filter(s=>['pending','ready'].includes(s.productionStatus)).map(s=>s.productName+': '+('Iniciar produção')).join(' · ')}));
+ const rows=(await db.prepare(`SELECT o.id,o.order_code,o.honoree_display_name,o.status,o.briefing_status,c.name AS customer_name,c.whatsapp AS contact_phone,p.payment_method,p.total_cents,p.deposit_cents,p.balance_cents,p.deposit_percent,
   (SELECT deposit_percent FROM v3_admin_payment_policies WHERE order_id=o.id) AS authorized_percent,
+  EXISTS(SELECT 1 FROM v3_store_journeys j WHERE j.order_id=o.id AND datetime(j.last_seen_at)<=datetime('now','-1 day') AND datetime(j.last_seen_at)>=datetime('now','-30 days')) AS recovery_idle,
   (SELECT COUNT(*) FROM v2_checkout_holds h WHERE h.order_id=o.id AND h.status IN ('active','converted')) AS live_holds,
   (EXISTS(SELECT 1 FROM v2_order_history h WHERE h.order_id=o.id AND h.action_code='payment_capacity_review') AND NOT EXISTS(SELECT 1 FROM v2_agenda_allocations a WHERE a.order_id=o.id)) AS capacity_pending,
   (SELECT status FROM v3_paid_cancellations WHERE order_id=o.id) AS cancellation,
@@ -78,7 +79,7 @@ export async function getV3CentralQueues(db,production){
  ORDER BY o.created_at DESC,o.id DESC`).all()).results||[];
  const payments=(await db.prepare(`SELECT p.order_id,p.id,p.provider,p.payment_type,p.status,p.amount_cents,p.method,p.paid_at,p.provider_order_id FROM v2_payments p JOIN v3_order_checkout_snapshots snap ON snap.order_id=p.order_id JOIN v2_orders o ON o.id=p.order_id WHERE o.archived_at IS NULL AND o.status!='cancelled' ORDER BY p.order_id,p.id`).all()).results||[];
  const byOrder=new Map();for(const p of payments){if(!byOrder.has(p.order_id))byOrder.set(p.order_id,[]);byOrder.get(p.order_id).push(p);}
- const exceptions=[],pendingPayments=[];
+ const exceptions=[],pendingPayments=[],recoverable=[];
  for(const r of rows){
   const base={code:r.order_code,honoreeName:r.honoree_display_name,customerName:r.customer_name,paymentMethod:r.payment_method,totalCents:r.total_cents,modular:true};
   const add=(status,label,reason)=>exceptions.push({...base,status,statusLabel:label,attentionReason:reason});
@@ -88,10 +89,10 @@ export async function getV3CentralQueues(db,production){
   const f=evaluateV3FinancialState(r,byOrder.get(r.id)||[]);
   if(!f.valid&&f.payments.some(p=>['approved','refunded'].includes(p.status))){add('capacity_review','Financeiro em conferência','Verificar pagamentos antes de liberar produção');continue;}
   if(!f.depositConfirmed&&(f.payments.some(p=>p.provider!=='mercado_pago'||!p.provider_order_id)||r.live_holds&&!f.payments.length)){add('capacity_review','Tentativa em conferência','Verificar a tentativa anterior antes de gerar nova cobrança');continue;}
-  if(!f.depositConfirmed){pendingPayments.push({...base,status:'awaiting_payment',dueCents:r.deposit_cents,statusLabel:r.status==='configuring'?'Pedido ainda não enviado ao pagamento':'Aguardando pagamento'});continue;}
-  if(r.capacity_pending||r.status==='capacity_review'||r.briefing_status==='locked')add('capacity_review','Agenda em revisão','Confirmar capacidade e liberação do briefing');
+  if(!f.depositConfirmed){if(r.recovery_idle&&r.status==='awaiting_payment'&&/^\d{10,15}$/.test(String(r.contact_phone||'').replace(/\D/g,''))&&!f.payments.some(p=>['pending','approved','refunded','creating','review'].includes(p.status)))recoverable.push({...base,status:'awaiting_payment'});pendingPayments.push({...base,status:'awaiting_payment',dueCents:r.deposit_cents,statusLabel:r.status==='configuring'?'Pedido ainda não enviado ao pagamento':'Aguardando pagamento'});continue;}
+  if(r.briefing_status==='locked')add('capacity_review','Dados bloqueados após pagamento','Conferir a liberação do pedido');else if(r.capacity_pending||r.status==='capacity_review')add('capacity_review','Alerta de capacidade','Conferir a reserva se necessário; a produção pode começar');
   if(r.supplement_review)add('capacity_review','Complemento em conferência','Verificar cobrança complementar');
   if(f.remainingCents>0)pendingPayments.push({...base,status:'balance_pending',dueCents:f.remainingCents,statusLabel:'Saldo Pix pendente'});
  }
- return {newOrders,exceptions,pendingPayments};
+ return {newOrders,exceptions,pendingPayments,recoverable};
 }

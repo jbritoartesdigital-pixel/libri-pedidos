@@ -1,11 +1,11 @@
-import {shopDemos,shopPublicDemos,shopVideoOnly} from './client-v3-shop-demos.js?v=4';
+import {shopDemos,shopPublicDemos,shopVideoOnly} from './client-v3-shop-demos.js?v=5';
 import {shopDeliveryHtml,bindShopDelivery} from './client-v3-shop-delivery.js?v=5';
 import {trackStoreStage,setJourneyName} from './store-funnel.js';
 import {mountStorePrivacy} from './store-privacy.js';
 import {pendingV3CheckoutKey,mountV3PaymentRecovery} from './client-v3-payment-recovery.js?v=79';
 import { mountV3Checkout } from './client-v3-checkout.js?v=104';
 import {commercialEntryCode, commercialEventAllowed} from './client-v3-commercial-entry.js?v=1';
-import {shopHome,shopEvents,shopCatalogue,shopDetail,shopHeading,shopCartCover,shopBrowse,mountShopTestimonials,shopPortfolio,mountShopPortfolio} from './client-v3-shop.js?v=18';
+import {shopHome,shopEvents,shopCatalogue,shopDetail,shopHeading,shopCartCover,shopBrowse,mountShopTestimonials,shopPortfolio,mountShopPortfolio} from './client-v3-shop.js?v=19';
 // Loja integrada: catálogo, cotações e checkout validados no servidor.
 const root = document.getElementById('v3-app');
 const modalRoot = document.getElementById('v3-modal');
@@ -630,15 +630,17 @@ function cartInvitationAddons(item,i){
  if(!PRODUCTS[item.productCode])return '';
  const groups=ADDON_GROUPS.filter(g=>(g[0]!=='confirmation'||INTERACTIVE.has(item.productCode))&&(g[0]!=='filter'||!(item.addonCodes||[]).some(code=>groupCode(code)==='moments'))&&catalog.addons.some(a=>a.group===g[0]));
  if(!groups.length)return '';
- return '<details class="shop-cart-addons"><summary>Adicionar opcionais ao convite</summary>'+(INTERACTIVE.has(item.productCode)?'<p>Confirmação pelo WhatsApp incluída gratuitamente.</p>':'')+groups.map(([group,name])=>'<label>'+clean(name)+'<select class="shop-select" data-cart-addon-index="'+i+'" data-cart-addon-group="'+clean(group)+'"><option value="">Não incluir</option>'+catalog.addons.filter(a=>a.group===group).map(a=>'<option value="'+clean(a.code)+'" '+((item.addonCodes||[]).includes(a.code)?'selected':'')+'>'+clean(a.name)+' · '+money(a.priceCents)+'</option>').join('')+'</select></label>').join('')+'</details>';
+ return '<details class="shop-cart-addons" data-cart-group="invite-'+clean(item.productCode)+'" '+(cartOpenDetails.has('invite-'+item.productCode)?'open':'')+'><summary>Adicionar opcionais ao convite</summary>'+(INTERACTIVE.has(item.productCode)?'<p>Confirmação pelo WhatsApp incluída gratuitamente.</p>':'')+groups.map(([group,name])=>'<label>'+clean(name)+'<select class="shop-select" data-cart-addon-index="'+i+'" data-cart-addon-group="'+clean(group)+'"><option value="">Não incluir</option>'+catalog.addons.filter(a=>a.group===group).map(a=>'<option value="'+clean(a.code)+'" '+((item.addonCodes||[]).includes(a.code)?'selected':'')+'>'+clean(a.name)+' · '+money(a.priceCents)+'</option>').join('')+'</select></label>').join('')+'</details>';
 }
+let cartAddonBusy=false;
 async function changeCartAddon(index,group,code){
+ if(cartAddonBusy)return;
  const item=state.cartItems[index];if(!item||!PRODUCTS[item.productCode]||code&&!catalog.addons.some(a=>a.code===code&&a.group===group)||group==='confirmation'&&!INTERACTIVE.has(item.productCode))return;
  let addonCodes=(item.addonCodes||[]).filter(c=>groupCode(c)!==group);
  if(code)addonCodes.push(code);
  if(group==='moments'&&code)addonCodes=addonCodes.filter(c=>groupCode(c)!=='filter');
  const next=state.cartItems.map((x,i)=>i===index?{...x,addonCodes,comboCode:''}:x);
- try{await request('/api/v3/cart/quote',{eventType:state.eventType,paymentMethod:'pix',items:next});state.cartItems=next;save();modalClose();await openCart();}catch(e){cartError=e.message;renderCart();}
+ const original=state.cartItems;cartAddonBusy=true;root.querySelectorAll('[data-cart-addon-index]').forEach(el=>el.disabled=true);try{await request('/api/v3/cart/quote',{eventType:state.eventType,paymentMethod:'pix',items:next});if(state.step!=='cart'||state.cartItems!==original)return;state.cartItems=next;save();modalClose();await openCart();}catch(e){cartError=e.message;renderCart();}finally{cartAddonBusy=false;root.querySelectorAll('[data-cart-addon-index]').forEach(el=>el.disabled=false);}
 }
 async function offerCartConfirmation(item){
  if(!INTERACTIVE.has(item.productCode)||(item.addonCodes||[]).some(c=>groupCode(c)==='confirmation'))return;
@@ -853,7 +855,18 @@ function renderShop(){
  void loadShopArt(revision);
  if(shopView==='home')void loadShopGeneralGallery(revision);
  mountShopDelivery(shopView,shopPreviewItems());if(shopView==='home')mountShopTestimonials(root);mountShopPortfolio(root);
- root.querySelector('#shop-variant')?.addEventListener('change',async ev=>{const value=ev.target.value;if(!currentProduct()?.variants.some(v=>v.code===value))return;const prev=state.variantCode;state.variantCode=value;shopError='';root.setAttribute('aria-busy','true');try{await refreshQuote();save();}catch(e){state.variantCode=prev;shopError=e.message;}const y=window.scrollY;renderShop();window.scrollTo(0,y);root.querySelector('#shop-variant')?.focus({preventScroll:true});});
+ root.querySelector('#shop-variant')?.addEventListener('change',async ev=>{
+ const select=ev.target,value=select.value,button=root.querySelector('[data-shop-purchase]'),price=root.querySelector('.shop-detail-price'),purchase=root.querySelector('.shop-purchase');if(!button)return;
+ const prev=state.variantCode;select.disabled=true;button.disabled=true;button.textContent='Conferindo valor…';root.setAttribute('aria-busy','true');
+ let error='';try{if(!value){state.variantCode='';quote=null;liveQuoteKey='';}else{if(!currentProduct()?.variants.some(v=>v.code===value))throw new Error('Selecione uma configuração válida.');state.variantCode=value;await refreshQuote();}save();}
+ catch(e){state.variantCode=prev;select.value=prev;quote=null;liveQuoteKey='';error=e.message||'Não foi possível conferir o valor.';}
+ if(revision!==shopRenderRevision||!select.isConnected)return;
+ const ready=Boolean(currentVariant()&&quote&&liveQuoteKey===quoteKey());button.disabled=!ready;button.textContent=ready?'Adicionar à sacola':'Escolha as cenas';select.disabled=false;
+ if(price)price.textContent=ready?money(quote.totalCents):shopItems().find(x=>x.code===shopCode)?.price||'';
+ root.querySelector('.shop-error')?.remove();if(error){const p=document.createElement('p');p.className='shop-error';p.setAttribute('role','alert');p.textContent=error;purchase?.prepend(p);}
+ const delivery=root.querySelector('.shop-delivery-check');if(delivery){delivery.outerHTML=shopDeliveryHtml(cartEventDate,'detail');mountShopDelivery('detail',shopPreviewItems());}
+ markShopHistory(shopView);root.setAttribute('aria-busy','false');select.focus({preventScroll:true});
+ });
 }
 function shopNavigate(view){shopError='';shopView=view;renderShop();window.scrollTo(0,0);}
 async function openShopDetail(code){
@@ -897,7 +910,7 @@ async function handleShopAction(action,value){
  if(action==='shop-cart-confirmation'){const addon=catalog.addons.filter(a=>a.group==='confirmation').sort((a,b)=>a.priceCents-b.priceCents)[0];if(addon)await changeCartAddon(Number(value),'confirmation',addon.code);return true;}
  if(action==='shop-add'){
   const item=shopItems().find(x=>x.code===shopCode);if(!item?.available)return true;
-  let selectionItem;if(shopFamily==='invitation'){if(!currentVariant())return true;await refreshQuote();if(!quote||liveQuoteKey!==quoteKey())return true;selectionItem={productCode:state.productCode,variantCode:state.variantCode,addonCodes:[...state.addonCodes],comboCode:quote.combo?.code||''};}
+  let selectionItem;if(shopFamily==='invitation'){if(!currentVariant())return true;if(!quote||liveQuoteKey!==quoteKey())await refreshQuote();if(!quote||liveQuoteKey!==quoteKey())return true;selectionItem={productCode:state.productCode,variantCode:state.variantCode,addonCodes:[...state.addonCodes],comboCode:quote.combo?.code||''};}
   else if(shopFamily==='identity'){if(!item.source.variantCode)return true;selectionItem={productCode:'atelie_'+item.code,variantCode:item.source.variantCode,addonCodes:[]};}
   else selectionItem={productCode:item.source.productCode,variantCode:item.source.variantCode,addonCodes:[]};
   if(putCart(selectionItem)){shopView='';setShopMode(false);await openCart();if(shopFamily==='invitation')await offerCartConfirmation(selectionItem);}return true;

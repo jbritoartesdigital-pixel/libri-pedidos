@@ -1,3 +1,4 @@
+import {renderStorefront} from './admin-v3-storefront.js?v=1';
 import {renderRetrospectiveStore} from './admin-v3-retrospective-store.js?v=83';
 import {renderV3Campaigns} from './admin-v2-campaigns-v3.js';
 import {
@@ -61,8 +62,9 @@ export async function renderStore() {
     <div class="store-simulation-action"><a class="btn btn-primary" href="/loja?simular=1" target="_blank" rel="noopener noreferrer">Simular pedido</a><p class="muted">Teste a loja e a Black sem criar pedidos, cobranças ou reservas.</p></div>
     <div class="store-navigation admin-store-navigation" aria-label="Organização da loja">
       <div class="store-navigation-group">
-        <span class="store-navigation-label">Catálogo</span>
+        <span class="store-navigation-label">Catálogo e vitrine</span>
         <div class="store-navigation-buttons">
+          <button type="button" class="settings-tab" data-store-tab="storefront">Minha loja</button>
           <button type="button" class="settings-tab active" data-store-tab="products">Convites e preços</button>
           <button type="button" class="settings-tab" data-store-tab="atelie">Identidade Visual</button>
           <button type="button" class="settings-tab" data-store-tab="retrospectives">Retrospectivas</button>
@@ -112,6 +114,7 @@ export async function renderStore() {
             ),
         );
 
+      if(tab==='storefront'){void renderStorefront(panel,config);return;}
       if(tab==='history'){void renderStoreHistory(panel);return;}
       if(tab==='retrospectives'){void renderRetrospectiveStore(panel);return;}
       if (tab === 'atelie') {
@@ -209,7 +212,7 @@ export async function renderStore() {
     };
 
   const availableTabs = new Set([
-    'products', 'atelie', 'retrospectives', 'addons', 'combos', 'gallery',
+    'storefront', 'products', 'atelie', 'retrospectives', 'addons', 'combos', 'gallery',
     'coupons', 'campaigns', 'black-libri', 'settings', 'terms', 'contracts', 'history',
   ]);
   document.querySelectorAll('[data-store-tab]').forEach(button =>

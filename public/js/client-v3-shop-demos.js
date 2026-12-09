@@ -1,11 +1,11 @@
 // Explicitly public, brand-owned demonstration routes from libri-convites-html.
 const origin='https://libriconvites.com.br';
-const demo=(slug,title,format,event,preview='imagens/preview-otimizada.jpg')=>Object.freeze({title,format,event,url:origin+'/'+slug+'/',preview:origin+'/'+slug+'/'+preview,type:'demo'});
+const demo=(slug,title,format,event,preview='imagens/preview-otimizada.jpg',video='')=>Object.freeze({title,format,event,url:origin+'/'+slug+'/',preview:origin+'/'+slug+'/'+preview,type:'demo',video});
 const demos=Object.freeze([
  demo('modelo-frozen-essencial','Frozen · Essencial','interactive_essential','birthday','imagens/final.jpg'),
- demo('modelo-frozen-gif','Frozen · GIF','interactive_gif','birthday','imagens/final.jpg'),
+ demo('modelo-frozen-gif','Frozen · GIF','interactive_gif','birthday','imagens/final.jpg','https://midia.libriconvites.com.br/demo-helena-frozen/loop.mp4'),
  demo('modelo-frozen-animado','Frozen · Abertura animada','interactive_animated','birthday','imagens/final.jpg'),
- demo('modelo-carros','Carros · História curta','cinematic_interactive','birthday','imagens/final.jpg'),
+ demo('modelo-carros','Carros · História curta','cinematic_interactive','birthday','imagens/final.jpg','https://midia.libriconvites.com.br/modelo-carros/abertura.mp4?v=1'),
  demo('modelo-safari','Safari · História longa','cinematic_interactive','birthday','imagens/final.png'),
  demo('modelo-branca-de-neve','Branca de Neve · História curta','cinematic_interactive','birthday','imagens/final.png'),
  demo('modelo-cerejinha','Cerejinha · História longa','cinematic_interactive','birthday','imagens/final.png'),

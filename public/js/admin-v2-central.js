@@ -591,14 +591,14 @@ export async function renderCentral(openOrder,{ordersOnly=false}={}) {
     ];
     const params = new URLSearchParams(values.map(([key,id]) =>
       [key, document.getElementById(id).value.trim()]));
-    if(ordersOnly){params.set('limit',String(pageSize+1));params.set('offset',String(searchPage*pageSize));}
+    if(ordersOnly){params.set('limit',String(pageSize));params.set('offset',String(searchPage*pageSize));}
     const results = searchResults;
     searchButton.disabled = true;
     results.innerHTML = '<small>Buscando...</small>';
     try {
       const data = await api('/api/admin/v2/orders/search?' + params);
       if (revision !== searchRevision || !results.isConnected) return;
-      const all=data.orders||[],rows=ordersOnly?all.slice(0,pageSize):all;
+      const all=data.orders||[],rows=ordersOnly?all.slice(0,pageSize):all,total=Number(data.total??all.length);
       results.innerHTML = rows.map(item => `
         <button class="row-card" type="button" data-searched-order="${esc(item.code)}"
           style="text-align:left;cursor:pointer">
@@ -612,7 +612,7 @@ export async function renderCentral(openOrder,{ordersOnly=false}={}) {
         </button>`).join('') || empty('Nenhum pedido encontrado.');
       if(ordersOnly){
         const controls=document.createElement('div');controls.className='order-pagination';
-        controls.innerHTML='<small>'+(rows.length?'Mostrando '+(searchPage*pageSize+1)+'–'+(searchPage*pageSize+rows.length):'Nenhum resultado')+'</small><div><button type="button" class="btn btn-ghost" data-order-page="prev" '+(!searchPage?'disabled':'')+'>Anterior</button> <button type="button" class="btn btn-secondary" data-order-page="next" '+(all.length<=pageSize?'disabled':'')+'>Próxima</button></div>';
+        controls.innerHTML='<small>'+(rows.length?'Mostrando '+(searchPage*pageSize+1)+'–'+(searchPage*pageSize+rows.length)+' de '+total:'Nenhum resultado')+'</small><div><button type="button" class="btn btn-ghost" data-order-page="prev" '+(!searchPage?'disabled':'')+'>Anterior</button> <button type="button" class="btn btn-secondary" data-order-page="next" '+((searchPage+1)*pageSize>=total?'disabled':'')+'>Próxima</button></div>';
         results.append(controls);controls.querySelector('[data-order-page="prev"]').onclick=()=>runOrderSearch(searchPage-1);controls.querySelector('[data-order-page="next"]').onclick=()=>runOrderSearch(searchPage+1);
       }
       results.querySelectorAll('[data-searched-order]').forEach(button =>

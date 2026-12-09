@@ -1075,6 +1075,7 @@ async function movementsForRange(
       || 0,
     );
 
+  const count=await db.prepare(`SELECT COUNT(*) AS total FROM v2_payments p INNER JOIN v2_orders o ON o.id=p.order_id INNER JOIN v2_customers c ON c.id=o.customer_id WHERE ${clauses.join(' AND ')}`).bind(...binds).first();
   const result =
     await db
       .prepare(
@@ -1124,7 +1125,7 @@ async function movementsForRange(
       )
       .all();
 
-  return (
+  const rows = (
     result.results
     || []
   )
@@ -1264,6 +1265,7 @@ async function movementsForRange(
         };
       },
     );
+  return {rows,total:Number(count?.total||0),limit:safeLimit,offset:safeOffset};
 }
 
 async function openReceivables(
@@ -2320,8 +2322,8 @@ export async function getV2FinanceDashboard(
       byProvider,
     },
 
-    movements,
-
+    movements:movements.rows,
+    movementPagination:{total:movements.total,limit:movements.limit,offset:movements.offset},
     receivables,
   };
 }

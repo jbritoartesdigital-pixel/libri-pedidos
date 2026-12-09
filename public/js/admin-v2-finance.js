@@ -250,8 +250,10 @@ export async function renderFinance(openOrderDetail = null) {
         );
     };
 
+  let movementOffset=0;const movementLimit=30;
   const load =
-    async () => {
+    async (keepPage=false) => {
+      if(keepPage!==true)movementOffset=0;
       if (
         preset.value
         === 'custom'
@@ -278,6 +280,7 @@ export async function renderFinance(openOrderDetail = null) {
               .trim(),
         });
 
+      params.set('limit',String(movementLimit));params.set('offset',String(movementOffset));
       if (
         preset.value
         === 'custom'
@@ -317,6 +320,7 @@ export async function renderFinance(openOrderDetail = null) {
         finance.movements
         || [];
 
+      const movementTotal=Number(finance.movementPagination?.total??rows.length);
       const receivables =
         finance.receivables
         || [];
@@ -435,7 +439,7 @@ export async function renderFinance(openOrderDetail = null) {
         <div class="finance-page">
           <section class="card" data-finance-page="movements">
             <div class="section-title">
-              <h2>Movimentações</h2>
+              <h2>Movimentações</h2><span class="status">${movementTotal} lançamentos</span>
             </div>
 
             ${
@@ -552,6 +556,7 @@ export async function renderFinance(openOrderDetail = null) {
         </div>
       `;
 
+      const movementPanel=content.querySelector('[data-finance-page="movements"]');if(movementPanel){const footer=document.createElement('div');footer.className='order-pagination';footer.innerHTML='<small>'+(rows.length?'Mostrando '+(movementOffset+1)+' a '+(movementOffset+rows.length)+' de '+movementTotal:'Nenhum lançamento')+'</small><div><button type="button" class="btn btn-ghost" data-movement-prev '+(movementOffset?'':'disabled')+'>Anterior</button> <button type="button" class="btn btn-secondary" data-movement-next '+(movementOffset+movementLimit<movementTotal?'':'disabled')+'>Próxima</button></div>';movementPanel.append(footer);footer.querySelector('[data-movement-prev]').onclick=()=>{movementOffset=Math.max(0,movementOffset-movementLimit);void load(true);};footer.querySelector('[data-movement-next]').onclick=()=>{movementOffset+=movementLimit;void load(true);};}
       showFinanceTab(activeFinanceTab);
       content.querySelectorAll('[data-finance-open-order]').forEach(button => {
         button.addEventListener('click', async () => {

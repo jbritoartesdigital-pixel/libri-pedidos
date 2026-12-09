@@ -87,10 +87,7 @@ export async function handleAdminV2CoreApi(
 
   if (method === 'GET' && path === '/api/admin/v2/orders/search') {
     try {
-      return json({
-        ok: true,
-        orders: await searchV2AdminOrders(env.DB, Object.fromEntries(url.searchParams.entries())),
-      });
+      return json({ok:true,...await searchV2AdminOrders(env.DB,Object.fromEntries(url.searchParams.entries()),{withTotal:true})});
     } catch (error) { return fail(error.message || 'Busca inválida.', 422); }
   }
 

@@ -644,11 +644,43 @@ async function changeCartAddon(index,group,code){
  const next=state.cartItems.map((x,i)=>i===index?{...x,addonCodes,comboCode:''}:x);
  const original=state.cartItems;cartAddonBusy=true;root.querySelectorAll('[data-cart-addon-index]').forEach(el=>el.disabled=true);try{const result=await request('/api/v3/cart/quote',{eventType:state.eventType,paymentMethod:'pix',items:next});if(state.step!=='cart'||state.cartItems!==original)return;const scroll=window.scrollY;cartOpenDetails=new Set(Array.from(root.querySelectorAll('details[data-cart-group][open]'),el=>el.dataset.cartGroup));state.cartItems=next;cartQuote=result.quote;cartError='';save();modalClose();renderCart();window.scrollTo({top:scroll,behavior:'instant'});}catch(e){cartError=e.message;renderCart();}finally{cartAddonBusy=false;root.querySelectorAll('[data-cart-addon-index]').forEach(el=>el.disabled=false);}
 }
-async function offerCartConfirmation(item){
- if(!INTERACTIVE.has(item.productCode)||(item.addonCodes||[]).some(c=>groupCode(c)==='confirmation'))return;
- const addon=catalog.addons.filter(a=>a.group==='confirmation').sort((a,b)=>a.priceCents-b.priceCents)[0],index=state.cartItems.findIndex(x=>x.productCode===item.productCode);if(!addon||index<0||!cartQuote)return;
- const proposed=state.cartItems.map((x,i)=>i===index?{...x,addonCodes:[...(x.addonCodes||[]),addon.code],comboCode:''}:x);
- try{const result=await request('/api/v3/cart/quote',{eventType:state.eventType,paymentMethod:'pix',items:proposed});if(state.step!=='cart'||!modalRoot.hidden)return;const delta=result.quote.totalCents-cartQuote.totalCents;modalRoot.innerHTML='<div class="v3-modal-card v3-offer-card" role="dialog" aria-modal="true" tabindex="-1"><span class="v3-eyebrow">Opcional para seu convite</span><h2>Quer acompanhar as confirmações em um painel?</h2><p>O WhatsApp já está incluído. Com o formulário, os convidados confirmam pelo convite e você acompanha as respostas.</p><div class="v3-offer-price">'+(delta>=0?'+ '+money(delta):'Economize '+money(-delta))+'</div><p>Total com o formulário no Pix: <strong>'+money(result.quote.totalCents)+'</strong></p><div class="v3-action-row"><button type="button" class="v3-btn v3-btn-text" data-action="close-modal">Agora não</button><button type="button" class="v3-btn v3-btn-primary" data-action="shop-cart-confirmation" data-value="'+index+'">Quero adicionar</button></div></div>';modalRoot.hidden=false;modalRoot.querySelector('[role="dialog"]')?.focus({preventScroll:true});}catch{/* Optional offer must never block checkout. */}
+let shopCartOffer=null;
+const shopOffersSeen=new Set();
+async function offerCartUpsell(item){
+ const index=state.cartItems.findIndex(x=>x.productCode===item.productCode);
+ if(index<0||!cartQuote||!quote||liveQuoteKey!==quoteKey()||!modalRoot.hidden)return;
+ const key=JSON.stringify([state.eventType,item.productCode,item.variantCode]);
+ if(shopOffersSeen.has(key))return;
+ const previousFinished=state.offerFinished,original=state.cartItems;
+ try{
+  // Reuse the original compatibility, combo and upgrade recommendations.
+  state.offerFinished=false;
+  const suggestion=await determineOffer();
+  if(!suggestion||state.cartItems!==original||state.step!=='cart'||!modalRoot.hidden)return;
+  let replacement={...item,comboCode:''};
+  if(suggestion.kind==='upgrade')replacement={...replacement,productCode:suggestion.productCode,variantCode:suggestion.variantCode};
+  else if(suggestion.kind==='addon'){
+   const addon=getAddon(suggestion.addonCode);if(!addon)return;
+   replacement.addonCodes=(item.addonCodes||[]).filter(c=>groupCode(c)!==addon.group&&(addon.group!=='moments'||groupCode(c)!=='filter')).concat(addon.code);
+  }else return;
+  const proposed=original.map((x,i)=>i===index?replacement:x);
+  const result=await request('/api/v3/cart/quote',{eventType:state.eventType,paymentMethod:'pix',items:proposed});
+  if(state.cartItems!==original||state.step!=='cart'||!modalRoot.hidden)return;
+  const delta=result.quote.totalCents-cartQuote.totalCents;
+  shopOffersSeen.add(key);shopCartOffer={original,proposed};
+  modalRoot.innerHTML='<div class="v3-modal-card v3-offer-card shop-upsell" role="dialog" aria-modal="true" aria-labelledby="shop-upsell-title" tabindex="-1"><span class="v3-eyebrow">Uma sugestão para seu convite</span><h2 id="shop-upsell-title">'+clean(suggestion.title)+'</h2><p>'+clean(suggestion.description)+'</p><div class="v3-offer-price">'+(delta>0?'Por mais '+money(delta):delta<0?'Economize '+money(-delta):'Sem acréscimo')+'</div><p>Novo total no Pix: <strong>'+money(result.quote.totalCents)+'</strong></p><div class="v3-action-row"><button type="button" class="v3-btn v3-btn-text" data-action="close-modal">Agora não</button><button type="button" class="v3-btn v3-btn-primary" data-action="shop-accept-upsell">'+(suggestion.kind==='upgrade'?'Quero melhorar meu convite':'Quero adicionar')+'</button></div></div>';
+  modalRoot.hidden=false;modalRoot.querySelector('[role="dialog"]')?.focus({preventScroll:true});
+ }catch{/* A recommendation must never block the original purchase. */}
+ finally{state.offerFinished=previousFinished;}
+}
+async function acceptShopUpsell(){
+ const proposal=shopCartOffer;if(!proposal||proposal.original!==state.cartItems||state.step!=='cart')return;
+ const button=modalRoot.querySelector('[data-action="shop-accept-upsell"]');if(button)button.disabled=true;
+ try{
+  const result=await request('/api/v3/cart/quote',{eventType:state.eventType,paymentMethod:'pix',items:proposal.proposed});
+  if(shopCartOffer!==proposal||proposal.original!==state.cartItems||state.step!=='cart')return;
+  state.cartItems=proposal.proposed;cartQuote=result.quote;cartError='';save();modalClose();renderCart();
+ }catch(e){if(shopCartOffer===proposal){if(button)button.disabled=false;const p=document.createElement('p');p.setAttribute('role','alert');p.textContent=e.message||'Não foi possível aplicar a sugestão.';modalRoot.querySelector('.shop-upsell')?.prepend(p);}}
 }
 function renderCart() {
   trackStoreStage('carrinho');
@@ -786,7 +818,7 @@ function markShopHistory(view){
  if(legacyCommercial||shopHistoryRestoring)return;
  const snapshot=shopSnapshot(view),previous=shopHistoryEntries.get(shopHistoryCurrent);
  if(previous?.routeKey===snapshot.routeKey){shopHistoryEntries.set(shopHistoryCurrent,{...snapshot,prior:previous.prior});return;}
- const id=++shopHistorySequence,first=shopHistoryCurrent===null,marker={libriStoreHistory:{session:shopHistorySession,id}};const url=new URL(location.href);if(view==='browse'||(view==='catalog'&&shopFamily==='invitation')){const occasion=view==='browse'?shopBrowseFilter:activeShopEvent();url.searchParams.set('catalogo','convites');if(occasion)url.searchParams.set('ocasiao',occasion);else url.searchParams.delete('ocasiao');}else{url.searchParams.delete('catalogo');url.searchParams.delete('ocasiao');}if(view==='cart'||view==='checkout')url.searchParams.set('sacola','1');else url.searchParams.delete('sacola');
+ const id=++shopHistorySequence,first=shopHistoryCurrent===null,marker={libriStoreHistory:{session:shopHistorySession,id}};const url=new URL(location.href);if(!legacyCommercial)url.searchParams.delete('fluxo');if(view==='browse'||(view==='catalog'&&shopFamily==='invitation')){const occasion=view==='browse'?shopBrowseFilter:activeShopEvent();url.searchParams.set('catalogo','convites');if(occasion)url.searchParams.set('ocasiao',occasion);else url.searchParams.delete('ocasiao');}else{url.searchParams.delete('catalogo');url.searchParams.delete('ocasiao');}if(view==='cart'||view==='checkout')url.searchParams.set('sacola','1');else url.searchParams.delete('sacola');
  shopHistoryEntries.set(id,{...snapshot,prior:shopHistoryCurrent});shopHistoryCurrent=id;
  if(first)history.replaceState(marker,'',url);else history.pushState(marker,'',url);
 }
@@ -915,13 +947,13 @@ async function handleShopAction(action,value){
  if(action==='shop-detail'){shopReturnView='catalog';await openShopDetail(value);return true;}
  if(action==='shop-addon'){if(!currentVariant()||!availableGroups().some(g=>g[0]===value))return true;const options=catalog.addons.filter(a=>a.group===value);if(options.length===1)await advanceGuided(value,hasGroup(value)?null:options[0].code);else openAddonGroup(value,true);return true;}
  if(action==='shop-remove-cart-addon'){const [index,code]=String(value).split('|'),item=state.cartItems[Number(index)];if(item?.addonCodes?.includes(code))await changeCartAddon(Number(index),groupCode(code),'');return true;}
-  if(action==='shop-cart-confirmation'){const addon=catalog.addons.filter(a=>a.group==='confirmation').sort((a,b)=>a.priceCents-b.priceCents)[0];if(addon)await changeCartAddon(Number(value),'confirmation',addon.code);return true;}
+  if(action==='shop-accept-upsell'){await acceptShopUpsell();return true;}
  if(action==='shop-add'){
   const item=shopItems().find(x=>x.code===shopCode);if(!item?.available)return true;
   let selectionItem;if(shopFamily==='invitation'){if(!currentVariant())return true;if(!quote||liveQuoteKey!==quoteKey())await refreshQuote();if(!quote||liveQuoteKey!==quoteKey())return true;selectionItem={productCode:state.productCode,variantCode:state.variantCode,addonCodes:[...state.addonCodes],comboCode:quote.combo?.code||''};}
   else if(shopFamily==='identity'){if(!item.source.variantCode)return true;selectionItem={productCode:'atelie_'+item.code,variantCode:item.source.variantCode,addonCodes:[]};}
   else selectionItem={productCode:item.source.productCode,variantCode:item.source.variantCode,addonCodes:[]};
-  if(putCart(selectionItem)){shopView='';setShopMode(false);await openCart();if(shopFamily==='invitation')await offerCartConfirmation(selectionItem);}return true;
+  if(putCart(selectionItem)){shopView='';setShopMode(false);await openCart();if(shopFamily==='invitation')await offerCartUpsell(selectionItem);}return true;
  }
  return false;
 }
@@ -950,6 +982,7 @@ function render() {
   }
 }
 function modalClose() {
+  shopCartOffer=null;
   pendingAdd=false;
   if(modalRoot.querySelector('.v3-offer-card')&&offer&&!state.offerFinished){
     state.dismissed.push(offer.id);state.offerFinished=true;offer=null;save();

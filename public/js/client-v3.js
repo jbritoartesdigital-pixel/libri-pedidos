@@ -3,7 +3,7 @@ import {mountStorePrivacy} from './store-privacy.js';
 import {pendingV3CheckoutKey,mountV3PaymentRecovery} from './client-v3-payment-recovery.js?v=79';
 import { mountV3Checkout } from './client-v3-checkout.js?v=102';
 import {commercialEntryCode, commercialEventAllowed} from './client-v3-commercial-entry.js?v=1';
-import {shopHome,shopEvents,shopCatalogue,shopDetail,shopHeading,shopCartCover,shopBrowse} from './client-v3-shop.js?v=5';
+import {shopHome,shopEvents,shopCatalogue,shopDetail,shopHeading,shopCartCover,shopBrowse} from './client-v3-shop.js?v=6';
 // Loja integrada: catálogo, cotações e checkout validados no servidor.
 const root = document.getElementById('v3-app');
 const modalRoot = document.getElementById('v3-modal');

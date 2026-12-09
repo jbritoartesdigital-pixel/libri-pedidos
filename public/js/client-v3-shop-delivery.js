@@ -4,7 +4,7 @@ export function shopDeliveryHtml(date='',context='home',events=[]){
  return '<section class="shop-delivery-check" aria-label="Consultar prazo"><h2>'+ (context==='home'?'Quando é sua festa?':'Previsão de entrega')+'</h2><label for="shop-event-date">Data da celebração</label><input class="shop-select" id="shop-event-date" type="date" value="'+esc(date)+'">'+(context==='home'?'<div class="shop-delivery-fields"><label>Tipo de celebração<select class="shop-select" id="shop-delivery-event"><option value="">Escolha a celebração</option>'+events.map(([key,label])=>'<option value="'+esc(key)+'">'+esc(label)+'</option>').join('')+'</select></label><label>Criação e configuração<select class="shop-select" id="shop-delivery-model" disabled><option value="">Escolha primeiro a celebração</option></select></label></div>':'')+'<div class="shop-delivery-result" role="status" aria-live="polite">'+(context==='home'?'Informe a data, celebração e criação para consultar a agenda.':'Informe a data para conferir a disponibilidade.')+'</div><small>Consulta sem compromisso. A reserva só ocorre na contratação.</small></section>';
 }
 const dateBr=s=>String(s||'').split('-').reverse().join('/');
-export function bindShopDelivery(root,{date,eventType,items,request,onDate,context,modelsForEvent}){
+export function bindShopDelivery(root,{date,eventType,items,request,onDate,context,modelsForEvent,eventBase=x=>x}){
  const input=root.querySelector('#shop-event-date'),result=root.querySelector('.shop-delivery-result');if(!input||!result)return;
  let version=0;
  const eventSelect=root.querySelector('#shop-delivery-event'),modelSelect=root.querySelector('#shop-delivery-model');let homeModels=[];
@@ -18,7 +18,7 @@ export function bindShopDelivery(root,{date,eventType,items,request,onDate,conte
   if(!selectedItems.length||!selectedEvent){result.textContent=context==='home'?'Data informada. Escolha a celebração e a criação para consultar.':'Escolha as opções do modelo para consultar o prazo.';return;}
   result.textContent='Consultando a agenda da Libri…';
   try{
-   const data=await request('/api/v3/cart/delivery-options',{eventDate:d,eventType:selectedEvent,items:selectedItems,paymentMethod:'pix'});
+   const data=await request('/api/v3/cart/delivery-options',{eventDate:d,eventType:eventBase(selectedEvent),items:selectedItems,paymentMethod:'pix'});
    if(token!==version||!result.isConnected||input.value!==d)return;
    const delivery=data.delivery,options=delivery.options||[];
    if(options.length){

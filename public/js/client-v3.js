@@ -20,6 +20,7 @@ try{welcomeAnswered=!simulationMode&&sessionStorage.getItem('libriV3WelcomeSeen'
 function personalTitle(text){const name=conversationName&&conversationName===conversationName.toLocaleUpperCase('pt-BR')?conversationName.toLocaleLowerCase('pt-BR').replace(/(^|\s)\p{L}/gu,x=>x.toLocaleUpperCase('pt-BR')):conversationName;return name?clean(name)+', '+text:text.charAt(0).toUpperCase()+text.slice(1);}
 function finishWelcome(name=''){conversationName=String(name).replace(/[\u0000-\u001f\u007f]/g,' ').trim().replace(/\s+/g,' ').slice(0,60);welcomeAnswered=true;if(!simulationMode)setJourneyName(conversationName);try{if(!simulationMode)sessionStorage.setItem('libriV3WelcomeSeen','1');}catch{}render();}
 function shouldAskName(){return !welcomeAnswered&&state.step==='event'&&!state.eventType&&!state.cartItems.length;}
+let showcaseFamily='';
 const EVENTS = [
  ['birthday','Aniversário','Infantil ou adulto'],['15_years','15 anos','Uma celebração especial'],['wedding','Casamento','A história do casal'],['celebration','Chá ou celebração','Bebê, revelação, chá de panela e outros'],['other','Outra celebração','Formatura, bodas e mais']
 ];
@@ -223,7 +224,7 @@ function renderBasket(){
 function studioArtwork(){const kind=state.creation==='identity'?'identity':state.creation==='retrospective'?'retrospective':'invitation';return '<div class="studio-art studio-art--'+kind+'" aria-hidden="true"><div class="studio-orbit"></div><div class="studio-paper studio-paper-back"></div><div class="studio-paper studio-paper-front"><img src="/images/libri-emblem.png" alt="" width="48" height="48"><span class="studio-paper-line"></span><span class="studio-paper-line studio-paper-line-short"></span></div><div class="studio-paper studio-paper-glass"></div></div>';}
 function panel(title, subtitle, content, buttons, index=0) {
   const fixed=['event','event-subtype','creation','intent','format','scenes','atelie','unready','atelie-detail','extras','review'].includes(state.step);
-  const stageLabel={event:'Sua celebração','event-subtype':'Sua celebração',creation:'Escolha seu serviço',intent:'Seu convite',format:'Formato do convite',scenes:'Duração da história',atelie:'Libri Ateliê','atelie-detail':'Detalhes do pacote',unready:'Retrospectivas',extras:'Personalize seu pedido',review:'Confira suas escolhas',cart:'Carrinho'}[state.step]||'';
+  const stageLabel={event:'Sua celebração','event-subtype':'Sua celebração',creation:'Escolha seu serviço',intent:'Seu convite',format:'Formato do convite',scenes:'Duração da história',atelie:'Identidade Visual','atelie-detail':'Detalhes do pacote',unready:'Retrospectivas',extras:'Personalize seu pedido',review:'Confira suas escolhas',cart:'Carrinho'}[state.step]||'';
   root.innerHTML = '<section class="v3-panel v3-stage-'+clean(state.step)+(fixed?' v3-panel--guided':'')+'">' +
     (fixed||state.step==='cart'?'':'<div class="v3-stage-progress">'+stepBar(index)+'</div>') +
     (fixed?'<div class="v3-stage-heading">':'')+
@@ -259,16 +260,40 @@ function intro() {
 }
 function renderWelcome(){
   hideBasket();
-  root.innerHTML='<section class="v3-panel v3-panel--guided v3-stage-welcome"><div class="v3-stage-heading"><span class="v3-welcome-kicker">VAMOS COMEÇAR?</span><h1 class="v3-title">Como posso chamar você?</h1><p class="v3-text">Quero conhecer um pouquinho de você antes de criarmos algo especial.</p></div><div class="v3-stage-body"><form id="v3-welcome-form" class="v3-welcome-form"><label for="v3-welcome-name">Seu primeiro nome (opcional)</label><input id="v3-welcome-name" class="v3-at-input" maxlength="60" type="text" autocomplete="given-name" placeholder="Como você prefere ser chamada ou chamado?"><button type="submit" class="v3-btn v3-btn-primary">Continuar</button><button type="button" class="v3-btn v3-btn-text" data-action="welcome-skip">Prefiro não informar</button></form></div></section>';
+  if(state.entryProductCode){root.innerHTML='<section class="libri-showcase"><h1 class="v3-title">'+clean(PRODUCTS[state.entryProductCode]?.title||'Seu convite')+'</h1><p>Escolha o tipo de evento para conhecer o modelo e os valores.</p><button class="v3-btn v3-btn-primary" data-action="welcome-skip">Continuar para o evento</button></section>';root.setAttribute('aria-busy','false');return;}
+  const categories=[
+   ['invitation','Convites Digitais','Convide de um jeito inesquecível.','Explorar modelos','Convites'],
+   ['identity','Identidade Visual','Uma identidade única para cada detalhe.','Conhecer pacotes','Identidade'],
+   ['retrospective','Retrospectivas','Transforme lembranças em um filme especial.','Ver pacotes','Retrospectivas']
+  ];
+  const cards=categories.map(([family,title,description,cta,label])=>'<article class="libri-showcase-card"><div class="libri-showcase-media libri-showcase-media--'+family+'" data-showcase-media="'+family+'"><span class="libri-showcase-illustration" aria-hidden="true">'+(family==='invitation'?'✉':family==='identity'?'✳':'▷')+'</span><span class="libri-showcase-media-caption">Conheça nossos formatos</span></div><div class="libri-showcase-copy"><h2>'+title+'</h2><p>'+description+'</p><strong>'+clean(servicePrice(family)||'Consulte as opções')+'</strong><button class="v3-btn v3-btn-primary" type="button" data-action="showcase-service" data-value="'+family+'">'+cta+' <span aria-hidden="true">›</span></button></div></article>').join('');
+  root.innerHTML='<section class="libri-showcase"><header class="libri-showcase-hero"><span>LIBRI CONVITES · ESTÚDIO CRIATIVO</span><h1 class="v3-title">Sua celebração, do seu jeito.</h1><p>Convites, artes e memórias personalizados para tornar seu dia ainda mais especial.</p></header><div class="libri-showcase-grid">'+cards+'</div><section class="libri-showcase-how"><h2>Do sonho à entrega</h2><p>Escolha sua criação, confira o prazo e o valor, finalize o pagamento e envie os detalhes na área do seu pedido.</p><button class="v3-btn v3-btn-secondary" type="button" data-action="showcase-help">Como funciona</button></section><button type="button" class="v3-btn v3-btn-text" data-action="welcome-skip">Prefiro começar pelo tipo de evento</button><details class="libri-showcase-personal"><summary>Personalizar atendimento (opcional)</summary><form id="v3-welcome-form" class="v3-welcome-form"><label for="v3-welcome-name">Seu primeiro nome</label><input id="v3-welcome-name" class="v3-at-input" maxlength="60" type="text" autocomplete="given-name"><button type="submit" class="v3-btn v3-btn-secondary">Continuar</button></form></details></section>';
   root.setAttribute('aria-busy','false');
   root.querySelector('#v3-welcome-form').addEventListener('submit',event=>{event.preventDefault();finishWelcome(root.querySelector('#v3-welcome-name').value);});
+  loadShowcaseMedia();
+}
+async function loadShowcaseMedia(){
+ try{
+  const result=await request('/api/v2/gallery');if(!root.querySelector('.libri-showcase'))return;
+  const items=(result.items||[]).filter(x=>EVENTS.some(e=>e[0]===x.eventType));
+  for(const node of root.querySelectorAll('[data-showcase-media]')){
+   const item=items.find(x=>cartFamily(x.productCode)===node.dataset.showcaseMedia&&galleryThumbnail(x));if(!item)continue;
+   const img=document.createElement('img');img.alt='Exemplo publicado: '+(item.themeLabel||'criação Libri');img.loading='lazy';img.src=galleryThumbnail(item);
+   img.onload=()=>{if(node.isConnected){const label=document.createElement('span');label.className='libri-showcase-media-caption';label.textContent=item.themeLabel||EVENTS.find(e=>e[0]===item.eventType)?.[1]||'Exemplo publicado';node.replaceChildren(img,label);}};
+  }
+ }catch{}
+}
+async function continueShowcaseFamily(){
+ const family=showcaseFamily;showcaseFamily='';state.creation=family;
+ if(family==='invitation'){state.intent='all';await go('format');}
+ else await go(family==='identity'?'atelie':'unready');
 }
 function renderEvent() {
   const entry=state.entryProductCode;
   const entries=entry?EVENTS.filter(item=>commercialEventAllowed(entry,item[0])):EVENTS;
   panel(personalTitle('qual é o seu evento?'), entry?'Você escolheu '+PRODUCTS[entry].title+'. Informe a celebração para continuar.':'',
     '<div class="v3-grid">' + entries.map(item => choice(item[0],item[1],item[2],state.eventType,'event')).join('') + '</div>',
-    entry?'<button type="button" class="v3-btn v3-btn-text" data-action="cancel-commercial-entry">Escolher outro formato</button>':'',0);
+    entry?'<button type="button" class="v3-btn v3-btn-text" data-action="cancel-commercial-entry">Escolher outro formato</button>':'<button type="button" class="v3-btn v3-btn-text" data-action="showcase-home">Voltar à vitrine</button>',0);
 }
 async function continueCommercialEntry(){
   const code=state.entryProductCode,product=getProduct(code),viewExamples=state.entryViewExamples;
@@ -286,15 +311,21 @@ function renderEventSubtype(){
  const options=EVENT_SUBTYPES[state.eventType]||[];
  panel('Qual é a celebração?','','<div class="v3-choices-stack">'+options.map(x=>choice(x[0],x[1],'',state.eventSubtype,'event-subtype')).join('')+'</div>',actions(true,'',null),0);
 }
+function startingPrice(values){const prices=values.filter(v=>Number.isFinite(v)&&v>0);return prices.length?'A partir de '+money(Math.min(...prices)):'';}
+function servicePrice(family){
+ if(family==='invitation')return startingPrice((catalog?.products||[]).filter(p=>PRODUCTS[p.code]&&(!state.eventType||commercialEventAllowed(p.code,state.eventType))).flatMap(p=>p.variants.map(v=>v.priceCents)));
+ if(family==='identity')return startingPrice(ateliePackages.filter(p=>p.purchaseAvailable).map(p=>p.priceCents));
+ return startingPrice(retrosPackages.filter(p=>p.previewAvailable).map(p=>p.previewPriceCents));
+}
 function renderCreation() {
   panel('O que gostaria de criar?',
     'Escolha um serviço. Você pode combinar mais de um.',
     '<div class="v3-choices-stack">' +
-    choice('invitation','Convite digital','Convites em vídeo ou interativos, feitos no tema da sua festa.',state.creation,'creation') +
+    choice('invitation','Convite digital','Vídeo ou interativo · '+(servicePrice('invitation')||'Consulte os formatos')+'. Prazo conforme agenda.',state.creation,'creation') +
     choice('identity','Identidade visual',
-      'Nome, cores e artes personalizadas para deixar tudo combinando.',state.creation,'creation') +
+      'Artes personalizadas · '+(servicePrice('identity')||'Consulte os pacotes')+'. Mínimo de 15 dias.',state.creation,'creation') +
     choice('retrospective','Retrospectiva',
-      'Um vídeo com suas fotos e lembranças, para emocionar na festa.',state.creation,'creation') +
+      'Vídeo com suas memórias · '+(servicePrice('retrospective')||'Consulte os pacotes')+'. Mínimo de 15 dias.',state.creation,'creation') +
     '</div>',
     actions(true,'',null),1);
 }
@@ -318,11 +349,15 @@ function showRetroDetails(code){
    '<div class="v3-action-row"><button type="button" class="v3-btn v3-btn-text" data-action="close-modal">Voltar</button>'+(item.previewAvailable?'<button type="button" class="v3-btn v3-btn-primary" data-action="retro-buy" data-value="'+clean(item.code)+'">Adicionar ao carrinho</button>':'')+'</div></div>';
   modalRoot.hidden=false;modalRoot.querySelector('[role="dialog"]')?.focus({preventScroll:true});
 }
+function eventAtelieCopy(value){
+ const text=String(value||'');if(state.eventType==='birthday')return text;
+ return text.replace(/criança ilustrada \((\d+) poses\) OU ilustração temática equivalente \(\d+ variações\)/gi,'ilustração temática ($1 variações)').replace(/\d+ poses da criança ilustrada/gi,m=>m.replace(/poses da criança ilustrada/i,'variações da ilustração temática')).replace(/identidade da criança/gi,'identidade da celebração');
+}
 function renderAtelie() {
   const cards = ateliePackages.map(item =>
     '<button type="button" class="v3-choice '+(item.code===state.ateliePackage?'is-selected':'')+
       '" data-action="atelie-package" data-value="'+clean(item.code)+'" aria-pressed="'+(item.code===state.ateliePackage)+'">'+
-      '<span class="v3-choice-copy"><strong>'+clean(item.name)+'</strong><small>'+clean(item.shortDescription)+'</small>'+
+      '<span class="v3-choice-copy"><strong>'+clean(item.name)+'</strong><small>'+clean(eventAtelieCopy(item.shortDescription))+'</small>'+
       '<span class="v3-price">'+(item.purchaseAvailable?money(item.priceCents):'Consultar detalhes')+'</span></span></button>'
   ).join('');
   panel('Sua festa, com tudo combinando',
@@ -335,11 +370,11 @@ function renderAtelieDetail() {
   const item = ateliePackages.find(p=>p.code===state.ateliePackage);
   if (!item) {state.step='atelie';renderAtelie();return;}
   const includes=item.scopeApproved&&item.includedItems.length
-    ? '<ul class="v3-included">'+item.includedItems.map(x=>'<li>'+clean(x)+'</li>').join('')+'</ul>'
+    ? '<ul class="v3-included">'+item.includedItems.map(x=>'<li>'+clean(eventAtelieCopy(x))+'</li>').join('')+'</ul>'
     : '<p class="v3-text">Os itens e quantidades exatos ainda aguardam aprovação do catálogo oficial. Não vamos prometer entregas antes disso.</p>';
   const exclusions=[...(item.excludedCommon||[]),...(item.excludedItems||[])];
   const excluded='<ul class="v3-mini">'+exclusions.map(x=>'<li>'+clean(x)+'</li>').join('')+'</ul>';
-  panel('Pacote '+clean(item.name),clean(item.shortDescription),
+  panel('Pacote '+clean(item.name),clean(eventAtelieCopy(item.shortDescription)),
     '<h2 class="v3-title" style="font-size:20px">O que você recebe</h2>'+includes+
     '<details class="v3-terms-disclosure"><summary>O que não está incluído</summary>'+excluded+'</details>'+
     '<div class="v3-total">'+(item.purchaseAvailable?'<strong>Valor do pacote</strong><b>'+money(item.priceCents)+'</b>':'<strong>Compra ainda não liberada.</strong>')+'</div>'+ 
@@ -360,7 +395,7 @@ function formatCodes() {
   const codes = ['interactive_essential','interactive_gif','interactive_animated'];
   if (state.eventType === 'wedding') codes.push('book','infinite');
   if (state.eventType === '15_years' || state.eventType === 'other') codes.push('infinite');
-  return codes;
+  return state.intent==='all'?['cinematic_video','cinematic_interactive',...codes]:codes;
 }
 // Illustrative demonstrations of how each format behaves, not portfolio artwork.
 const formatShort={cinematic_video:'História animada personalizada, enviada pelo WhatsApp.',cinematic_interactive:'História animada com acesso à localização, confirmação de presença e presentes.',interactive_essential:'Arte da festa com acesso à localização, confirmação de presença e presentes.',interactive_gif:'Arte com detalhes em movimento e atalhos para as informações da festa.',interactive_animated:'Uma abertura animada revela o convite com os atalhos da festa.',book:'Um convite de casamento em páginas que o convidado folheia pelo celular.',infinite:'Um convite em que o convidado desliza a tela para descobrir os detalhes da festa.'};
@@ -368,14 +403,31 @@ function formatVisual(code){
  const isFilm=SCENE_PRODUCTS.has(code),interactive=code!=='cinematic_video';
  return '<span aria-hidden="true" class="v3-format-demo v3-demo-'+clean(code)+'"><span class="v3-demo-phone"><span class="v3-demo-screen">'+(code==='book'?'<i class="v3-demo-page"></i>':isFilm?'<i class="v3-demo-film"></i><i class="v3-demo-play"></i><i class="v3-demo-progress"></i>':'<i class="v3-demo-art"></i><i class="v3-demo-title"></i><i class="v3-demo-lines"></i>')+(interactive?'<span class="v3-demo-buttons"><i></i><i></i><i></i></span>':'')+(code==='interactive_animated'?'<i class="v3-demo-cover"></i>':'')+'</span></span></span>';
 }
+const formatGalleryCache=new Map();
+function galleryThumbnail(item){
+ const path=item?.previewPath||((item?.mediaType==='image')?item.mediaPath:'');
+ return /^\/api\/v2\/gallery\/\d+\/(preview|media)$/.test(path||'')?path:'';
+}
+async function loadFormatThumbnails(eventType){
+ if(!eventType)return;
+ let pending=formatGalleryCache.get(eventType);
+ if(!pending){pending=request('/api/v2/gallery?strictEvent=1&eventType='+encodeURIComponent(eventType)).then(x=>(x.items||[]).filter(y=>y.eventType===eventType)).catch(()=>[]);formatGalleryCache.set(eventType,pending);}
+ const items=await pending;if(state.step!=='format'||state.eventType!==eventType)return;
+ for(const node of root.querySelectorAll('[data-format-thumb]')){
+  const item=items.find(x=>x.productCode===node.dataset.formatThumb&&galleryThumbnail(x));if(!item)continue;
+  const img=document.createElement('img');img.src=galleryThumbnail(item);img.alt='Exemplo publicado de '+labelForEvent();
+  img.onload=()=>{if(node.isConnected){node.replaceChildren(img);node.classList.add('has-real-example');}};
+ }
+}
 function renderFormats(){
  const codes=formatCodes().filter(code=>getProduct(code));
  const cards=codes.map(code=>{
   const product=getProduct(code),detail=PRODUCTS[code],price=product.variants[0]?.priceCents;
   const label=code==='cinematic_video'?'VÍDEO PARA ENVIAR':code==='cinematic_interactive'?'EXPERIÊNCIA INTERATIVA':code==='interactive_essential'?'ARTE PERSONALIZADA':code==='interactive_gif'?'ARTE EM MOVIMENTO':code==='interactive_animated'?'ABERTURA ANIMADA':'CONVITE INTERATIVO';
-  return '<article class="v3-format-card" data-format="'+clean(code)+'"><span class="v97-card-overline">'+label+'</span><button type="button" class="v3-format-select" data-action="product" data-value="'+clean(code)+'" aria-pressed="'+(state.productCode===code)+'"><span class="v3-choice-copy"><strong>'+cardTitleHtml(code,detail?.title||product.name,'product')+'</strong><small>'+clean(formatShort[code]||detail?.description||product.shortDescription)+'</small></span></button><div class="v107-format-footer">'+(price!=null?'<span class="v3-price"><small>'+(SCENE_PRODUCTS.has(code)?'A partir de':'Total')+'</small> '+money(price)+'</span>':'')+'<button type="button" class="v3-example-link" data-action="show-examples" data-value="'+clean(code)+'">Ver exemplo real</button></div></article>';
+  return '<article class="v3-format-card" data-format="'+clean(code)+'"><span class="v97-card-overline">'+label+'</span><button type="button" class="v3-format-select" data-action="product" data-value="'+clean(code)+'" aria-pressed="'+(state.productCode===code)+'"><span class="v3-format-thumb" data-format-thumb="'+clean(code)+'">'+formatVisual(code)+'</span><span class="v3-choice-copy"><strong>'+cardTitleHtml(code,detail?.title||product.name,'product')+'</strong><small>'+clean(formatShort[code]||detail?.description||product.shortDescription)+'</small></span></button><div class="v107-format-footer">'+(price!=null?'<span class="v3-price"><small>'+(SCENE_PRODUCTS.has(code)?'A partir de':'Total')+'</small> '+money(price)+'</span>':'')+'<button type="button" class="v3-example-link" data-action="show-examples" data-value="'+clean(code)+'">Ver exemplo real</button></div></article>';
  }).join('');
  panel('Como seu convidado vai receber?', 'Toque no formato que prefere.', '<div class="v3-format-list" data-count="'+codes.length+'">'+cards+'</div>',actions(true,'',null),2);
+ loadFormatThumbnails(state.eventType);
 }
 let customScenes=false;
 function durationVisual(n){return '<span class="v3-duration-visual" aria-hidden="true">'+Array.from({length:n},(_,i)=>'<i style="--scene-index:'+i+'"></i>').join('')+'</span>';}
@@ -564,6 +616,7 @@ function showCartAdded(){
  modalClose();modalRoot.innerHTML='<div class="v3-modal-card v3-added-card" role="dialog" aria-modal="true" tabindex="-1" aria-labelledby="v3-added-title"><span class="v3-eyebrow">Seu pedido</span><h2 id="v3-added-title">Adicionado ao carrinho</h2><p>Você pode conferir seu pedido ou escolher outro serviço.</p><div class="v3-action-row"><button type="button" class="v3-btn v3-btn-secondary" data-action="added-more">Adicionar outro serviço</button><button type="button" class="v3-btn v3-btn-primary" data-action="added-view">Ver pedido</button></div></div>';modalRoot.hidden=false;modalRoot.querySelector('[role="dialog"]')?.focus({preventScroll:true});
 }
 async function openCart(){
+  if(!state.cartItems.length){cartRevision++;cartQuote=null;cartError='';state.step=state.eventType?'creation':'event';render();return;}
   const revision=cartRevision+1;
   if(state.step==='cart'){cartEventDate=root.querySelector('#v3CartEventDate')?.value||cartEventDate;cartOpenDetails=new Set(Array.from(root.querySelectorAll('details[data-cart-group][open]'),el=>el.dataset.cartGroup));}
   hideBasket();state.step='cart';save();cartQuote=null;cartError='';cartRevision++;
@@ -613,8 +666,8 @@ async function showExamples(code){
  if(!getProduct(code)||!formatCodes().includes(code))return;
  modalRoot.hidden=false;modalRoot.innerHTML='<div class="v3-modal-card" role="dialog" aria-modal="true" tabindex="-1"><h2>Exemplos deste formato</h2><p class="v3-inline-loading" role="status"><span class="v3-inline-line" aria-hidden="true"></span>Preparando os exemplos…</p><button type="button" class="v3-btn v3-btn-text" data-action="close-modal">Voltar</button></div>';
  try{
-  const response=await request('/api/v2/gallery?productCode='+encodeURIComponent(code)+'&eventType='+encodeURIComponent(state.eventType));
-  const cards=(response.items||[]).filter(x=>x.productCode===code).slice(0,8).map(x=>{
+  const response=await request('/api/v2/gallery?strictEvent=1&productCode='+encodeURIComponent(code)+'&eventType='+encodeURIComponent(state.eventType));
+  const cards=(response.items||[]).filter(x=>x.productCode===code&&x.eventType===state.eventType).slice(0,8).map(x=>{
     const media=/^\/api\/v2\/gallery\/\d+\/media$/.test(x.mediaPath||'')?x.mediaPath:'';
     const preview=/^\/api\/v2\/gallery\/\d+\/preview$/.test(x.previewPath||'')?x.previewPath:'';
     const url=/^https:\/\//i.test(x.externalUrl||'')?x.externalUrl:'';
@@ -794,11 +847,14 @@ async function handleStoreClick(event) {
   storeActionBusy=true;
   try {
     if(action==='skip-intro'){sessionStorage.setItem('libriV3IntroSeen','1');render();return;}
-    if(action==='welcome-skip'){finishWelcome();return;}
+    if(action==='showcase-help'){document.getElementById('v3-store-help')?.click();return;}
+    if(action==='showcase-home'){showcaseFamily='';if(state.cartItems.length){await openCart();return;}state.eventType='';state.eventSubtype='';state.step='event';welcomeAnswered=false;render();return;}
+    if(action==='showcase-service'&&['invitation','identity','retrospective'].includes(value)){showcaseFamily=value;finishWelcome();return;}
+    if(action==='welcome-skip'){showcaseFamily='';finishWelcome();return;}
     if(action==='retry'){await init();return;}
     if(action==='cancel-commercial-entry'){state.entryProductCode='';state.entryViewExamples=false;await go('event');return;}
-    if(action==='event'){if(!EVENTS.some(x=>x[0]===value)||state.entryProductCode&&!commercialEventAllowed(state.entryProductCode,value))return;if(state.eventType===value){if(state.entryProductCode&&!EVENT_SUBTYPES[value]){await continueCommercialEntry();return;}await go(EVENT_SUBTYPES[value]?'event-subtype':'creation');return;}if(state.eventType!==value&&state.cartItems.length&&!window.confirm('Alterar o tipo de evento? Os serviços serão mantidos no carrinho, mas os valores e as condições precisarão ser conferidos novamente.'))return;state.eventType=value;state.eventSubtype='';state.creation='';state.ateliePackage='';state.intent='';state.productCode='';state.variantCode='';state.addonCodes=[];state.addonQuestion=0;quote=null;liveQuoteKey='';if(state.entryProductCode&&!EVENT_SUBTYPES[value]){await continueCommercialEntry();return;}await go(EVENT_SUBTYPES[value]?'event-subtype':'creation');return;}
-    if(action==='event-subtype'){if(!(EVENT_SUBTYPES[state.eventType]||[]).some(x=>x[0]===value))return;state.eventSubtype=value;if(state.entryProductCode){await continueCommercialEntry();return;}await go('creation');return;}
+    if(action==='event'){if(!EVENTS.some(x=>x[0]===value)||state.entryProductCode&&!commercialEventAllowed(state.entryProductCode,value))return;if(state.eventType===value){if(state.entryProductCode&&!EVENT_SUBTYPES[value]){await continueCommercialEntry();return;}if(showcaseFamily&&!EVENT_SUBTYPES[value]){await continueShowcaseFamily();return;}await go(EVENT_SUBTYPES[value]?'event-subtype':'creation');return;}if(state.eventType!==value&&state.cartItems.length&&!window.confirm('Alterar o tipo de evento? Os serviços serão mantidos no carrinho, mas os valores e as condições precisarão ser conferidos novamente.'))return;state.eventType=value;state.eventSubtype='';state.creation='';state.ateliePackage='';state.intent='';state.productCode='';state.variantCode='';state.addonCodes=[];state.addonQuestion=0;quote=null;liveQuoteKey='';if(state.entryProductCode&&!EVENT_SUBTYPES[value]){await continueCommercialEntry();return;}if(showcaseFamily&&!EVENT_SUBTYPES[value]){await continueShowcaseFamily();return;}await go(EVENT_SUBTYPES[value]?'event-subtype':'creation');return;}
+    if(action==='event-subtype'){if(!(EVENT_SUBTYPES[state.eventType]||[]).some(x=>x[0]===value))return;state.eventSubtype=value;if(state.entryProductCode){await continueCommercialEntry();return;}if(showcaseFamily){await continueShowcaseFamily();return;}await go('creation');return;}
     if(action==='creation'){if(!['invitation','identity','retrospective'].includes(value))return;if(state.creation!==value)state.ateliePackage='';state.creation=value;await go(value==='invitation'?'intent':value==='identity'?'atelie':'unready');return;}
     if(action==='atelie-package'){if(!ateliePackages.some(p=>p.code===value))return;state.ateliePackage=value;await go('atelie-detail');return;}
     if(action==='atelie-detail'){if(state.ateliePackage)await go('atelie-detail');return;}
@@ -830,7 +886,7 @@ async function handleStoreClick(event) {
     if(action==='guided-options'){if(!guidedBusy){const variants=catalog.addons.filter(a=>a.group===value);if(variants.length===1)await advanceGuided(value,hasGroup(value)?null:variants[0].code);else openAddonGroup(value,true);}return;}
     if(action==='guided-addon'||action==='guided-skip'){modalClose();button.disabled=true;try{await advanceGuided(action==='guided-addon'?groupCode(value):value,action==='guided-addon'?value:null);}finally{button.disabled=false;}return;}
     if(action==='guided-back'){if(guidedBusy)return;state.addonQuestion=0;await go(SCENE_PRODUCTS.has(state.productCode)?'scenes':'format');return;}
-    if(action==='guided-finish'){if(guidedBusy||pendingAdd)return;state.addonQuestion=0;if(!quote||liveQuoteKey!==quoteKey())await refreshQuote();offer=await determineOffer();if(offer&&!state.offerFinished){pendingAdd=true;openOfferModal();}else addConfiguredInvite();return;}
+    if(action==='guided-finish'){if(guidedBusy||pendingAdd)return;state.addonQuestion=0;if(!quote||liveQuoteKey!==quoteKey())await refreshQuote();offer=hasGroup('save_the_date')?null:await determineOffer();if(offer&&!state.offerFinished){pendingAdd=true;openOfferModal();}else addConfiguredInvite();return;}
     if(action==='addon-group'){openAddonGroup(value);return;}
     if(action==='close-modal'){modalClose();return;}
     if(action==='remove-addon'){
@@ -920,7 +976,7 @@ async function handleStoreClick(event) {
     if(action==='back'){
       const previous={
         'event-subtype':'event',creation:EVENT_SUBTYPES[state.eventType]?'event-subtype':'event',unready:'creation',atelie:'creation','atelie-detail':'atelie',intent:'creation',
-        format:'intent',scenes:'format',
+        format:state.intent==='all'?'creation':'intent',scenes:'format',
         extras:SCENE_PRODUCTS.has(state.productCode)?'scenes':'format',
         review:'extras'
       };
@@ -985,22 +1041,19 @@ async function init({skipRecovery=false}={}) {
     state.variantCode='';
     state.step=SCENE_PRODUCTS.has(state.productCode)?'scenes':'format';
   }
-  if(!state.eventType)state.step='event';
+  if(!state.eventType||(['cart','atelie-checkout'].includes(state.step)&&!state.cartItems.length)||(['review','extras','scenes','format'].includes(state.step)&&!state.productCode&&!state.intent)){
+    state.step='event';state.eventType='';state.eventSubtype='';
+  }
+  if(['review','extras'].includes(state.step)&&!currentVariant())state.step=state.productCode&&SCENE_PRODUCTS.has(state.productCode)?'scenes':'format';
   if(state.entryProductCode&&state.step!=='event-subtype')state.step='event';
   if(state.step==='cart'||state.step==='atelie-checkout'){await openCart();return;}
   if(state.step==='extras'||state.step==='review'){await go(state.step);return;}
   if(state.productCode&&state.variantCode&&['format','scenes'].includes(state.step))await refreshQuote();
-  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if(!simulationMode&&!sessionStorage.getItem('libriV3IntroSeen')&&state.step==='event'&&!reduced){
-    intro();
-    window.setTimeout(()=>{
-      if(!sessionStorage.getItem('libriV3IntroSeen')){
-        sessionStorage.setItem('libriV3IntroSeen','1');
-        render();
-      }
-    },2300);
-  }else render();
+  render();
 }
+document.getElementById('v3-store-help')?.addEventListener('click',()=>{
+ modalRoot.innerHTML='<div class="v3-modal-card" role="dialog" aria-modal="true" aria-labelledby="store-help-title" tabindex="-1"><h2 id="store-help-title">Como funciona a Libri</h2><ol class="v3-help-steps"><li><strong>Escolha o serviço.</strong> Veja os formatos e pacotes com os valores atuais.</li><li><strong>Monte seu pedido.</strong> Adicione apenas o que desejar e confira a previsão de entrega disponível.</li><li><strong>Confirme a contratação.</strong> Escolha Pix integral ou cartão integral e consulte as condições.</li><li><strong>Envie os dados.</strong> Após o pagamento confirmado, preencha o briefing na área do pedido. Para retrospectivas, envie os materiais pelo WhatsApp.</li><li><strong>Receba seu trabalho.</strong> A Libri prepara a arte personalizada e disponibiliza a entrega conforme o serviço contratado.</li></ol><details><summary>Quando recebo?</summary><p>Convites: conforme agenda. Ateliê e retrospectivas: mínimo de 15 dias corridos após pagamento, briefing e materiais necessários completos.</p></details><details><summary>Recebo produtos impressos?</summary><p>Não. Os serviços desta loja são digitais.</p></details><p><a href="https://www.instagram.com/libriconvites/" target="_blank" rel="noopener noreferrer">Tire suas dúvidas com a Libri no Instagram</a></p><button class="v3-btn v3-btn-secondary" data-action="close-modal">Voltar à loja</button></div>';modalRoot.hidden=false;modalRoot.querySelector('[role="dialog"]')?.focus();
+});
 if(!simulationMode)mountStorePrivacy();
 // V3 keeps the privacy controls accessible inside its single viewport.
 const site=document.querySelector('.v3-site'),privacy=document.getElementById('libri-privacy');

@@ -95,11 +95,11 @@ export async function openV3AdminOrder(code,initial,onChanged){
  const url='/api/admin/v2/orders/'+encodeURIComponent(code)+'/v3/production/'+family+'/preview/'+preview?.id;
  return '<div class="notice"><h4>Produção · '+esc(statuses[s.productionStatus]||'Aguardando produção')+'</h4><p>Combine eventuais ajustes pelo WhatsApp.</p>'+
  (preview&&preview.available!==false?'<details><summary>Prévia anterior (histórico)</summary><p>'+(preview.externalChannel==='whatsapp'?'Prévia '+esc(preview.version)+' enviada pelo WhatsApp':preview.externalChannel==='drive'?(preview.externalUrl?'<a href="'+esc(preview.externalUrl)+'" target="_blank" rel="noopener noreferrer">Ver prévia no Drive</a>':'Prévia no Drive'):'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">Ver prévia '+esc(preview.version)+'</a>')+' · Ajustes até '+esc(preview.adjustmentDeadline.slice(0,10))+'</p></details>':'')+
- (quickStart(s)||'')+quickFinish(s)+
+ (quickStart(s)||'')+quickFinish(s)+(['waiting_customer','adjustments','approved'].includes(s.productionStatus)?button('continue_whatsapp','Continuar produção pelo WhatsApp'):'')+
  (s.productionStatus==='in_production'?'<p>Quando terminar, registre a entrega pelo WhatsApp ou disponibilize o arquivo final abaixo.</p>':'')+
  (s.productionStatus==='adjustments'?'<p>Solicitação: '+esc(p.events.find(e=>e.action==='adjustments_requested')?.note||'')+'</p><label>Observação da conferência<textarea maxlength="2000" data-production-note="'+family+'"></textarea></label>'+
- (p.revisionsIncluded!==null&&p.revisionsUsed<p.revisionsIncluded?button('included_revision','Usar rodada incluída'):'')+button('libri_correction','Corrigir erro da Libri sem consumir rodada')+button('extra_quote','Registrar necessidade de orçamento')+button('return_preview','Retornar para aprovação'):'')+
- '<details><summary>Histórico de produção</summary>'+p.events.map(e=>'<p>'+esc(e.created_at)+' · '+esc(({started:'Produção iniciada',preview_published:'Prévia publicada',approved:'Aprovada pela cliente',adjustments_requested:'Ajustes solicitados',included_revision:'Rodada utilizada',libri_correction:'Correção da Libri',extra_quote:'Orçamento necessário',return_preview:'Retorno à aprovação'})[e.action]||e.action)+(e.note?' · '+esc(e.note):'')+'</p>').join('')+'</details></div>';
+ (p.revisionsIncluded!==null&&p.revisionsUsed<p.revisionsIncluded?button('included_revision','Usar rodada incluída'):'')+button('libri_correction','Corrigir erro da Libri sem consumir rodada')+button('extra_quote','Registrar necessidade de orçamento'):'')+
+ '<details><summary>Histórico de produção</summary>'+p.events.map(e=>'<p>'+esc(e.created_at)+' · '+esc(({started:'Produção iniciada',preview_published:'Prévia publicada',approved:'Aprovada pela cliente',adjustments_requested:'Ajustes solicitados',included_revision:'Rodada utilizada',libri_correction:'Correção da Libri',extra_quote:'Orçamento necessário',return_preview:'Retorno à aprovação',continue_whatsapp:'Produção retomada pelo WhatsApp'})[e.action]||e.action)+(e.note?' · '+esc(e.note):'')+'</p>').join('')+'</details></div>';
  }
  function albumLinkHtml(s){
   const albums=brief.schemaContext?.services?.find(x=>x.family==='convite')?.snapshot?.addons||[];
@@ -365,10 +365,11 @@ export async function openV3AdminOrder(code,initial,onChanged){
      path+='/publish';payload={...payload,confirmed:true,interactiveUrl:host.querySelector('[data-interactive-url="'+family+'"]')?.value.trim()||''};
      if(family==='retrospectiva'){const external=readExternal(family,'final');if(external.channel==='drive'&&!external.url){showToast('Informe o link do Google Drive.');return;}payload.externalChannel=external.channel;payload.externalUrl=external.url;}else{payload.externalUrl=host.querySelector('[data-external-url="final-'+family+'"]')?.value.trim()||'';if(!payload.externalUrl&&!payload.interactiveUrl&&!s.delivery?.files?.length){showToast('Informe o link do Google Drive.');return;}}
    }
- }else if(['start','publish','included_revision','libri_correction','extra_quote','return_preview'].includes(action)){
+ }else if(['start','publish','included_revision','libri_correction','extra_quote','return_preview','continue_whatsapp'].includes(action)){
    const s=brief.services.find(x=>x.family===family);if(!s?.progress)return;
    path='/api/admin/v2/orders/'+encodeURIComponent(code)+'/v3/production/'+family;
    payload={action,version:s.progress.version,note:host.querySelector('[data-production-note="'+family+'"]')?.value||''};
+   if(action==='continue_whatsapp'){if(!confirm('Continuar este serviço pelo WhatsApp, preservando os ajustes e a aprovação anterior sem criar nova aprovação?'))return;payload.confirmed=true;}
    if(action==='publish'&&family==='retrospectiva'){
      const external=readExternal(family,'preview');
      if(!host.querySelector('[data-watermark="'+family+'"]')?.checked||external.channel==='drive'&&!external.url){showToast('Confira o canal, o link e a marca d’água.');return;}

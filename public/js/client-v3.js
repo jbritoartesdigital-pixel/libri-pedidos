@@ -16,7 +16,8 @@ if(basket)basket.open=false;
 const simulationMode=new URLSearchParams(location.search).get('simular')==='1';
 const storefrontPreview=simulationMode&&new URLSearchParams(location.search).get('vitrine')==='rascunho';
 const STORE_KEY = 'libriV3Draft';
-const legacyCommercial=new URLSearchParams(location.search).get('fluxo')==='guiado';
+const entryParams=new URLSearchParams(location.search);
+const legacyCommercial=entryParams.get('fluxo')==='guiado'&&entryParams.get('catalogo')!=='convites';
 let shopView='',shopFamily='',shopCode='',shopEntry='',shopError='',shopGalleryCache=new Map(),shopRenderRevision=0,shopBrowseFilter='',storefrontSettings={},shopReturnView='catalog';
 if(simulationMode){document.body.dataset.simulation='true';document.querySelector('.v3-header-shell')?.insertAdjacentHTML('afterend','<aside class="v3-simulation-banner" role="status"><strong>MODO DE TESTE</strong> · Nenhum pedido, prêmio ou pagamento real. <a href="/loja">Sair do teste</a></aside>');}
 // Personalização de conversa apenas em memória. Nunca incluir nome no rascunho,
@@ -103,6 +104,7 @@ state = {
 };
 if (!Array.isArray(state.addonCodes)) state.addonCodes = [];
 if (!Array.isArray(state.dismissed)) state.dismissed = [];
+shopBrowseFilter=SHOP_EVENTS.some(x=>x[0]===state.shopBrowseFilter)?state.shopBrowseFilter:'';
 // Store selection identifiers only: no personal data, prices or payment authority.
 state.cartItems = Array.isArray(state.cartItems) ? state.cartItems.filter(x=>x&&typeof x.productCode==='string'&&typeof x.variantCode==='string'&&Array.isArray(x.addonCodes)).slice(0,3) : [];
 const cartFamily = code => code.startsWith('atelie_')?'identity':/^retrospectiva(?:_|$)/.test(code)?'retrospective':'invitation';
@@ -385,7 +387,7 @@ function showRetroDetails(code){
   modalClose();
   modalRoot.innerHTML='<div class="v3-modal-card v101-retro-detail" role="dialog" aria-modal="true" tabindex="-1" aria-labelledby="v101-retro-title"><span class="v3-eyebrow">Retrospectiva</span><h2 id="v101-retro-title">'+clean(item.name)+'</h2><p>Até '+Number(item.maxPhotos)+' fotos e '+Number(item.maxVideos)+' vídeos. Limites dos vídeos enviados: até '+Number(item.maxVideoSeconds)+' segundos por arquivo e '+Number(item.maxTotalVideoSeconds)/60+' minutos de material bruto no total. A duração da retrospectiva final depende da edição.</p><ul class="v3-included">'+item.included.map(x=>'<li>'+clean(x)+'</li>').join('')+'</ul>'+
    (item.previewAvailable?'<div class="v101-retro-detail-price"><span>Valor do pacote</span><strong>'+money(item.previewPriceCents)+'</strong></div>':'<p>Pacote indisponível.</p>')+
-   '<div class="v3-action-row"><button type="button" class="v3-btn v3-btn-text" data-action="close-modal">Voltar</button>'+(item.previewAvailable?'<button type="button" class="v3-btn v3-btn-primary" data-action="retro-buy" data-value="'+clean(item.code)+'">Adicionar ao carrinho</button>':'')+'</div></div>';
+   '<div class="v3-action-row"><button type="button" class="v3-btn v3-btn-text" data-action="close-modal">← Voltar</button>'+(item.previewAvailable?'<button type="button" class="v3-btn v3-btn-primary" data-action="retro-buy" data-value="'+clean(item.code)+'">Adicionar ao carrinho</button>':'')+'</div></div>';
   modalRoot.hidden=false;modalRoot.querySelector('[role="dialog"]')?.focus({preventScroll:true});
 }
 function eventAtelieCopy(value){
@@ -623,7 +625,7 @@ function showCartServiceOptions(family){
  const isIdentity=family==='identity';
  const options=isIdentity?ateliePackages.filter(p=>p.purchaseAvailable&&p.variantCode).map(p=>({code:p.code,name:p.name,description:p.shortDescription,price:p.priceCents})):retrosPackages.filter(p=>p.previewAvailable).map(p=>({code:p.code,name:p.name,description:'Até '+p.maxPhotos+' fotos',price:p.previewPriceCents}));
  modalClose();
- modalRoot.innerHTML='<div class="v3-modal-card" role="dialog" aria-modal="true" tabindex="-1"><h2>'+(isIdentity?'Identidade visual':'Retrospectiva')+'</h2><p>Escolha um pacote. O valor e a entrega serão conferidos no carrinho.</p><div class="v115-cart-services">'+options.map(p=>'<button type="button" class="v115-cart-service" data-action="'+(isIdentity?'cart-add-identity':'retro-details')+'" data-value="'+clean(p.code)+'"><span>'+clean(p.name)+'<small>'+clean(p.description)+'</small></span><b>'+money(p.price)+'</b></button>').join('')+'</div><button class="v3-btn v3-btn-text" type="button" data-action="close-modal">Voltar</button></div>';
+ modalRoot.innerHTML='<div class="v3-modal-card" role="dialog" aria-modal="true" tabindex="-1"><h2>'+(isIdentity?'Identidade visual':'Retrospectiva')+'</h2><p>Escolha um pacote. O valor e a entrega serão conferidos no carrinho.</p><div class="v115-cart-services">'+options.map(p=>'<button type="button" class="v115-cart-service" data-action="'+(isIdentity?'cart-add-identity':'retro-details')+'" data-value="'+clean(p.code)+'"><span>'+clean(p.name)+'<small>'+clean(p.description)+'</small></span><b>'+money(p.price)+'</b></button>').join('')+'</div><button class="v3-btn v3-btn-text" type="button" data-action="close-modal">← Voltar</button></div>';
  modalRoot.hidden=false;modalRoot.querySelector('[role="dialog"]')?.focus({preventScroll:true});
 }
 function cartInvitationAddons(item,i){
@@ -640,13 +642,13 @@ async function changeCartAddon(index,group,code){
  if(code)addonCodes.push(code);
  if(group==='moments'&&code)addonCodes=addonCodes.filter(c=>groupCode(c)!=='filter');
  const next=state.cartItems.map((x,i)=>i===index?{...x,addonCodes,comboCode:''}:x);
- const original=state.cartItems;cartAddonBusy=true;root.querySelectorAll('[data-cart-addon-index]').forEach(el=>el.disabled=true);try{await request('/api/v3/cart/quote',{eventType:state.eventType,paymentMethod:'pix',items:next});if(state.step!=='cart'||state.cartItems!==original)return;state.cartItems=next;save();modalClose();await openCart();}catch(e){cartError=e.message;renderCart();}finally{cartAddonBusy=false;root.querySelectorAll('[data-cart-addon-index]').forEach(el=>el.disabled=false);}
+ const original=state.cartItems;cartAddonBusy=true;root.querySelectorAll('[data-cart-addon-index]').forEach(el=>el.disabled=true);try{const result=await request('/api/v3/cart/quote',{eventType:state.eventType,paymentMethod:'pix',items:next});if(state.step!=='cart'||state.cartItems!==original)return;const scroll=window.scrollY;cartOpenDetails=new Set(Array.from(root.querySelectorAll('details[data-cart-group][open]'),el=>el.dataset.cartGroup));state.cartItems=next;cartQuote=result.quote;cartError='';save();modalClose();renderCart();window.scrollTo({top:scroll,behavior:'instant'});}catch(e){cartError=e.message;renderCart();}finally{cartAddonBusy=false;root.querySelectorAll('[data-cart-addon-index]').forEach(el=>el.disabled=false);}
 }
 async function offerCartConfirmation(item){
  if(!INTERACTIVE.has(item.productCode)||(item.addonCodes||[]).some(c=>groupCode(c)==='confirmation'))return;
  const addon=catalog.addons.filter(a=>a.group==='confirmation').sort((a,b)=>a.priceCents-b.priceCents)[0],index=state.cartItems.findIndex(x=>x.productCode===item.productCode);if(!addon||index<0||!cartQuote)return;
  const proposed=state.cartItems.map((x,i)=>i===index?{...x,addonCodes:[...(x.addonCodes||[]),addon.code],comboCode:''}:x);
- try{const result=await request('/api/v3/cart/quote',{eventType:state.eventType,paymentMethod:'pix',items:proposed});if(state.step!=='cart'||!modalRoot.hidden)return;const delta=result.quote.totalCents-cartQuote.totalCents;modalRoot.innerHTML='<div class="v3-modal-card v3-offer-card" role="dialog" aria-modal="true" tabindex="-1"><span class="v3-eyebrow">Opcional para seu convite</span><h2>Quer acompanhar as confirmações em um painel?</h2><p>O WhatsApp já está incluído. Com o formulário, os convidados confirmam pelo convite e você acompanha as respostas.</p><div class="v3-offer-price">'+(delta>=0?'+ '+money(delta):'Economize '+money(-delta))+'</div><div class="v3-action-row"><button type="button" class="v3-btn v3-btn-text" data-action="close-modal">Agora não</button><button type="button" class="v3-btn v3-btn-primary" data-action="shop-cart-confirmation" data-value="'+index+'">Quero adicionar</button></div></div>';modalRoot.hidden=false;modalRoot.querySelector('[role="dialog"]')?.focus({preventScroll:true});}catch{/* Optional offer must never block checkout. */}
+ try{const result=await request('/api/v3/cart/quote',{eventType:state.eventType,paymentMethod:'pix',items:proposed});if(state.step!=='cart'||!modalRoot.hidden)return;const delta=result.quote.totalCents-cartQuote.totalCents;modalRoot.innerHTML='<div class="v3-modal-card v3-offer-card" role="dialog" aria-modal="true" tabindex="-1"><span class="v3-eyebrow">Opcional para seu convite</span><h2>Quer acompanhar as confirmações em um painel?</h2><p>O WhatsApp já está incluído. Com o formulário, os convidados confirmam pelo convite e você acompanha as respostas.</p><div class="v3-offer-price">'+(delta>=0?'+ '+money(delta):'Economize '+money(-delta))+'</div><p>Total com o formulário no Pix: <strong>'+money(result.quote.totalCents)+'</strong></p><div class="v3-action-row"><button type="button" class="v3-btn v3-btn-text" data-action="close-modal">Agora não</button><button type="button" class="v3-btn v3-btn-primary" data-action="shop-cart-confirmation" data-value="'+index+'">Quero adicionar</button></div></div>';modalRoot.hidden=false;modalRoot.querySelector('[role="dialog"]')?.focus({preventScroll:true});}catch{/* Optional offer must never block checkout. */}
 }
 function renderCart() {
   trackStoreStage('carrinho');
@@ -658,12 +660,12 @@ function renderCart() {
     const name=priced?.productName||product?.name||ateliePackages.find(p=>'atelie_'+p.code===item.productCode)?.name||'Serviço selecionado';
     const upgrade=priced?.upgradeSuggestion;
     const suggestion=upgrade?'<div class="v105-cart-suggestion"><button type="button" class="v3-btn v3-btn-text" data-action="cart-upgrade-preview" data-value="'+i+'">Conhecer '+clean(upgrade.name)+(upgrade.savingsCents?' · economize '+money(upgrade.savingsCents):' · mesmo valor')+'</button></div>':'';
-    const addons=(priced?.addonCodes||item.addonCodes||[]).map(code=>getAddon(code)?.name||code).filter(Boolean);
+    const addons=(item.addonCodes||[]).map(code=>({code,addon:getAddon(code)})).filter(x=>x.addon);
     const variant=priced?.variantName||'';
     return '<article class="v3-cart-item v105-cart-item'+(editorial?' shop-cart-item':'')+'">'+(editorial?shopCartCover(activeShopEvent(),item.productCode,cartFamily(item.productCode)):'')+'<div class="v105-cart-item-head"><div class="v105-cart-item-copy"><strong>'+clean(name)+'</strong>'+
       (variant&&variant!==name?'<p class="v3-mini">'+clean(variant)+'</p>':'')+'</div>'+
       (priced?'<b class="v105-cart-price">'+money(priced.grossCents??priced.totalCents)+'</b>':'')+'</div>'+
-      (addons.length?'<div class="v105-cart-addons"><span>Adicionais incluídos</span><p>'+addons.map(clean).join(' · ')+'</p></div>':'')+
+      (addons.length?'<div class="v105-cart-addons"><span>Adicionais selecionados</span>'+(editorial?addons.map(({code,addon})=>'<div class="v3-line"><span>'+clean(addon.name)+' · '+money(addon.priceCents)+'</span><button type="button" class="v3-btn v3-btn-text" data-action="shop-remove-cart-addon" data-value="'+i+'|'+clean(code)+'" aria-label="Remover '+clean(addon.name)+'">Remover</button></div>').join(''):'<p>'+addons.map(x=>clean(x.addon.name)).join(' · ')+'</p>')+'</div>':'')+
       '<div class="v3-cart-edit-actions"><button type="button" class="v3-btn v3-btn-text" data-action="cart-edit" data-value="'+i+'">Alterar</button><button type="button" class="v3-btn v3-btn-text" data-action="remove-cart" data-value="'+i+'">Retirar</button></div>'+(editorial?cartInvitationAddons(item,i):'')+cartExtrasHtml(item,i)+suggestion+'</article>';
   }).join('');
   const totals=cartQuote?'<div class="v3-lines">'+(cartQuote.discountCents?'<div class="v3-line"><span>Subtotal</span><b>'+money(cartQuote.grossCents)+'</b></div>':'')+
@@ -672,7 +674,7 @@ function renderCart() {
   const notice=cartError?'<div class="v3-notice" role="alert">'+clean(cartError)+'</div>':'';
   if(editorial){
     setShopMode(true);const revision=++shopRenderRevision;
-    root.innerHTML='<section class="shop-shell shop-cart" data-shop-view="cart"><button type="button" class="shop-nav-back" data-action="shop-back">← Voltar</button>'+shopHeading('Sua seleção','Sua sacola',items.length+' '+(items.length===1?'serviço selecionado':'serviços selecionados'))+'<div class="shop-cart-layout"><div class="shop-cart-lines"><div class="v3-cart-list">'+(lines||'<p>Sua sacola está vazia.</p>')+'</div></div><aside class="shop-cart-summary v97-cart-summary"><h2>Resumo do pedido</h2>'+totals+notice+'<button class="shop-link shop-add-service" type="button" data-action="cart-more">Adicionar outro serviço</button>'+shopDeliveryHtml(cartEventDate,'cart')+(items.length&&cartQuote&&!cartError?'<button class="shop-primary" type="button" data-action="cart-unified-checkout">Continuar para entrega e pagamento</button>':'')+'<p class="shop-cart-hint">Confira a previsão de entrega e o valor final antes de pagar. O briefing vem depois da confirmação.</p></aside></div></section>';
+    root.innerHTML='<section class="shop-shell shop-cart" data-shop-view="cart"><button type="button" class="shop-nav-back" data-action="shop-back">← Voltar</button>'+shopHeading('Sua seleção','Sua sacola',items.length+' '+(items.length===1?'serviço selecionado':'serviços selecionados'))+(cartQuote?'<p class="shop-cart-total-top" role="status"><strong>Total no Pix: '+money(cartQuote.totalCents)+'</strong></p>':'')+'<div class="shop-cart-layout"><div class="shop-cart-lines"><div class="v3-cart-list">'+(lines||'<p>Sua sacola está vazia.</p>')+'</div></div><aside class="shop-cart-summary v97-cart-summary"><h2>Resumo do pedido</h2>'+totals+notice+'<button class="shop-link shop-add-service" type="button" data-action="cart-more">Adicionar outro serviço</button>'+shopDeliveryHtml(cartEventDate,'cart')+(items.length&&cartQuote&&!cartError?'<button class="shop-primary" type="button" data-action="cart-unified-checkout">Continuar para entrega e pagamento</button>':'')+'<p class="shop-cart-hint">Confira a previsão de entrega e o valor final antes de pagar. O briefing vem depois da confirmação.</p></aside></div></section>';
     root.setAttribute('aria-busy','false');shopBag();void loadShopArt(revision);mountShopDelivery('cart',items);markShopHistory('cart');root.querySelectorAll('[data-cart-addon-index]').forEach(sel=>sel.addEventListener('change',async()=>{sel.disabled=true;await changeCartAddon(Number(sel.dataset.cartAddonIndex),sel.dataset.cartAddonGroup,sel.value);}));return;
   }
   panel('Seu pedido','Confira o que você escolheu.',
@@ -784,7 +786,7 @@ function markShopHistory(view){
  if(legacyCommercial||shopHistoryRestoring)return;
  const snapshot=shopSnapshot(view),previous=shopHistoryEntries.get(shopHistoryCurrent);
  if(previous?.routeKey===snapshot.routeKey){shopHistoryEntries.set(shopHistoryCurrent,{...snapshot,prior:previous.prior});return;}
- const id=++shopHistorySequence,first=shopHistoryCurrent===null,marker={libriStoreHistory:{session:shopHistorySession,id}};const url=new URL(location.href);if(view==='browse'){url.searchParams.set('catalogo','convites');if(shopBrowseFilter)url.searchParams.set('ocasiao',shopBrowseFilter);else url.searchParams.delete('ocasiao');}else{url.searchParams.delete('catalogo');url.searchParams.delete('ocasiao');}
+ const id=++shopHistorySequence,first=shopHistoryCurrent===null,marker={libriStoreHistory:{session:shopHistorySession,id}};const url=new URL(location.href);if(view==='browse'||(view==='catalog'&&shopFamily==='invitation')){const occasion=view==='browse'?shopBrowseFilter:activeShopEvent();url.searchParams.set('catalogo','convites');if(occasion)url.searchParams.set('ocasiao',occasion);else url.searchParams.delete('ocasiao');}else{url.searchParams.delete('catalogo');url.searchParams.delete('ocasiao');}if(view==='cart'||view==='checkout')url.searchParams.set('sacola','1');else url.searchParams.delete('sacola');
  shopHistoryEntries.set(id,{...snapshot,prior:shopHistoryCurrent});shopHistoryCurrent=id;
  if(first)history.replaceState(marker,'',url);else history.pushState(marker,'',url);
 }
@@ -854,6 +856,7 @@ function renderShop(){
  const priced=shopFamily==='invitation'&&quote&&liveQuoteKey===quoteKey()?money(quote.totalCents):item.price;
  html=shopDetail({family:shopFamily,event:activeShopEvent(),item,includes,configuration:shopFamily==='invitation'?shopConfig():shopFamily==='retrospective'?'<p class="shop-detail-section">Até '+Number(item.source.maxVideoSeconds)+' segundos por vídeo; '+Number(item.source.maxTotalVideoSeconds)/60+' minutos de material bruto no total. A duração final depende da edição.</p>':'',price:priced,available:item.available&&(shopFamily!=='invitation'||Boolean(currentVariant()&&quote&&liveQuoteKey===quoteKey())),error:shopError,delivery:shopDeliveryHtml(cartEventDate,'detail')});
  }else{shopView='home';renderShop();return;}
+ if(shopView==='home'&&state.shopBrowseFilter&&shopEventDef(state.shopBrowseFilter)){const occasion=shopEventDef(state.shopBrowseFilter);html='<button type="button" class="shop-event-change" data-action="shop-resume">Continuar em '+clean(occasion[1])+' →</button>'+html;}
  root.innerHTML='<section class="shop-shell" data-shop-view="'+clean(shopView)+'">'+(!['home','events'].includes(shopView)?'<button type="button" class="shop-nav-back" data-action="shop-back">← Voltar</button>':'')+html+'</section>';markShopHistory(shopView);
  root.setAttribute('aria-busy','false');shopBag();
  void loadShopArt(revision);
@@ -899,8 +902,8 @@ async function handleShopAction(action,value){
  if(action==='shop-new-event'){const pending=pendingShopEvent;if(!pending)return true;pendingShopEvent=null;modalClose();state.cartItems=[];cartQuote=null;cartError='';cartEventDate='';homeDeliverySelection={eventType:'',modelKey:''};checkoutContactDraft={};save();await shopEventChosen(pending.value,pending.subtype,pending.categoryKey);return true;}
  if(action==='shop-bag'){if(root.querySelector('[data-shop-view="cart"]'))return true;if(state.cartItems.length){shopView='';setShopMode(false);await openCart();}else{shopNavigate('home');root.querySelector('.shop-shell')?.insertAdjacentHTML('afterbegin','<p class="shop-empty-bag" role="status">Sua sacola está vazia. Explore nossas coleções.</p>');}return true;}
  if(action==='shop-home'){shopEntry='';shopFamily='';shopNavigate('home');return true;}
- if(action==='shop-browse'){shopFamily='invitation';shopEntry='';shopBrowseFilter='';shopNavigate('browse');return true;}
- if(action==='shop-filter'){if(value&&!shopEventDef(value))return true;shopBrowseFilter=value;renderShop();return true;}
+ if(action==='shop-browse'||action==='shop-resume'){shopFamily='invitation';shopEntry='';shopBrowseFilter=action==='shop-resume'?(state.shopBrowseFilter||''):'';shopNavigate('browse');return true;}
+ if(action==='shop-filter'){if(value&&!shopEventDef(value))return true;shopBrowseFilter=value;state.shopBrowseFilter=value;save();renderShop();return true;}
  if(action==='shop-contact'){const contact=document.getElementById('shop-whatsapp');if(contact?.href&&!contact.hidden)window.open(contact.href,'_blank','noopener,noreferrer');else window.open('https://www.instagram.com/libriconvites/','_blank','noopener,noreferrer');return true;}
  if(action==='shop-hero'){shopReturnView='catalog';shopFamily='invitation';shopEntry='';if(state.eventType)shopNavigate('catalog');else shopNavigate('events');return true;}
  if(action==='shop-feature'){shopReturnView=shopView==='browse'?'browse':'catalog';if(!PRODUCTS[value]||!getProduct(value)?.variants.length)return true;shopFamily='invitation';shopEntry=value;if(shopView==='browse'&&shopBrowseFilter&&shopEventAllowed(value,shopBrowseFilter)){await shopChooseCategory(shopBrowseFilter);return true;}if(shopView!=='browse'&&state.eventType&&commercialEventAllowed(value,state.eventType)){shopEntry='';await openShopDetail(value);}else shopNavigate('events');return true;}
@@ -911,7 +914,8 @@ async function handleShopAction(action,value){
  if(action==='shop-catalog'){shopNavigate(shopReturnView);return true;}
  if(action==='shop-detail'){shopReturnView='catalog';await openShopDetail(value);return true;}
  if(action==='shop-addon'){if(!currentVariant()||!availableGroups().some(g=>g[0]===value))return true;const options=catalog.addons.filter(a=>a.group===value);if(options.length===1)await advanceGuided(value,hasGroup(value)?null:options[0].code);else openAddonGroup(value,true);return true;}
- if(action==='shop-cart-confirmation'){const addon=catalog.addons.filter(a=>a.group==='confirmation').sort((a,b)=>a.priceCents-b.priceCents)[0];if(addon)await changeCartAddon(Number(value),'confirmation',addon.code);return true;}
+ if(action==='shop-remove-cart-addon'){const [index,code]=String(value).split('|'),item=state.cartItems[Number(index)];if(item?.addonCodes?.includes(code))await changeCartAddon(Number(index),groupCode(code),'');return true;}
+  if(action==='shop-cart-confirmation'){const addon=catalog.addons.filter(a=>a.group==='confirmation').sort((a,b)=>a.priceCents-b.priceCents)[0];if(addon)await changeCartAddon(Number(value),'confirmation',addon.code);return true;}
  if(action==='shop-add'){
   const item=shopItems().find(x=>x.code===shopCode);if(!item?.available)return true;
   let selectionItem;if(shopFamily==='invitation'){if(!currentVariant())return true;if(!quote||liveQuoteKey!==quoteKey())await refreshQuote();if(!quote||liveQuoteKey!==quoteKey())return true;selectionItem={productCode:state.productCode,variantCode:state.variantCode,addonCodes:[...state.addonCodes],comboCode:quote.combo?.code||''};}
@@ -956,7 +960,7 @@ function modalClose() {
 }
 async function showExamples(code){
  if(!getProduct(code)||!formatCodes().includes(code))return;
- modalRoot.hidden=false;modalRoot.innerHTML='<div class="v3-modal-card" role="dialog" aria-modal="true" tabindex="-1"><h2>Exemplos deste formato</h2><p class="v3-inline-loading" role="status"><span class="v3-inline-line" aria-hidden="true"></span>Preparando os exemplos…</p><button type="button" class="v3-btn v3-btn-text" data-action="close-modal">Voltar</button></div>';
+ modalRoot.hidden=false;modalRoot.innerHTML='<div class="v3-modal-card" role="dialog" aria-modal="true" tabindex="-1"><h2>Exemplos deste formato</h2><p class="v3-inline-loading" role="status"><span class="v3-inline-line" aria-hidden="true"></span>Preparando os exemplos…</p><button type="button" class="v3-btn v3-btn-text" data-action="close-modal">← Voltar</button></div>';
  try{
   const response=await request('/api/v2/gallery?strictEvent=1&productCode='+encodeURIComponent(code)+'&eventType='+encodeURIComponent(state.eventType));
   const cards=(response.items||[]).filter(x=>x.productCode===code&&x.eventType===state.eventType).slice(0,8).map(x=>{
@@ -970,7 +974,7 @@ async function showExamples(code){
   }).join('');
   if(modalRoot.hidden)return;
   modalRoot.innerHTML='<div class="v3-modal-card" role="dialog" aria-modal="true" aria-labelledby="v3-example-title" tabindex="-1"><h2 id="v3-example-title">'+clean(PRODUCTS[code]?.title||'Exemplos')+'</h2><p>Veja exemplos reais disponíveis deste formato. A arte do seu pedido será personalizada.</p><div class="v3-gallery-grid">'+(cards||'<p>Ainda não há exemplos publicados desse formato para esta celebração. Você pode falar com a Libri para saber mais.</p>')+'</div><button type="button" class="v3-btn v3-btn-secondary" data-action="close-modal">Voltar às opções</button></div>';
- }catch(e){if(!modalRoot.hidden)modalRoot.innerHTML='<div class="v3-modal-card" role="dialog" aria-modal="true"><p>Não foi possível carregar a galeria agora. Sua escolha foi mantida.</p><button type="button" class="v3-btn v3-btn-secondary" data-action="close-modal">Voltar</button></div>';}
+ }catch(e){if(!modalRoot.hidden)modalRoot.innerHTML='<div class="v3-modal-card" role="dialog" aria-modal="true"><p>Não foi possível carregar a galeria agora. Sua escolha foi mantida.</p><button type="button" class="v3-btn v3-btn-secondary" data-action="close-modal">← Voltar</button></div>';}
  modalRoot.querySelector('[role="dialog"]')?.focus();
 }
 function openAddonGroup(group,guided=false) {
@@ -994,7 +998,7 @@ function openAddonGroup(group,guided=false) {
         '<span class="v3-price">+ '+money(a.priceCents)+'</span></button>';
     }).join('') +
     (selected ? '<button class="v3-btn v3-btn-secondary" data-action="'+(guided?'guided-skip':'remove-addon')+'" data-value="'+clean(group)+'">Retirar esse adicional</button>' : '') +
-    '<button type="button" class="v3-btn v3-btn-text" data-action="close-modal">Voltar sem alterar</button></div></div>';
+    '<button type="button" class="v3-btn v3-btn-text" data-action="close-modal">← Voltar sem alterar</button></div></div>';
   modalRoot.hidden = false;
   modalRoot.querySelector('[role="dialog"]')?.focus();
 }
@@ -1372,8 +1376,9 @@ async function init({skipRecovery=false}={}) {
   if(['review','extras'].includes(state.step)&&!currentVariant())state.step=state.productCode&&SCENE_PRODUCTS.has(state.productCode)?'scenes':'format';
   if(state.entryProductCode&&state.step!=='event-subtype')state.step='event';
   if(state.step==='event'&&!state.eventType&&!state.cartItems.length&&!state.entryProductCode)welcomeAnswered=false;
-  if(state.step==='cart'||state.step==='atelie-checkout'){await openCart();return;}
-  if(!legacyCommercial){if(state.entryProductCode){shopFamily='invitation';shopEntry=state.entryProductCode;shopView='events';}else if(entryUrl.searchParams.get('catalogo')==='convites'){shopFamily='invitation';const filter=entryUrl.searchParams.get('ocasiao')||'';shopBrowseFilter=shopEventDef(filter)?filter:'';shopView='browse';}else shopView='home';renderShop();return;}
+  if(!legacyCommercial&&entryUrl.searchParams.get('catalogo')==='convites'){shopFamily='invitation';const filter=entryUrl.searchParams.get('ocasiao')||'';shopBrowseFilter=shopEventDef(filter)?filter:'';state.shopBrowseFilter=shopBrowseFilter;save();shopView='browse';renderShop();return;}
+  if((legacyCommercial&&(state.step==='cart'||state.step==='atelie-checkout'))||(!legacyCommercial&&entryUrl.searchParams.get('sacola')==='1'&&state.cartItems.length)){await openCart();return;}
+  if(!legacyCommercial){if(state.entryProductCode){shopFamily='invitation';shopEntry=state.entryProductCode;shopView='events';}else shopView='home';renderShop();return;}
   if(state.step==='extras'||state.step==='review'){await go(state.step);return;}
   if(state.productCode&&state.variantCode&&['format','scenes'].includes(state.step))await refreshQuote();
   render();

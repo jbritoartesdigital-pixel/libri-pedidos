@@ -9,7 +9,7 @@ import {
 import {
   renderStoreProducts,
   renderStoreAddons,
-} from './admin-v2-store-products.js?v=148';
+} from './admin-v2-store-products.js?v=20261124-admin-v3-82&integral=151';
 
 import {
   renderStoreSettings,

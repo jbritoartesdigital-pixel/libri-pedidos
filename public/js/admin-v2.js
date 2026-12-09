@@ -34,7 +34,7 @@ import {
 
 import {
   renderFinance,
-} from './admin-v2-finance.js?v=149';
+} from './admin-v2-finance.js?v=20261124-admin-v3-82&integral=151';
 
 import {
   renderArchived,

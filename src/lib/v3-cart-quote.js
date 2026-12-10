@@ -89,10 +89,10 @@ export async function quoteV3Cart(db, cart={}, {includeSnapshots=false,requireSa
       throw new V3CartValidationError('Produto do carrinho mudou. Atualize a seleção.','cart_product_changed');
     if(!MONEY(quote.totalCents)||quote.totalCents<0||!MONEY(quote.pointsUnits)||quote.pointsUnits<0)
       throw new V3CartValidationError('Cotação inválida.','cart_invalid_quote');
-    const extras=quoteV3Extras(item.family,item.productCode,item.extras);
+    const extras=quoteV3Extras(item.family,item.productCode,item.extras,eventType);
     const extrasCents=extras.reduce((n,x)=>n+x.totalCents,0);
     const extrasPointsUnits=extras.reduce((n,x)=>n+x.totalPointsUnits,0);
-    const snapshot={...quote,v3Extras:extras,extrasCents,extrasPointsUnits,pointsUnits:quote.pointsUnits+extrasPointsUnits,totalCents:quote.totalCents+extrasCents,baseTotalCents:quote.baseTotalCents+extrasCents,subtotalCents:quote.subtotalCents+extrasCents,payment:{...quote.payment,depositCents:quote.totalCents+extrasCents,balanceCents:0}};
+    const snapshot={...quote,...(item.family==='convite'&&eventType==='birthday'?{honoreeCountContracted:1+extras.filter(x=>x.code==='invite_extra_honoree').reduce((n,x)=>n+x.quantity,0)}:{}),v3Extras:extras,extrasCents,extrasPointsUnits,pointsUnits:quote.pointsUnits+extrasPointsUnits,totalCents:quote.totalCents+extrasCents,baseTotalCents:quote.baseTotalCents+extrasCents,subtotalCents:quote.subtotalCents+extrasCents,payment:{...quote.payment,depositCents:quote.totalCents+extrasCents,balanceCents:0}};
     const upgradeSuggestion=await suggestV3Upgrade(db,{family:item.family,productCode:item.productCode,variantCode:quote.variant.code,quote,extras});
     quotes.push({
       lineId:'product_'+item.index,
@@ -177,7 +177,7 @@ export async function quoteV3Cart(db, cart={}, {includeSnapshots=false,requireSa
   if(!includeSnapshots)for(const line of quotes){
     const snap=line.commercialSnapshot,at=snap.variant?.config?.atelie,rt=snap.variant?.config?.retrospective;
     // Only the public fields used by the local simulation schema; never return private snapshots.
-    line.briefingPreview={product:{code:snap.product.code,name:snap.product.name},addons:snap.addons.map(a=>({code:a.code,name:a.name})),variant:{config:{...(at?{atelie:{contractedApplications:at.contractedApplications||[],includedMascotPoses:at.includedMascotPoses}}:{}),...(rt?{retrospective:{maxPhotos:rt.maxPhotos,maxVideos:rt.maxVideos,maxVideoSeconds:rt.maxVideoSeconds,maxTotalVideoSeconds:rt.maxTotalVideoSeconds,captionsIncluded:rt.captionsIncluded}}:{})}},v3Extras:(snap.v3Extras||[]).map(x=>({code:x.code,quantity:x.quantity}))};
+    line.briefingPreview={honoreeCountContracted:snap.honoreeCountContracted,product:{code:snap.product.code,name:snap.product.name},addons:snap.addons.map(a=>({code:a.code,name:a.name})),variant:{config:{...(at?{atelie:{contractedApplications:at.contractedApplications||[],includedMascotPoses:at.includedMascotPoses}}:{}),...(rt?{retrospective:{maxPhotos:rt.maxPhotos,maxVideos:rt.maxVideos,maxVideoSeconds:rt.maxVideoSeconds,maxTotalVideoSeconds:rt.maxTotalVideoSeconds,captionsIncluded:rt.captionsIncluded}}:{})}},v3Extras:(snap.v3Extras||[]).map(x=>({code:x.code,quantity:x.quantity}))};
     delete line.commercialSnapshot;
   }
   const pricing=priceWithCardProcessingFee(baseTotalCents,paymentMethod);

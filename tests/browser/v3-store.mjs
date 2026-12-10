@@ -223,12 +223,15 @@ async function smoke(galleryOnly=false){
     await page.locator('[data-shop-view="catalog"]').waitFor();
     assert.equal(await page.locator('.shop-product').count(),5);
     assert.equal(await page.locator('.shop-product [data-value="premium"]').count(),0);
+    assert.deepEqual((await page.locator('.shop-product [data-action="shop-detail"]').evaluateAll(els=>els.map(el=>el.dataset.value))).slice(0,2),['cinematic_interactive','cinematic_video']);
     await click(page,'shop-detail','interactive_essential');
     await page.locator('[data-shop-purchase]:enabled').waitFor();
     await click(page,'shop-add');
     await page.locator('[data-shop-view="cart"]').waitFor();
     assert.equal(await page.locator('.shop-upsell').count(),0);
     assert.equal(await page.locator('.shop-cart-addons[open]').count(),1);
+    assert.equal(await page.locator('[data-cart-addon-index]:checked').count(),0);
+    assert.ok(await page.locator('[data-cart-addon-index]').count()>0);
     assert.equal(await page.locator('#shop-bag-count').innerText(),'1');
     await click(page,'cart-unified-checkout');
     await page.locator('.shop-upsell').waitFor();

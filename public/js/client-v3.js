@@ -672,7 +672,7 @@ async function showCartSuggestions(){
  original.forEach((item,index)=>{if(PRODUCTS[item.productCode]){const owned=new Set((item.addonCodes||[]).map(groupCode));for(const group of ['confirmation','save_the_date','reminder','moments','filter']){if(owned.has(group)||group==='confirmation'&&!INTERACTIVE.has(item.productCode)||group==='moments'&&owned.has('filter')||group==='filter'&&owned.has('moments'))continue;const a=(catalog.addons||[]).filter(x=>x.group===group).sort((a,b)=>a.priceCents-b.priceCents)[0];if(a)candidates.push({index,code:a.code,name:a.name,kind:'addon'});}}else{const owned=new Set((item.extras||[]).map(x=>x.code));for(const a of (cartExtrasCatalog[item.productCode]||[]).filter(x=>!owned.has(x.code)&&x.maxQuantity>=1).slice(0,2))candidates.push({index,code:a.code,name:a.name,kind:'extra'});}});
  const eligible=[];
  // Validate sequentially and limit suggestions, avoiding excess quote requests and incompatible choices.
- for(const candidate of candidates){if(eligible.length>=4)break;if(candidate.kind==='addon'&&eligible.some(x=>x.kind==='addon'&&x.index===candidate.index&&['moments','filter'].includes(groupCode(x.code))&&['moments','filter'].includes(groupCode(candidate.code))))continue;try{const r=await request('/api/v3/cart/quote',{eventType:state.eventType,paymentMethod:'pix',items:applySuggested(original,candidate)});eligible.push({...candidate,delta:r.quote.totalCents-cartQuote.totalCents});}catch{}}
+ for(const candidate of candidates.sort((a,b)=>a.kind===b.kind?0:a.kind==='extra'?-1:1)){if(eligible.length>=6)break;if(candidate.kind==='addon'&&eligible.some(x=>x.kind==='addon'&&x.index===candidate.index&&['moments','filter'].includes(groupCode(x.code))&&['moments','filter'].includes(groupCode(candidate.code))))continue;try{const r=await request('/api/v3/cart/quote',{eventType:state.eventType,paymentMethod:'pix',items:applySuggested(original,candidate)});eligible.push({...candidate,delta:r.quote.totalCents-cartQuote.totalCents});}catch{}}
  if(state.cartItems!==original||state.step!=='cart')return false;
  if(!eligible.length){reviewedSuggestionKeys.add(key);return false;}
  shopSuggestionBatch={key,original,eligible};
@@ -1020,7 +1020,7 @@ async function handleShopAction(action,value){
   let selectionItem;if(shopFamily==='invitation'){if(!currentVariant())return true;if(!quote||liveQuoteKey!==quoteKey())await refreshQuote();if(!quote||liveQuoteKey!==quoteKey())return true;selectionItem={productCode:state.productCode,variantCode:state.variantCode,addonCodes:[...state.addonCodes],comboCode:quote.combo?.code||''};}
   else if(shopFamily==='identity'){if(!item.source.variantCode)return true;selectionItem={productCode:'atelie_'+item.code,variantCode:item.source.variantCode,addonCodes:[]};}
   else selectionItem={productCode:item.source.productCode,variantCode:item.source.variantCode,addonCodes:[]};
-  const original=state.cartItems,old=original.find(x=>cartFamily(x.productCode)===cartFamily(selectionItem.productCode)),selectedFamily=shopFamily;
+  const original=state.cartItems,old=original.find(x=>cartFamily(x.productCode)===cartFamily(selectionItem.productCode));
   if(old&&(old.productCode!==selectionItem.productCode||old.variantCode!==selectionItem.variantCode)){
    const approved=await confirmShopChange({title:'Trocar serviço da sacola?',description:'O serviço anterior será substituído. Confira os itens e adicionais do novo pacote.',accept:'Substituir serviço',cancel:'Manter anterior'});
    if(!approved||state.cartItems!==original||shopView!=='detail')return true;

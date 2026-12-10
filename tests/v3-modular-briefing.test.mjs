@@ -537,7 +537,7 @@ test('paid upgrade absorbs covered extras, retains historical checkout and chang
  await setAtelieSaleStatus(db,'encanto',true);
  const input={kind:'upgrade',productCode:'atelie_encanto',variantCode:'atelie_encanto_default',paymentMethod:'pix',note:'Upgrade',items:[]};
  const quote=await previewV3Supplement(db,token,family,input);
- assert.equal(quote.subtotalCents,14000);assert.equal(quote.pointsUnits,200);
+ assert.equal(quote.subtotalCents,10000);assert.equal(quote.pointsUnits,200);
  const next=await createV3Supplement(db,token,family,{...input,requestKey:'b'.repeat(36),expectedTotalCents:quote.totalCents});
  await assert.rejects(decideV3Supplement(db,token,family,next.id,{action:'accept',confirmed:true,expectedTotalCents:quote.totalCents}),/condições/);
  await decideV3Supplement(db,token,family,next.id,{action:'accept',confirmed:true,termsAccepted:true,expectedTotalCents:quote.totalCents});
@@ -554,7 +554,7 @@ test('paid upgrade absorbs covered extras, retains historical checkout and chang
  assert.equal(after.points_units,500);
  assert.deepEqual(db.sqlite.prepare('SELECT * FROM v2_order_pricing WHERE order_id=?').get(order.orderId),original);
  assert.equal((await prepareV3Payment(request,env,order.orderId)).alreadyPaid,true);
- assert.equal((await getV3ModularBriefing(db,token)).financial.paidSupplementCents,14000);
+ assert.equal((await getV3ModularBriefing(db,token)).financial.paidSupplementCents,10000);
 });
 test('new service is created only after verified payment, preserves original service and original checkout',async t=>{
  const {db,order,env,request,token,family,offer,mp}=await preparedSupplement(t);

@@ -12,13 +12,13 @@ test('best monetary discount wins; eligible coupon cannot discount unrelated ser
  db.sqlite.prepare("INSERT INTO v2_coupons(code,discount_type,discount_value,restrictions_json) VALUES('ATELIE10','percent',10,?)").run(JSON.stringify({productCodes:['atelie_essencia'],eventTypes:['birthday']}));
  db.sqlite.exec("INSERT INTO v2_coupons(code,discount_type,discount_value) VALUES('SMALL','fixed',500)");
  let q=await quoteV3Cart(db,{...cart,couponCode:'atelie10'},{includeSnapshots:true});
- assert.equal(q.selectedDiscount,'coupon');assert.equal(q.couponDiscountCents,1590);assert.equal(q.combinedDiscountCents,0);
- assert.equal(q.totalCents,19810);assert.equal(q.pointsUnits,450);
- assert.deepEqual(q.items.map(x=>x.discountCents),[0,1590]);
+ assert.equal(q.selectedDiscount,'coupon');assert.equal(q.couponDiscountCents,1490);assert.equal(q.combinedDiscountCents,0);
+ assert.equal(q.totalCents,18910);assert.equal(q.pointsUnits,450);
+ assert.deepEqual(q.items.map(x=>x.discountCents),[0,1490]);
  assert.equal(q.items[1].commercialSnapshot.coupon.code,'ATELIE10');
  q=await quoteV3Cart(db,{...cart,couponCode:'small'});
- assert.equal(q.selectedDiscount,'combined');assert.equal(q.discountCents,970);assert.equal(q.couponComparison.applied,false);
- assert.equal(q.totalCents,20430);
+ assert.equal(q.selectedDiscount,'combined');assert.equal(q.discountCents,920);assert.equal(q.couponComparison.applied,false);
+ assert.equal(q.totalCents,19480);
  await assert.rejects(quoteV3Cart(db,{...cart,eventType:'wedding',couponCode:'ATELIE10'}),/condições/);
  db.sqlite.exec("UPDATE v2_coupons SET max_uses=1 WHERE code='SMALL'");
  assert.equal((await quoteV3Cart(db,{...cart,couponCode:'SMALL'})).selectedDiscount,'combined');
@@ -31,11 +31,11 @@ test('temporary combined campaigns reject overlap, expire automatically, and can
  assert.equal(rows.length,1);
  await assert.rejects(createV3CombinedCampaign(db,{name:'Sobreposta',twoPercent:8,threePercent:12,startsAt:start,endsAt:end}),/sobreposto/);
  const q=await quoteV3Cart(db,cart);
- assert.equal(q.combinedDiscountPercent,8);assert.equal(q.discountCents,1552);assert.equal(q.campaign.name,'Semana especial');
+ assert.equal(q.combinedDiscountPercent,8);assert.equal(q.discountCents,1472);assert.equal(q.campaign.name,'Semana especial');
  assert.equal(await activeV3CombinedCampaign(db,new Date(now+7200000)),null);
  await pauseV3CombinedCampaign(db,rows[0].id);
  const fallback=await quoteV3Cart(db,cart);
- assert.equal(fallback.combinedDiscountPercent,5);assert.equal(fallback.discountCents,970);
+ assert.equal(fallback.combinedDiscountPercent,5);assert.equal(fallback.discountCents,920);
 });
 
 test('referral coupons cannot be used by their owner and preserve ordinary discounts',async()=>{

@@ -1930,9 +1930,26 @@ function projectStartEntry(entries, productionScope='') {
     .filter(Boolean).join('\n\n');
   return {path:'00_INICIO_DE_NOVO_PROJETO.txt',kind:'text',text:PROJECT_START_INSTRUCTIONS+'\n\n'+[productionScope,briefing].filter(Boolean).join('\n\n')};
 }
+function sceneLabel(productCode, count) {
+  return ['cinematic_video','cinematic_interactive'].includes(productCode)
+    && Number.isInteger(Number(count)) && Number(count)>0
+    ? 'Cenas contratadas: '+Number(count) : '';
+}
+function legacyProductionScope(bundle) {
+  const item=bundle.items.find(i=>i.item_type==='product');
+  const config=parseJson(item?.configuration_json,{});
+  return [
+    config?.productCode?'Código do produto: '+config.productCode:'',
+    config?.variantCode?'Versão contratada: '+config.variantCode:'',
+    sceneLabel(config?.productCode,config?.sceneCount),
+  ].filter(Boolean).join('\n');
+}
 function modularProductionScope(services) {
   return ['SERVIÇOS CONTRATADOS',...services.map(s=>[
     s.snapshot.product.name, s.snapshot.variant?.label,
+    s.product_code?'Código do produto: '+s.product_code:'',
+    s.variant_code?'Versão contratada: '+s.variant_code:'',
+    sceneLabel(s.product_code,s.snapshot.variant?.sceneCount),
     ...(s.snapshot.addons||[]).map(a=>'Adicional: '+a.name),
     ...(s.snapshot.v3Extras||[]).map(x=>x.quantity+' × '+x.name),
     ...(s.snapshot.blackLibri?.gift?['Brinde Black Libri: '+s.snapshot.blackLibri.gift.name]:[]),
@@ -1945,7 +1962,13 @@ function downloadNamePart(value, max=80) {
     .replace(/[\u0000-\u001f\u007f<>:"/\\|?*]/g, ' ')
     .replace(/\s+/g, ' ').trim().replace(/^[. ]+|[. ]+$/g, '')
     .replace(/[\uD800-\uDFFF]/gu, '');
-  return Array.from(cleaned).slice(0,max).join('').trim().replace(/[. ]+$/g, '');
+  let result='',size=0;
+  for(const c of cleaned){
+    const bytes=encoder.encode(c).length;
+    if(size+bytes>max)break;
+    result+=c;size+=bytes;
+  }
+  return result.trim().replace(/[. ]+$/g, '');
 }
 export function orderZipFilename(order, age, theme) {
   const code=downloadNamePart(order.order_code,40)||'LIBRI';
@@ -1962,7 +1985,8 @@ export function orderZipFilename(order, age, theme) {
   }else if(order.event_type==='15_years'){
     ageLabel='15 ANOS';
   }
-  return honoree+(ageLabel?' - '+ageLabel:'')+(themeLabel?' ('+themeLabel+')':'')+'.zip';
+  const stem=honoree+(ageLabel?' - '+ageLabel:'')+(themeLabel?' ('+themeLabel+')':'');
+  return (/^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)/i.test(stem)?code+' - '+stem:stem)+'.zip';
 }
 function orderZipDisposition(filename) {
   const ascii=filename.normalize('NFD').replace(/[\u0300-\u036f]/g,'')
@@ -2007,7 +2031,10 @@ export async function downloadV2OrderFolder(
     theme=ctx.drafts.shared?.theme_or_style;
     productionScope=modularProductionScope(ctx.services);
     entries=await buildV3ZipEntries(env.DB,bundle,ctx);
-  }else entries=buildEntries(bundle);
+  }else{
+    productionScope=legacyProductionScope(bundle);
+    entries=buildEntries(bundle);
+  }
 
   if(entries.some(e=>e.path==='DADOS_DO_CONVITE/dados-do-convite.txt')){
     entries.unshift(projectStartEntry(entries,productionScope));

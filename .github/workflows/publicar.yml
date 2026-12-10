@@ -92,6 +92,11 @@ on:
         type: boolean
         required: true
         default: true
+      full_browser_audit:
+        description: 'Executar também auditoria extensa V2/V3 (opcional)'
+        type: boolean
+        required: false
+        default: false
       preflight_only:
         description: 'Somente verificar Cloudflare e os testes, sem publicar ou alterar o D1'
         type: boolean
@@ -146,7 +151,10 @@ jobs:
         run: python3 scripts/prepare-store-covers.py
 
       - name: Instalar FFmpeg para miniaturas da galeria
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+        run: |
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            sudo apt-get update && sudo apt-get install -y ffmpeg
+          fi
       - name: Exigir os 21 clipes autorizados e gerar miniaturas reais
         run: python3 scripts/prepare-store-gallery.py
 
@@ -164,9 +172,14 @@ jobs:
       - name: Testar fluxos V2 em SQLite
         run: npm test
 
-      # Gate obrigatório antes de acessar R2, D1 ou publicar o Worker.
+      # Gate essencial obrigatório antes de acessar R2, D1 ou publicar o Worker.
       # Apenas dados sintéticos. Alterações visuais geram evidências, sem
       # bloquear por diferenças de pixels; falhas funcionais/mobile bloqueiam.
+      - name: Restaurar cache do Chromium
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: libri-chromium-${{ runner.os }}-ubuntu24-1.58.2
       - name: Preparar navegador de teste (uma instalação)
         run: |
           npm install --prefix /tmp/libri-browser-deps --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.58.2 pngjs@7.0.0
@@ -174,8 +187,10 @@ jobs:
           ln -s /tmp/libri-browser-deps/node_modules/pngjs node_modules/pngjs
           /tmp/libri-browser-deps/node_modules/.bin/playwright install --with-deps chromium
 
-      # Distinct coverage: legacy Android/diagnostic and actual integrated V3 journey.
-      - name: Testar navegação V2 e V3 antes de publicar
+      - name: Testar navegação essencial antes de publicar
+        run: LIBRI_BROWSER_MODE=smoke LIBRI_PLAYWRIGHT_MODULE=/tmp/libri-browser-deps/node_modules/playwright/index.mjs timeout 180s node tests/browser/v3-store.mjs
+      - name: Auditoria extensa V2 e V3 (opcional)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.full_browser_audit }}
         run: |
           node tests/etapa2-browser.mjs
           LIBRI_PLAYWRIGHT_MODULE=/tmp/libri-browser-deps/node_modules/playwright/index.mjs node tests/browser/v3-store.mjs

@@ -163,7 +163,73 @@ async function checkout(p){
  assert.equal(await p.locator('#v3-unified-checkout button[type="submit"]').isDisabled(),true);await p.locator('#v3-theme-toggle').click();assert.equal(await p.locator('html').getAttribute('data-v3-theme'),'dark');assert.equal(await p.locator('#v3c-eventDate').inputValue(),day(65));assert.equal(await p.locator('#v3c-eventDate').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(36, 27, 30)');await p.locator('#v3-theme-toggle').click();
  assert.equal(new URL(p.url()).pathname,'/loja');
 }
+async function smoke(){
+ const manifest=JSON.parse(await readFile('public/images/store-gallery/manifest.json','utf8'));
+ assert.equal(manifest.ids.length,21);
+ for(const width of [390,1280]){
+  const context=await browser.newContext({viewport:{width,height:844},reducedMotion:'reduce'});
+  context.setDefaultTimeout(8000);context.setDefaultNavigationTimeout(12000);
+  await context.addInitScript(()=>localStorage.setItem('libriPrivacyV1','deny'));
+  await context.route('**/*',r=>r.request().url().startsWith(origin+'/')?r.continue():r.abort());
+  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
+  try{
+   await page.goto(origin+'/loja',{waitUntil:'domcontentloaded'});
+   await page.locator('[data-shop-view="home"]').waitFor();
+   assert.equal(await page.locator('.shop-family-card').count(),3);
+   await page.waitForFunction(()=>document.querySelectorAll('.shop-portfolio-card').length===21);
+   assert.equal(await page.locator('.shop-portfolio-card a[href*="instagram.com"]').count(),0);
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+   await page.locator('.shop-collection-cover img').nth(2).waitFor();
+   await page.evaluate(async()=>{for(const img of document.querySelectorAll('.shop-collection-cover img'))await img.decode();});
+   if(width===390){
+    const first=page.locator('.shop-portfolio-card').first();
+    const poster=await first.locator('img').getAttribute('src');
+    assert.equal(poster,'/images/store-gallery/'+manifest.ids[0]+'.webp');
+    await first.locator('img').evaluate(img=>img.decode());
+    await page.screenshot({path:'artifacts/v3-browser/smoke-home-390.png'});
+    await click(page,'shop-family','invitation');
+    await page.locator('[data-shop-view="events"]').waitFor();
+    assert.equal(await page.locator('.shop-event-card').count(),4);
+    await click(page,'shop-event','birthday');
+    await page.locator('[data-shop-view="catalog"]').waitFor();
+    assert.equal(await page.locator('.shop-product').count(),5);
+    assert.equal(await page.locator('.shop-product [data-value="premium"]').count(),0);
+    await click(page,'shop-detail','interactive_essential');
+    await page.locator('[data-shop-purchase]:enabled').waitFor();
+    await click(page,'shop-add');
+    await page.locator('.shop-upsell').waitFor();
+    assert.match(await page.locator('.shop-upsell').innerText(),/Novo total no Pix/);
+    await click(page,'close-modal');
+    await page.locator('[data-shop-view="cart"]').waitFor();
+    assert.equal(await page.locator('#shop-bag-count').innerText(),'1');
+    await click(page,'cart-unified-checkout');
+    await page.locator('#v3-unified-checkout').waitFor();
+    await page.locator('#v3c-eventDate').fill(day(65));
+    await page.locator('[name="deliveryWindow"]').first().waitFor();
+    await page.screenshot({path:'artifacts/v3-browser/smoke-checkout-390.png'});
+    await page.goto(origin+unpaidFixture.customerAreaPath,{waitUntil:'domcontentloaded'});
+    await page.locator('[data-v3-action="payment"]').waitFor();
+    assert.equal(await page.locator('[data-v3-tab="shared"]').count(),0);
+    await page.goto(origin+paidFixture.customerAreaPath,{waitUntil:'domcontentloaded'});
+    await page.locator('[data-v3-tab="shared"]').waitFor();
+   }else{
+    await click(page,'shop-family','invitation');
+    await page.locator('[data-shop-view="events"]').waitFor();
+    await click(page,'shop-event','wedding');
+    await page.locator('[data-shop-view="catalog"]').waitFor();
+    assert.equal(await page.locator('.shop-product [data-value="premium"]').count(),1);
+    assert.match(await page.locator('.shop-product').filter({has:page.locator('[data-value="premium"]')}).locator('.shop-price').innerText(),/190/);
+    await page.screenshot({path:'artifacts/v3-browser/smoke-wedding-1280.png'});
+   }
+  }finally{await context.close();}
+ }
+ assert.deepEqual(errors,[]);assert.equal(blocked,0);
+ assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS n FROM v2_orders').get().n,0);
+ console.log('Chromium smoke: gallery, mobile/desktop, catalogue, upsell, checkout, paid/unpaid briefing; synthetic orders only.');
+}
 try{
+ if(process.env.LIBRI_BROWSER_MODE==='smoke'){await smoke();}
+ else{
  const commercial=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
  await commercial.addInitScript(()=>localStorage.setItem('libriPrivacyV1','deny'));
  await commercial.route('**/*',route=>route.request().url().startsWith(origin+'/')?route.continue():route.abort());
@@ -609,4 +675,5 @@ try{
  assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS n FROM v2_orders').get().n,0);
  assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS n FROM v3_store_journeys').get().n,0);
  console.log('Chromium: invite, Atelie, retro, three services, checkout terms, locked/unlocked customer shell, persisted draft, admin detail; test-only mock provider.');
-}finally{await browser.close();await new Promise(resolve=>server.close(resolve));db.sqlite.close();fixtureDb.sqlite.close();manualDb.sqlite.close();legacyDb.sqlite.close();}
+ }
+}finally{await browser.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));db.sqlite.close();fixtureDb.sqlite.close();manualDb.sqlite.close();legacyDb.sqlite.close();}

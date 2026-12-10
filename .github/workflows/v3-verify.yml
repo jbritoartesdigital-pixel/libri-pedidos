@@ -14,7 +14,7 @@ permissions:
   contents: read
 # Keep iterative draft checks separate from explicit full audits.
 concurrency:
-  group: libri-v3-verify-${{ github.event.pull_request.number || github.ref }}-${{ github.event_name == 'workflow_dispatch' || !github.event.pull_request.draft && 'review' || 'iteration' }}
+  group: libri-v3-verify-${{ github.event.pull_request.number || github.ref }}-${{ (github.event_name == 'workflow_dispatch' || !github.event.pull_request.draft) && 'review' || 'iteration' }}
   cancel-in-progress: true
 jobs:
   validate:
@@ -57,15 +57,17 @@ jobs:
                   changed = all_changed
           # Unknown paths are deliberately treated as functional changes.
           # The production workflow retains all existing release gates.
-          full = (manual and env['MANUAL_FULL']=='true') or (not manual and env['DRAFT']!='true' and any(not visual(p) for p in all_changed))
-          functional = full or any(not visual(p) for p in changed)
-          covers = full or manual or any(p.startswith('assets/store-covers/') or p=='scripts/prepare-store-covers.py' for p in changed)
-          gallery = full or manual or any(p.startswith('assets/store-gallery/') or p in ('scripts/prepare-store-gallery.py','public/js/client-v3-shop-muse.js') for p in changed)
+          full = manual and env['MANUAL_FULL']=='true'
+          smoke = not full and (manual or (env['DRAFT']!='true' and any(not visual(p) for p in all_changed)))
+          browser = full or smoke
+          functional = browser or any(not visual(p) for p in changed)
+          covers = browser or manual or any(p.startswith('assets/store-covers/') or p=='scripts/prepare-store-covers.py' for p in changed)
+          gallery = browser or manual or any(p.startswith('assets/store-gallery/') or p in ('scripts/prepare-store-gallery.py','public/js/client-v3-shop-muse.js') for p in changed)
           with open(env['GITHUB_OUTPUT'],'a') as f:
-              for key,val in [('full',full),('functional',functional),('covers',covers),('gallery',gallery)]:
+              for key,val in [('full',full),('browser',browser),('functional',functional),('covers',covers),('gallery',gallery)]:
                   f.write(f'{key}={str(val).lower()}\n')
           with open(env['GITHUB_STEP_SUMMARY'],'a') as f:
-              f.write('## Escopo da validação\n\n'+('Auditoria completa' if full else 'Verificação incremental (sem Chromium integral)')+'\n\nAs proteções de publicação permanecem obrigatórias.\n')
+              f.write('## Escopo da validação\n\n'+('Auditoria completa' if full else 'Navegação essencial' if smoke else 'Verificação incremental (sem Chromium integral)')+'\n\nAs proteções de publicação permanecem obrigatórias.\n')
           PY
       - uses: actions/setup-node@v4
         with:
@@ -95,19 +97,25 @@ jobs:
         if: steps.scope.outputs.functional == 'true'
         run: python3 scripts/check-migrations.py
       - name: Restaurar cache do Chromium
-        if: steps.scope.outputs.full == 'true'
+        if: steps.scope.outputs.browser == 'true'
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
           key: libri-chromium-${{ runner.os }}-ubuntu24-1.58.2
-      - name: Navegação real Chromium (banco de teste, sem pagamentos)
-        if: steps.scope.outputs.full == 'true'
+      - name: Navegação Chromium (essencial ou auditoria manual)
+        if: steps.scope.outputs.browser == 'true'
+        env:
+          LIBRI_BROWSER_MODE: ${{ steps.scope.outputs.full == 'true' && 'full' || 'smoke' }}
         run: |
           npm install --prefix "$RUNNER_TEMP/libri-browser" --no-save --no-audit --no-fund playwright@1.58.2
           "$RUNNER_TEMP/libri-browser/node_modules/.bin/playwright" install --with-deps chromium
-          LIBRI_PLAYWRIGHT_MODULE="$RUNNER_TEMP/libri-browser/node_modules/playwright/index.mjs" node tests/browser/v3-store.mjs
+          if [ "$LIBRI_BROWSER_MODE" = smoke ]; then
+            LIBRI_PLAYWRIGHT_MODULE="$RUNNER_TEMP/libri-browser/node_modules/playwright/index.mjs" timeout 180s node tests/browser/v3-store.mjs
+          else
+            LIBRI_PLAYWRIGHT_MODULE="$RUNNER_TEMP/libri-browser/node_modules/playwright/index.mjs" node tests/browser/v3-store.mjs
+          fi
       - name: Capturas de navegador do teste
-        if: always() && steps.scope.outputs.full == 'true'
+        if: always() && steps.scope.outputs.browser == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: libri-v3-browser

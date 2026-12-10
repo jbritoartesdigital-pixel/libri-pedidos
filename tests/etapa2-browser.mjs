@@ -276,8 +276,8 @@ async function capture(browser,ref,label) {
     if (isOrganizedAdmin) {
       await page.locator('#findAdminFeature').click();
       await page.locator('#featureFinderQuery').fill('cupom');
-      assert.equal(await page.locator('[data-feature-index]').count(),1,
-        'Localizador precisa mostrar exatamente a função Cupons');
+      assert.deepEqual(await page.locator('[data-feature-index] strong').allTextContents(),['Cupons','Indicações'],
+        'Localizador deve mostrar Cupons e Indicações (cupom automático), sem resultados irrelevantes');
       await page.getByRole('button',{name:'Fechar busca de funções'}).click();
       await page.locator('#adminMoreMenu summary').click();
       assert.equal(await page.getByRole('button',{name:'Ver diagnóstico técnico'}).isVisible(),true,

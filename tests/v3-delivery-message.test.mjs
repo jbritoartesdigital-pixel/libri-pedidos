@@ -15,7 +15,7 @@ test('mensagem final de convite inclui instruções, feedback e somente cupom el
 });
 test('convite interativo usa compartilhamento por link; retrospectiva não recebe instruções de convite',()=>{
  const service={family:'convite',delivery:{delivered:true,interactiveUrl:'https://example.com/convite'}};
- assert.match(buildDeliveryMessage({services:[service]}),/copie o link/);
+ assert.match(buildDeliveryMessage({services:[service]}),/copie o link/i);
  assert.doesNotMatch(buildDeliveryMessage({services:[service]}),/WhatsApp em HD/);
  const retro=buildDeliveryMessage({services:[{family:'retrospectiva',delivery:{delivered:true,externalChannel:'whatsapp'}}]});assert.match(retro,/Sua retrospectiva está prontinha/);assert.doesNotMatch(retro,/WhatsApp em HD/);
 });

@@ -373,3 +373,5 @@ jobs:
         if: always()
         run: rm -f backup-d1-before-deploy.sql backup-d1-before-deploy.sql.enc /tmp/libri-catalog-plan.json .release-new-migrations.json
 
+
+# Release 2026-12-10: segunda revisão da Libri Store e preços do Ateliê (PR 219).

@@ -145,6 +145,9 @@ jobs:
       - name: Preparar as 42 capas aprovadas da loja
         run: python3 scripts/prepare-store-covers.py
 
+      - name: Exigir os 21 clipes autorizados e gerar miniaturas reais
+        run: python3 scripts/prepare-store-gallery.py
+
       - name: Exigir migrations para a primeira publicação V3
         if: ${{ !inputs.preflight_only }}
         run: |

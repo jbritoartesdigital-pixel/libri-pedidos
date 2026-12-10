@@ -174,7 +174,12 @@ export async function quoteV3Cart(db, cart={}, {includeSnapshots=false,requireSa
   }
   const sum=key=>quotes.reduce((n,x)=>n+x[key],0);
   const baseTotalCents=sum('totalCents');
-  if(!includeSnapshots)for(const line of quotes)delete line.commercialSnapshot;
+  if(!includeSnapshots)for(const line of quotes){
+    const snap=line.commercialSnapshot,at=snap.variant?.config?.atelie,rt=snap.variant?.config?.retrospective;
+    // Only the public fields used by the local simulation schema; never return private snapshots.
+    line.briefingPreview={product:{code:snap.product.code,name:snap.product.name},addons:snap.addons.map(a=>({code:a.code,name:a.name})),variant:{config:{...(at?{atelie:{contractedApplications:at.contractedApplications||[],includedMascotPoses:at.includedMascotPoses}}:{}),...(rt?{retrospective:{maxPhotos:rt.maxPhotos,maxVideos:rt.maxVideos,maxVideoSeconds:rt.maxVideoSeconds,maxTotalVideoSeconds:rt.maxTotalVideoSeconds,captionsIncluded:rt.captionsIncluded}}:{})}},v3Extras:(snap.v3Extras||[]).map(x=>({code:x.code,quantity:x.quantity}))};
+    delete line.commercialSnapshot;
+  }
   const pricing=priceWithCardProcessingFee(baseTotalCents,paymentMethod);
   // A cotação é informativa: nunca vira ordem de pagamento com base nesse total.
   return {

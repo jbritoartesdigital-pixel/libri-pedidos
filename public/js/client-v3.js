@@ -3,9 +3,9 @@ import {shopDeliveryHtml,bindShopDelivery} from './client-v3-shop-delivery.js?v=
 import {trackStoreStage,setJourneyName} from './store-funnel.js';
 import {mountStorePrivacy} from './store-privacy.js';
 import {pendingV3CheckoutKey,mountV3PaymentRecovery} from './client-v3-payment-recovery.js?v=79';
-import { mountV3Checkout } from './client-v3-checkout.js?v=104';
+import { mountV3Checkout } from './client-v3-checkout.js?v=105';
 import {commercialEntryCode, commercialEventAllowed} from './client-v3-commercial-entry.js?v=1';
-import {shopHome,shopEvents,shopCatalogue,shopDetail,shopHeading,shopCartCover,shopBrowse,mountShopTestimonials,shopPortfolio,mountShopPortfolio} from './client-v3-shop.js?v=22';
+import {shopHome,shopEvents,shopCatalogue,shopDetail,shopHeading,shopCartCover,shopBrowse,mountShopTestimonials,shopPortfolio,mountShopPortfolio} from './client-v3-shop.js?v=23';
 // Loja integrada: catálogo, cotações e checkout validados no servidor.
 const root = document.getElementById('v3-app');
 const modalRoot = document.getElementById('v3-modal');
@@ -707,8 +707,8 @@ function renderCart() {
   const notice=cartError?'<div class="v3-notice" role="alert">'+clean(cartError)+'</div>':'';
   if(editorial){
     setShopMode(true);const revision=++shopRenderRevision;
-    root.innerHTML='<section class="shop-shell shop-cart" data-shop-view="cart"><button type="button" class="shop-nav-back" data-action="shop-back">← Voltar</button>'+shopHeading('Sua seleção','Sua sacola',items.length+' '+(items.length===1?'serviço selecionado':'serviços selecionados'))+(cartQuote?'<p class="shop-cart-total-top" role="status"><strong>Total no Pix: '+money(cartQuote.totalCents)+'</strong></p>':'')+'<div class="shop-cart-layout"><div class="shop-cart-lines"><div class="v3-cart-list">'+(lines||'<p>Sua sacola está vazia.</p>')+'</div></div><aside class="shop-cart-summary v97-cart-summary"><h2>Resumo do pedido</h2>'+totals+notice+'<button class="shop-link shop-add-service" type="button" data-action="cart-more">Adicionar outro serviço</button>'+shopDeliveryHtml(cartEventDate,'cart')+(items.length&&cartQuote&&!cartError?'<button class="shop-primary" type="button" data-action="cart-unified-checkout">Continuar para entrega e pagamento</button>':'')+'<p class="shop-cart-hint">Confira a previsão de entrega e o valor final antes de pagar. O briefing vem depois da confirmação.</p></aside></div></section>';
-    root.setAttribute('aria-busy','false');shopBag();void loadShopArt(revision);mountShopDelivery('cart',items);markShopHistory('cart');root.querySelectorAll('[data-cart-addon-index]').forEach(sel=>sel.addEventListener('change',async()=>{sel.disabled=true;await changeCartAddon(Number(sel.dataset.cartAddonIndex),sel.dataset.cartAddonGroup,sel.value);}));return;
+    root.innerHTML='<section class="shop-shell shop-cart" data-shop-view="cart"><button type="button" class="shop-nav-back" data-action="shop-back">← Voltar</button>'+shopHeading('Sua seleção','Sua sacola',items.length+' '+(items.length===1?'serviço selecionado':'serviços selecionados'))+(cartQuote?'<p class="shop-cart-total-top" role="status"><strong>Total no Pix: '+money(cartQuote.totalCents)+'</strong></p>':'')+'<div class="shop-cart-layout"><div class="shop-cart-lines"><div class="v3-cart-list">'+(lines||'<p>Sua sacola está vazia.</p>')+'</div></div><aside class="shop-cart-summary v97-cart-summary"><h2>Resumo do pedido</h2>'+totals+notice+'<button class="shop-link shop-add-service" type="button" data-action="cart-more">Adicionar outro serviço</button>'+(items.length&&cartQuote&&!cartError?'<button class="shop-primary" type="button" data-action="cart-unified-checkout">Continuar para entrega e pagamento</button>':'')+'<p class="shop-cart-hint">Confira a previsão de entrega e o valor final antes de pagar. O briefing vem depois da confirmação.</p></aside></div></section>';
+    root.setAttribute('aria-busy','false');shopBag();void loadShopArt(revision);markShopHistory('cart');root.querySelectorAll('[data-cart-addon-index]').forEach(sel=>sel.addEventListener('change',async()=>{sel.disabled=true;await changeCartAddon(Number(sel.dataset.cartAddonIndex),sel.dataset.cartAddonGroup,sel.value);}));return;
   }
   panel('Seu pedido','Confira o que você escolheu.',
     '<div class="v97-cart-layout v105-cart-layout"><div class="v3-cart-scroll"><div class="v3-cart-list">'+ (lines||'<p>Seu carrinho está vazio.</p>')+'</div>'+cartServiceShortcuts()+'</div><aside class="v97-cart-summary">'+totals+notice+cartDateHtml()+'</aside></div>',
@@ -892,7 +892,7 @@ async function loadShopGeneralGallery(revision){
 function renderShop(){
  hideBasket();setShopMode(true);const revision=++shopRenderRevision;
  let html;
- if(shopView==='home')html=shopHome(servicePrice,(storefrontSettings.featured??['cinematic_video','cinematic_interactive']).flatMap(code=>{const p=getProduct(code);if(!p?.variants.length)return [];const prices=p.variants.map(v=>Number(v.priceCents));return [{code,name:PRODUCTS[code].title,description:formatShort[code],price:prices.length>1?startingPrice(prices):money(prices[0])}];}),storefrontSettings,shopDeliveryHtml(cartEventDate,'home',SHOP_EVENTS),visibleShopPortfolio('',true));
+ if(shopView==='home')html=shopHome(servicePrice,(storefrontSettings.featured??['cinematic_video','cinematic_interactive']).flatMap(code=>{const p=getProduct(code);if(!p?.variants.length)return [];const prices=p.variants.map(v=>Number(v.priceCents));return [{code,name:PRODUCTS[code].title,description:formatShort[code],price:prices.length>1?startingPrice(prices):money(prices[0])}];}),storefrontSettings,'',visibleShopPortfolio('',true));
  else if(shopView==='browse')html=shopBrowse(SHOP_EVENTS,shopBrowseFilter,shopFormatOrder.slice().sort(shopPriceOrder).flatMap(code=>{const p=getProduct(code);const event=shopBrowseFilter||SHOP_EVENTS.find(([key])=>shopEventAllowed(code,key))?.[0];if(!p?.variants.length||!event||!shopEventAllowed(code,event))return [];const prices=p.variants.map(v=>Number(v.priceCents));return [{code,event,name:PRODUCTS[code].title,description:formatShort[code],price:prices.length>1?startingPrice(prices):money(prices[0])}];}),visibleShopPortfolio(shopBrowseFilter));
  else if(shopView==='events')html=shopEvents(shopFamily,shopEntry?SHOP_EVENTS.filter(x=>shopEventAllowed(shopEntry,x[0])):SHOP_EVENTS);
  else if(shopView==='subtype')html=shopHeading(labelForEvent(),'Qual é a celebração?')+'<div class="shop-options">'+(EVENT_SUBTYPES[state.eventType]||[]).map(x=>'<button class="shop-option" data-action="shop-subtype" data-value="'+clean(x[0])+'">'+clean(x[1])+' <span>›</span></button>').join('')+'</div>';
@@ -901,14 +901,14 @@ function renderShop(){
  const item=shopItems().find(x=>x.code===shopCode);if(!item){shopView='catalog';renderShop();return;}
  const includes=shopFamily==='identity'?(item.source.scopeApproved?item.source.includedItems.map(eventAtelieCopy):[]):shopFamily==='retrospective'?item.source.included:SCENE_PRODUCTS.has(item.code)?['História animada personalizada','Abertura incluída',...(INTERACTIVE.has(item.code)?['Botões de acesso às informações da festa','Confirmação pelo WhatsApp incluída']:['Vídeo digital para enviar aos convidados'])]:['Arte personalizada para sua festa','Acesso às informações da celebração','Confirmação pelo WhatsApp incluída'];
  const priced=shopFamily==='invitation'&&quote&&liveQuoteKey===quoteKey()?money(quote.totalCents):item.price;
- html=shopDetail({family:shopFamily,event:activeShopEvent(),item,includes,configuration:shopFamily==='invitation'?shopConfig():shopFamily==='retrospective'?'<p class="shop-detail-section">Até '+Number(item.source.maxVideoSeconds)+' segundos por vídeo; '+Number(item.source.maxTotalVideoSeconds)/60+' minutos de material bruto no total. A duração final depende da edição.</p>':'',price:priced,available:item.available&&(shopFamily!=='invitation'||Boolean(currentVariant()&&quote&&liveQuoteKey===quoteKey())),error:shopError,delivery:shopDeliveryHtml(cartEventDate,'detail')});
+ html=shopDetail({family:shopFamily,event:activeShopEvent(),item,includes,configuration:shopFamily==='invitation'?shopConfig():shopFamily==='retrospective'?'<p class="shop-detail-section">Até '+Number(item.source.maxVideoSeconds)+' segundos por vídeo; '+Number(item.source.maxTotalVideoSeconds)/60+' minutos de material bruto no total. A duração final depende da edição.</p>':'',price:priced,available:item.available&&(shopFamily!=='invitation'||Boolean(currentVariant()&&quote&&liveQuoteKey===quoteKey())),error:shopError,delivery:''});
  }else{shopView='home';renderShop();return;}
  if(shopView==='home'&&state.shopBrowseFilter&&shopEventDef(state.shopBrowseFilter)){const occasion=shopEventDef(state.shopBrowseFilter);html='<button type="button" class="shop-event-change" data-action="shop-resume">Continuar em '+clean(occasion[1])+' →</button>'+html;}
  root.innerHTML='<section class="shop-shell" data-shop-view="'+clean(shopView)+'">'+(!['home','events'].includes(shopView)?'<button type="button" class="shop-nav-back" data-action="shop-back">← Voltar</button>':'')+html+'</section>';markShopHistory(shopView);
  root.setAttribute('aria-busy','false');shopBag();
  void loadShopArt(revision);
  if(shopView==='home'||shopView==='browse'||(shopView==='catalog'&&shopFamily==='invitation'))void loadShopGeneralGallery(revision);
- mountShopDelivery(shopView,shopPreviewItems());if(shopView==='home')mountShopTestimonials(root);mountShopPortfolio(root);
+ if(shopView==='home')mountShopTestimonials(root);mountShopPortfolio(root);
  root.querySelector('#shop-variant')?.addEventListener('change',async ev=>{
  const select=ev.target,value=select.value,button=root.querySelector('[data-shop-purchase]'),price=root.querySelector('.shop-detail-price'),purchase=root.querySelector('.shop-purchase');if(!button)return;
  const prev=state.variantCode;select.disabled=true;button.disabled=true;button.textContent='Conferindo valor…';root.setAttribute('aria-busy','true');
@@ -918,7 +918,7 @@ function renderShop(){
  const ready=Boolean(currentVariant()&&quote&&liveQuoteKey===quoteKey());button.disabled=!ready;button.textContent=ready?'Adicionar à sacola':'Escolha as cenas';select.disabled=false;
  if(price)price.textContent=ready?money(quote.totalCents):shopItems().find(x=>x.code===shopCode)?.price||'';
  root.querySelector('.shop-error')?.remove();if(error){const p=document.createElement('p');p.className='shop-error';p.setAttribute('role','alert');p.textContent=error;purchase?.prepend(p);}
- const delivery=root.querySelector('.shop-delivery-check');if(delivery){delivery.outerHTML=shopDeliveryHtml(cartEventDate,'detail');mountShopDelivery('detail',shopPreviewItems());}
+
  markShopHistory(shopView);root.setAttribute('aria-busy','false');select.focus({preventScroll:true});
  });
 }
@@ -1322,7 +1322,7 @@ async function handleStoreClick(event) {
       if(!cartQuote||cartError||!state.cartItems.length)return;
       cartEventDate=root.querySelector('#v3CartEventDate')?.value||cartEventDate;
       state.step='cart';save();
-      setShopMode(false);hideBasket();markShopHistory('checkout');mountV3Checkout(root,{items:state.cartItems,eventType:state.eventType,eventSubtype:state.eventSubtype||'',eventDate:cartEventDate,preferredName:conversationName,contactDraft:checkoutContactDraft,simulationMode,request,onBack:draft=>{checkoutContactDraft=draft||{};if(draft?.eventDate)cartEventDate=draft.eventDate;if(legacyCommercial)return openCart();shopCheckoutLeaving=true;if(shopCheckoutPop!==null){const id=shopCheckoutPop;shopCheckoutPop=null;return restoreShopHistory(id);}shopBack();}});
+      setShopMode(false);hideBasket();markShopHistory('checkout');mountV3Checkout(root,{items:state.cartItems,eventType:state.eventType,eventSubtype:state.eventSubtype||'',eventDate:cartEventDate,preferredName:conversationName,contactDraft:checkoutContactDraft,simulationMode,request,whatsappUrl:document.getElementById('shop-whatsapp')?.href||'',onBack:draft=>{checkoutContactDraft=draft||{};if(draft?.eventDate)cartEventDate=draft.eventDate;if(legacyCommercial)return openCart();shopCheckoutLeaving=true;if(shopCheckoutPop!==null){const id=shopCheckoutPop;shopCheckoutPop=null;return restoreShopHistory(id);}shopBack();}});
       return;
     }
     if(action==='back'){

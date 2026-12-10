@@ -39,7 +39,11 @@ export function buildV3ModuleSchema(order,services,module,drafts={}){
   const service=services.find(s=>s.family===module);
   if(!service)fail('Este serviço não faz parte do pedido.',404);
   if(module==='convite'){
-    const sections=inviteSchema.sections.filter(s=>s.id!=='event');
+    const sections=inviteSchema.sections.filter(s=>!['event','references'].includes(s.id)).map(s=>({...s,title:({appearance:'Quem aparece no convite',visual:'Estilo do convite',product:'Personalize seu convite',addons:'Seus adicionais'})[s.id]||s.title,fields:s.fields.map(f=>({
+      ...f,...(f.key==='outfit_choice'?{required:false,label:'Como será a roupa?',help:'Opcional. A Libri pode escolher.'}:f.key==='visual_feeling'?{required:false,label:'Qual estilo você prefere?'}:{})
+    }))})); 
+    const visual=sections.find(s=>s.id==='visual');
+    if(visual)visual.fields.push(...inviteSchema.sections.filter(s=>s.id==='references').flatMap(s=>s.fields).map(f=>({...f,label:'Alguma inspiração ou observação?',help:''})));
     if(addedInvite){const extras=inviteSchema.sections.filter(s=>s.id==='event').flatMap(s=>s.fields).filter(f=>!sharedKeys.has(f.key)||['event_time','venue_name','venue_address'].includes(f.key));if(extras.length)sections.unshift(section('added_event','Dados adicionais do convite',extras));}
     // Permission is declared at upload, not a separate briefing question.
     const gift=service.snapshot.blackLibri?.gift;
@@ -52,7 +56,14 @@ export function buildV3ModuleSchema(order,services,module,drafts={}){
       }
       sections.push(section('black_gift','Seu presente Black Libri',fields));
     }
-    return {...inviteSchema,sections,uploadRules:inviteSchema.uploadRules.map(r=>{const personal=['person_photos','outfit_photos'].includes(r.fieldKey);return {...r,min:personal&&data.appearance_choice!=='yes'?0:r.min,authorized:!personal||data.private_photo_authorization==='sim',requiresUploadAuthorization:personal};})};
+    const original=inviteSchema.uploadRules,person=original.find(r=>r.fieldKey==='person_photos'),outfit=original.find(r=>r.fieldKey==='outfit_photos'),refs=original.find(r=>r.fieldKey==='reference_files');
+    const personal=r=>({...r,authorized:data.private_photo_authorization==='sim',requiresUploadAuthorization:true});
+    const uploadRules=[
+      ...(person?[personal({...person,label:'Foto do rosto',help:'Uma foto nítida do aniversariante.',min:data.appearance_choice==='yes'?1:0}),personal({...person,fieldKey:'person_full_body',label:'Foto de corpo inteiro',help:'Opcional: uma foto em pé.',min:0,max:3}),personal({...outfit||person,fieldKey:'outfit_photos',label:'Foto da roupa',help:'Opcional: envie a roupa desejada.',min:0,max:2})]:[]),
+      {...refs,fieldKey:'decoration_photos',label:'Foto da decoração',help:'Opcional: cores, mesa ou decoração da festa.',min:0,max:4},
+      {...refs,label:'Outras referências',help:'Opcional: inspirações que ajudem na criação.',min:0}
+    ];
+    return {...inviteSchema,sections,uploadRules};
   }
   if(module==='identidade_visual'){
     const config=service.snapshot.variant?.config?.atelie||{};

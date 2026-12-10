@@ -651,3 +651,18 @@ html[data-v3-theme="dark"] .shop-collection-section .shop-family-card .shop-prod
  .shop-collection-section .shop-family-card .shop-price,.shop-shell .shop-catalog-card .shop-price{font-size:15px}
  .shop-shell .shop-catalog-card .shop-product-link{font-size:12px!important;padding-inline:9px}
 }
+
+/* Commercial clarity: a short headline, explanation, and concrete scope. */
+.shop-catalog-card .shop-image-button{height:100%;display:flex;flex-direction:column}
+.shop-catalog-card .shop-cover{width:100%;flex:none}
+.shop-catalog-card .shop-product-copy{display:flex;flex-direction:column;flex:1;width:100%;box-sizing:border-box}
+.shop-card-differential{display:block;margin:8px 0 3px;color:var(--shop-accent);font-size:13px;font-weight:750;line-height:1.4;overflow-wrap:anywhere}
+.shop-card-scope{margin:6px 0 12px;color:var(--shop-muted);font-size:12px;line-height:1.5}
+.shop-catalog-card .shop-product-link{margin-top:auto}
+.shop-faq-group{margin:18px 0 22px}
+.shop-faq-group h3{font:700 13px/1.45 var(--store-sans,system-ui);color:var(--shop-accent);margin:0 0 5px}
+.shop-faq-group details{margin:0;padding:7px 0}
+.shop-faq-group summary{line-height:1.5}
+.shop-faq-group p{margin:6px 0 10px}
+.shop-faq-contact{max-width:460px;white-space:normal;line-height:1.4}
+@media(max-width:700px){.shop-card-differential{font-size:12px}.shop-card-scope{font-size:11px}.shop-catalog-card .shop-benefit{font-size:12px;line-height:1.5}}

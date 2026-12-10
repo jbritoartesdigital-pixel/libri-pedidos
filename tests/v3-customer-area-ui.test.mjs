@@ -32,7 +32,9 @@ test('V3 private area shows only purchased services and shared fields',async(t)=
   assert.doesNotMatch(root.innerHTML,/data-v3-tab="convite"/);
   assert.doesNotMatch(root.innerHTML,/data-v3-tab="identidade_visual"/);
   assert.match(root.innerHTML,/149,00/);
-  assert.match(root.innerHTML,/Pagamento confirmado/);
+  assert.match(root.innerHTML,/Pago integralmente/);
+  assert.match(root.innerHTML,/private-order-progress/);
+  assert.doesNotMatch(root.innerHTML,/v3-client-nav/);
   assert.match(root.innerHTML,/data-v3-start="shared"[^>]*>Preencher meus dados/);
   assert.match(root.innerHTML,/<progress[^>]*value="0" max="1"/);
   assert.doesNotMatch(root.innerHTML,/Agenda em conferência/i);
@@ -44,7 +46,7 @@ test('V3 private area shows only purchased services and shared fields',async(t)=
  const previous=Object.getOwnPropertyDescriptor(globalThis,'document');Object.defineProperty(globalThis,'document',{configurable:true,value:{body:{classList:{add(){}}}}});t.after(()=>{if(previous)Object.defineProperty(globalThis,'document',previous);else delete globalThis.document;});
  const root={innerHTML:'',classList:{add(){}},setAttribute(){},addEventListener(){}};
  const initial={orderCode:'LIBRI-TEST',locked:false,orderStatus:'briefing_pending',event:{honoreeName:'Ana',date:'2027-02-01'},payment:{totalCents:14900,fullyPaid:true,receivedCents:14900},deliveryWindow:{start:'2027-01-05',end:'2027-01-07'},services:[{family:'convite',productName:'Convite',variantName:'Vídeo',briefingStatus:'completed',productionStatus:'pending',totalCents:14900,extras:[]}],modules:[{module:'shared',editable:false},{module:'convite',editable:false}],briefingWhatsappUrl:'https://wa.me/5561999999999?text=LIBRI-TEST'};
- await startV3CustomerArea(root,{token:'ord_test',initial,api:async()=>{throw Error('unexpected API request');}});assert.match(root.innerHTML,/Avisar a Libri no WhatsApp/);assert.match(root.innerHTML,/data-v3-briefing-whatsapp/);
+ await startV3CustomerArea(root,{token:'ord_test',initial,api:async()=>{throw Error('unexpected API request');}});assert.match(root.innerHTML,/Falar com a Libri no WhatsApp/);assert.match(root.innerHTML,/data-v3-briefing-whatsapp/);assert.match(root.innerHTML,/Dados recebidos/);assert.doesNotMatch(root.innerHTML,/Aguardando briefing/);assert.equal((root.innerHTML.match(/data-v3-briefing-whatsapp/g)||[]).length,1);
  });
 
 test('V127 shows compact existing images only on child-style choices',()=>{

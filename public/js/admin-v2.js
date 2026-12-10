@@ -26,7 +26,7 @@ import {
 
 import {
   openOrder,
-} from './admin-v2-order.js?v=20261124-admin-v3-83&detail=159';
+} from './admin-v2-order.js?v=20261124-admin-v3-83&detail=160';
 
 import {
   renderAgenda,

@@ -33,6 +33,6 @@ test('carrinhos antigos e Safari sem localStorage não obrigam a comprar o upsel
 
 test('cache atualizado somente no checkout público',()=>{
   assert.match(html,/client-v2\.js\?v=20261124-v119/);
-  assert.match(entry,/client-v2-store\.js\?v=20261124-v100/);
+  assert.match(entry,/client-v2-store\.js\?v=20261124-v101/);
   assert.match(entry,/client-v2-area\.js\?v=20261124-v119/);
 });

@@ -1916,6 +1916,37 @@ function dataForZip(field,value){
  const label=v=>field.options?.find(o=>typeof o==='object'&&o.value===v)?.label??v;
  return Array.isArray(value)?value.map(label).join(', '):String(label(value));
 }
+// The downloadable filename is human-readable; internal ZIP paths remain stable.
+function downloadNamePart(value, max=80) {
+  return String(value ?? '').normalize('NFC').toUpperCase()
+    .replace(/[\u0000-\u001f\u007f<>:"/\\|?*]/g, ' ')
+    .replace(/\s+/g, ' ').trim().replace(/^[. ]+|[. ]+$/g, '')
+    .slice(0, max).trim().replace(/[. ]+$/g, '');
+}
+export function orderZipFilename(order, age) {
+  const code=downloadNamePart(order.order_code,40)||'LIBRI';
+  const honoree=downloadNamePart(order.honoree_display_name)||code;
+  const customer=downloadNamePart(order.customer_name);
+  const ageText=downloadNamePart(age,30);
+  let ageLabel='';
+  if(order.event_type==='birthday'&&ageText){
+    if(/^\d{1,3}$/.test(ageText)&&Number(ageText)>0&&Number(ageText)<=120){
+      ageLabel=Number(ageText)+' '+(Number(ageText)===1?'ANO':'ANOS');
+    }else if(/^\d{1,3} (?:ANO|ANOS|MÊS|MES|MESES)$/.test(ageText)){
+      ageLabel=ageText;
+    }
+  }else if(order.event_type==='15_years'){
+    ageLabel='15 ANOS';
+  }
+  return honoree+(ageLabel?' - '+ageLabel:'')+(customer?' ('+customer+')':'')+'.zip';
+}
+function orderZipDisposition(filename) {
+  const ascii=filename.normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+    .replace(/[^\x20-\x7e]/g,'_');
+  const utf8=encodeURIComponent(filename).replace(/['()*]/g,c=>'%'+c.charCodeAt(0).toString(16).toUpperCase());
+  return 'attachment; filename="'+ascii+'"; filename*=UTF-8\x27\x27'+utf8;
+}
+
 export async function downloadV2OrderFolder(
   env,
   orderCode,
@@ -1942,9 +1973,11 @@ export async function downloadV2OrderFolder(
 
   const modular=await env.DB.prepare('SELECT o.public_token FROM v2_orders o JOIN v3_order_checkout_snapshots s ON s.order_id=o.id WHERE o.id=?').bind(bundle.order.id).first();
   let entries;
+  let age=bundle.briefing.data?.age;
   if(modular){
     const ctx=await contextV3Briefing(env.DB,modular.public_token);
     if(!ctx||ctx.locked)return fail('Os dados privados estão indisponíveis para este pedido.',403);
+    age=ctx.drafts.shared?.age;
     entries=await buildV3ZipEntries(env.DB,bundle,ctx);
   }else entries=buildEntries(bundle);
 
@@ -2024,7 +2057,7 @@ export async function downloadV2OrderFolder(
           'application/zip',
 
         'content-disposition':
-          `attachment; filename="${folderName}.zip"`,
+          orderZipDisposition(orderZipFilename(bundle.order,age)),
 
         'cache-control':
           'private, no-store, max-age=0',

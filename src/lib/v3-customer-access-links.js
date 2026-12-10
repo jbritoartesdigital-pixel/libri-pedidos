@@ -4,13 +4,15 @@ const defs=[
  {key:'rsvpManager',label:'RSVP · gerenciar convidados',group:'rsvp',description:'Acompanhe as confirmações'},
  {key:'momentsPublic',label:'Libri Moments · álbum da festa',group:'moments',description:'Compartilhe os registros da celebração'},
  {key:'momentsManager',label:'Libri Moments · gerenciamento',group:'moments',description:'Gerencie seu álbum'},
+ {key:'giftList',label:'Lista de presentes personalizada',group:'gifts',description:'Abra e compartilhe sua lista de presentes'},
  {key:'filter',label:'Filtro personalizado',group:'filter',description:'Abra a câmera personalizada'}
 ];
 const fail=(message,status=422)=>{const e=new Error(message);e.status=status;throw e;};
 export function v3AccessDefinitions(services){
  const codes=new Set(services.filter(s=>s.family==='convite'&&s.production_status!=='cancelled').flatMap(s=>(s.snapshot?.addons||[]).map(a=>a.code)));
+ const giftList=services.some(s=>s.family==='convite'&&s.production_status!=='cancelled'&&(s.snapshot?.v3Extras||[]).some(x=>x.code==='invite_gift_list'&&x.quantity>0));
  const moments=['moments_festa','moments_premium','moments_exclusive'].some(c=>codes.has(c));
- return defs.filter(d=>d.group==='rsvp'?codes.has('confirmation_libri'):d.group==='moments'?moments:moments||codes.has('custom_filter'));
+ return defs.filter(d=>d.group==='rsvp'?codes.has('confirmation_libri'):d.group==='moments'?moments:d.group==='gifts'?giftList:moments||codes.has('custom_filter'));
 }
 export function normalizeV3AccessUrl(value,key){
  if(value===''||value==null)return '';

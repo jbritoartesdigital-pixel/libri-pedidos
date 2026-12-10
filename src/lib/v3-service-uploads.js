@@ -41,18 +41,26 @@ export async function uploadV3ServiceImage(request,env,token,family){
    const rule=schema.uploadRules.find(r=>r.fieldKey===fieldKey);
    if(!rule||(!rule.authorized&&!rule.requiresUploadAuthorization))error('Salve as respostas e autorizações necessárias antes do envio.',403);
    if(rule.requiresUploadAuthorization&&form.get('authorizationAccepted')!=='true')error('Confirme a declaração de uso das imagens ao enviar.',403);
+   const replaceId=String(form.get('replaceId')||'');
+   let old=null;
+   if(replaceId){
+     if(!/^\d+$/.test(replaceId))error('Imagem inválida.',422);
+     old=await env.DB.prepare('SELECT id,r2_key FROM v3_service_uploads WHERE order_id=? AND family=? AND field_key=? AND id=?').bind(ctx.order.id,family,fieldKey,Number(replaceId)).first();
+     if(!old)error('Imagem não encontrada nesta categoria.',404);
+   }
    const count=await env.DB.prepare('SELECT COUNT(*) AS n FROM v3_service_uploads WHERE order_id=? AND family=? AND field_key=?').bind(ctx.order.id,family,fieldKey).first();
-   if(count.n>=rule.max)error('Limite de imagens atingido.',409);
+   if(!old&&count.n>=rule.max)error('Limite de imagens atingido.',409);
    const key='orders/'+ctx.order.id+'/v3/'+family+'/'+fieldKey+'/'+randomToken('file_')+ext[mime];
    await env.FILES.put(key,file.stream(),{httpMetadata:{contentType:mime,cacheControl:'private, no-store'}});
    try{
-     const statements=[env.DB.prepare('INSERT INTO v3_service_uploads(order_id,family,field_key,original_filename,mime_type,size_bytes,r2_key) VALUES(?,?,?,?,?,?,?)').bind(ctx.order.id,family,fieldKey,String(file.name||'imagem').slice(0,200),mime,file.size,key)];
+     const statements=[old?env.DB.prepare('UPDATE v3_service_uploads SET original_filename=?,mime_type=?,size_bytes=?,r2_key=? WHERE id=? AND order_id=? AND family=?').bind(String(file.name||'imagem').slice(0,200),mime,file.size,key,old.id,ctx.order.id,family):env.DB.prepare('INSERT INTO v3_service_uploads(order_id,family,field_key,original_filename,mime_type,size_bytes,r2_key) VALUES(?,?,?,?,?,?,?)').bind(ctx.order.id,family,fieldKey,String(file.name||'imagem').slice(0,200),mime,file.size,key)];
      if(rule.requiresUploadAuthorization){
        statements.push(env.DB.prepare("UPDATE v3_order_briefing_drafts SET data_json=json_set(data_json,'$.private_photo_authorization','sim'),revision=revision+1,updated_at=datetime('now') WHERE order_id=? AND module=?").bind(ctx.order.id,family));
        statements.push(env.DB.prepare("INSERT INTO v2_order_history(order_id,action_code,description,metadata_json,created_at) VALUES(?,'v3_photo_upload_authorized','Declaração de autorização registrada no envio das imagens.',?,datetime('now'))").bind(ctx.order.id,JSON.stringify({family,fieldKey,source:'customer_upload'})));
      }
      const [r]=await env.DB.batch(statements);
-     return {id:Number(r.meta.last_row_id)};
+     if(old)await env.FILES.delete(old.r2_key).catch(()=>{});
+     return {id:old?Number(old.id):Number(r.meta.last_row_id)};
    }catch(e){await env.FILES.delete(key).catch(()=>{});throw e;}
  });
 }

@@ -69,8 +69,8 @@ export async function quoteV3Cart(db, cart={}, {includeSnapshots=false,requireSa
     throw new V3CartValidationError('Retrospectiva já selecionada como produto principal. Retire o adicional duplicado.','cart_duplicate_retrospective');
   if(cart.paymentMethod && !['pix','card'].includes(cart.paymentMethod))
     throw new V3CartValidationError('Método de pagamento inválido.');
-  const eventType=str(cart.eventType,80);
-  if(eventType.length>80)
+  const eventType=str(cart.eventType,80),eventSubtype=str(cart.eventSubtype,120);
+  if(eventType.length>80||eventSubtype.length>120)
     throw new V3CartValidationError('Evento inválido.');
   const paymentMethod=cart.paymentMethod||'pix';
   const quotes=[];
@@ -89,7 +89,7 @@ export async function quoteV3Cart(db, cart={}, {includeSnapshots=false,requireSa
       throw new V3CartValidationError('Produto do carrinho mudou. Atualize a seleção.','cart_product_changed');
     if(!MONEY(quote.totalCents)||quote.totalCents<0||!MONEY(quote.pointsUnits)||quote.pointsUnits<0)
       throw new V3CartValidationError('Cotação inválida.','cart_invalid_quote');
-    const extras=quoteV3Extras(item.family,item.productCode,item.extras,eventType);
+    const extras=quoteV3Extras(item.family,item.productCode,item.extras,eventType,eventSubtype);
     const extrasCents=extras.reduce((n,x)=>n+x.totalCents,0);
     const extrasPointsUnits=extras.reduce((n,x)=>n+x.totalPointsUnits,0);
     const snapshot={...quote,...(item.family==='convite'&&eventType==='birthday'?{honoreeCountContracted:1+extras.filter(x=>x.code==='invite_extra_honoree').reduce((n,x)=>n+x.quantity,0)}:{}),v3Extras:extras,extrasCents,extrasPointsUnits,pointsUnits:quote.pointsUnits+extrasPointsUnits,totalCents:quote.totalCents+extrasCents,baseTotalCents:quote.baseTotalCents+extrasCents,subtotalCents:quote.subtotalCents+extrasCents,payment:{...quote.payment,depositCents:quote.totalCents+extrasCents,balanceCents:0}};

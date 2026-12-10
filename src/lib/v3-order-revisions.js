@@ -43,7 +43,7 @@ async function price(db,row,input){
  const couponCode=input.couponCode===undefined?(old.couponComparison?.code||old.coupon?.code||''):input.couponCode;
  // price() is called exclusively by authenticated admin revision preview/create.
  const manualDiscountCents=input.manualDiscountCents??old.manualDiscountCents??0;
- const q=await quoteV3Cart(db,{items:input.items,eventType:row.event_type,paymentMethod:row.payment_method,couponCode},{includeSnapshots:true,requireSale:true,customerId:row.customer_id,attachedBlackClaim:claim,excludeCouponOrderId:row.id,manualDiscountCents});
+ const q=await quoteV3Cart(db,{items:input.items,eventType:row.event_type,eventSubtype:row.event_subtype,paymentMethod:row.payment_method,couponCode},{includeSnapshots:true,requireSale:true,customerId:row.customer_id,attachedBlackClaim:claim,excludeCouponOrderId:row.id,manualDiscountCents});
  if(claim&&q.blackLibri?.claimId!==claim.id)fail('A surpresa original precisa permanecer neste pedido.');
  const capacity={eventDate:row.event_date,pointsUnits:q.pointsUnits,productionDays:q.productionDays,excludeOrderId:row.id};
  const available=await findV2DeliveryOptions(db,{...capacity,limit:8});
@@ -173,7 +173,7 @@ async function manualCheckoutContext(db,token){
  const catalogue=await loadV2Catalog(db),invite=data.items.find(i=>!i.productCode.startsWith('atelie_')&&!i.productCode.startsWith('retrospectiva_'));
  const owned=new Set(invite?.addonCodes||[]),groups=new Set(catalogue.addons.filter(a=>owned.has(a.code)).map(a=>a.group));
  const addons=invite?catalogue.addons.filter(a=>!owned.has(a.code)&&!groups.has(a.group)&&!(invite.productCode==='cinematic_video'&&a.group==='confirmation')&&!(groups.has('moments')&&a.group==='filter')&&!(groups.has('filter')&&a.group==='moments')&&!(data.items.some(i=>i.productCode.startsWith('retrospectiva_'))&&a.group==='retrospectiva')).map(a=>({code:a.code,name:a.name,group:a.group,priceCents:a.priceCents})):[];
- const extras=old.items.flatMap(l=>listV3Extras(l.family,l.productCode,row.event_type).map(e=>({code:e.code,name:e.name,family:l.family,priceCents:e.priceCents,maxQuantity:e.maxQuantity-(l.extras||[]).filter(x=>x.code===e.code).reduce((n,x)=>n+x.quantity,0)}))).filter(x=>x.maxQuantity>0);
+ const extras=old.items.flatMap(l=>listV3Extras(l.family,l.productCode,row.event_type,row.event_subtype).map(e=>({code:e.code,name:e.name,family:l.family,priceCents:e.priceCents,maxQuantity:e.maxQuantity-(l.extras||[]).filter(x=>x.code===e.code).reduce((n,x)=>n+x.quantity,0)}))).filter(x=>x.maxQuantity>0);
  const invitationVariants=invite?catalogue.products.filter(p=>['cinematic_video','cinematic_interactive','interactive_essential','interactive_gif','interactive_animated','book','infinite'].includes(p.code)).flatMap(p=>p.variants.map(v=>({productCode:p.code,variantCode:v.code,name:p.name,variantName:v.label,sceneCount:v.sceneCount,priceCents:v.priceCents}))):[];
  const identityOptions=invite&&!old.items.some(l=>l.family==='identidade_visual')?(await listAteliePackages(db)).filter(p=>p.purchaseAvailable&&p.scopeApproved).map(p=>({productCode:'atelie_'+p.code,variantCode:p.variantCode,name:p.name,priceCents:p.priceCents,description:p.shortDescription,included:p.includedItems})):[];
  return {row,r,old,data,addons,extras,invite,invitationVariants,identityOptions,allConfirmationCodes:catalogue.addons.filter(a=>a.group==='confirmation').map(a=>a.code)};
@@ -208,7 +208,7 @@ async function manualCheckoutQuote(db,c,input={}){
  const originalCoupon=old.couponComparison?.code||old.coupon?.code||'';
  const requestedCoupon=input.couponCode===undefined?originalCoupon:String(input.couponCode||'').trim().toUpperCase();
  if(originalCoupon&&requestedCoupon!==originalCoupon)fail('O cupom já combinado precisa ser preservado. Fale com a Libri.',422);
- const blackBody={items,eventType:row.event_type,paymentMethod:row.payment_method,couponCode:requestedCoupon,customer:{...customer,whatsapp:'+'+String(customer.whatsapp).replace(/\D/g,'')},clientRequestId:row.request_key};
+ const blackBody={items,eventType:row.event_type,eventSubtype:row.event_subtype,paymentMethod:row.payment_method,couponCode:requestedCoupon,customer:{...customer,whatsapp:'+'+String(customer.whatsapp).replace(/\D/g,'')},clientRequestId:row.request_key};
  let q=old;
  if(identity||changed||selected.length||additional.length||input.blackLibriClaimId||requestedCoupon!==originalCoupon){
   const claim=input.blackLibriClaimId?await getV3BlackClaim(db,{...blackBody,blackLibriClaimId:input.blackLibriClaimId}):null;
@@ -276,7 +276,7 @@ export async function getV3RevisionEditor(db,code=null){
  const variants=(await db.prepare("SELECT p.code AS productCode,p.name,v.code AS variantCode,v.label AS variantName,v.price_cents AS priceCents FROM v2_products p JOIN v2_product_variants v ON v.product_id=p.id WHERE p.active=1 AND v.active=1 ORDER BY p.sort_order,v.sort_order,p.code,v.code").all()).results||[];
  const retros=(await db.prepare("SELECT code,name,price_cents FROM v3_retrospective_packages WHERE scope_approved=1 AND sale_enabled=1 AND revision_limit IS NOT NULL AND specific_terms!='' ORDER BY max_photos").all()).results||[];
  for(const r of retros){const productCode='retrospectiva_'+r.code.slice(6);variants.push({productCode,variantCode:productCode+'_default',name:r.name,variantName:r.name,priceCents:r.price_cents});}
- for(const v of variants){v.family=v.productCode.startsWith('atelie_')?'identidade_visual':v.productCode.startsWith('retrospectiva_')?'retrospectiva':'convite';v.extras=listV3Extras(v.family,v.productCode);}
+ for(const v of variants){v.family=v.productCode.startsWith('atelie_')?'identidade_visual':v.productCode.startsWith('retrospectiva_')?'retrospectiva':'convite';v.extras=listV3Extras(v.family,v.productCode,row?.event_type,row?.event_subtype);}
  const addons=(await db.prepare("SELECT code,name,price_cents AS priceCents FROM v2_addons WHERE active=1 ORDER BY sort_order,code").all()).results||[];
  const items=q.items.map(l=>({family:l.family,productCode:l.productCode,variantCode:l.variantCode,addonCodes:l.commercialSnapshot.addons.filter(a=>!a.config?.blackLibriGift).map(a=>a.code),extras:(l.extras||[]).map(x=>({code:x.code,quantity:x.quantity})),comboCode:l.comboCode||l.availableComboCode||''}));
  const pending=row?await db.prepare("SELECT id,kind,created_at,input_json FROM v3_order_revisions WHERE order_id=? AND status='offered'").bind(row.id).first():null;
@@ -306,7 +306,7 @@ function manualInput(input){
 export async function previewV3ManualOrder(db,input){
  const x=manualInput(input);
  const owner=await db.prepare('SELECT id FROM v2_customers WHERE whatsapp=? ORDER BY id DESC LIMIT 1').bind(x.customer.whatsapp).first();
- const q=await quoteV3Cart(db,{items:input.items,eventType:x.event.type,paymentMethod:input.paymentMethod,couponCode:input.couponCode},{includeSnapshots:true,requireSale:true,customerId:owner?.id||null,manualDiscountCents:input.manualDiscountCents??0});
+ const q=await quoteV3Cart(db,{items:input.items,eventType:x.event.type,eventSubtype:x.event.subtype,paymentMethod:input.paymentMethod,couponCode:input.couponCode},{includeSnapshots:true,requireSale:true,customerId:owner?.id||null,manualDiscountCents:input.manualDiscountCents??0});
  const capacity={eventDate:x.event.date,pointsUnits:q.pointsUnits,productionDays:q.productionDays};
  const windows=await findV2DeliveryOptions(db,{...capacity,limit:8});
  const depositCents=x.depositPercent===50?Math.ceil(q.totalCents/2):q.totalCents;

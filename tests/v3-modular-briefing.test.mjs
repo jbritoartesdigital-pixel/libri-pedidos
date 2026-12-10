@@ -1196,11 +1196,14 @@ test('V126 private invitation upload requires declaration at upload, not a separ
  assert.equal((await getV3ModularBriefing(db,token)).modules.find(m=>m.module==='convite').data.private_photo_authorization,undefined);
  const env={DB:db,FILES:{put:async(k,v)=>objects.set(k,v),delete:async k=>objects.delete(k)}};
  const url=new URL('https://test/api/v2/customer-area/'+token+'/v3/briefing/convite/uploads');
- const call=async accepted=>{const form=new FormData();form.set('fieldKey','person_photos');form.set('file',new Blob([new Uint8Array([255,216,255,224,0,0,0,0,0,0,0,0,0,0,0,0])],{type:'image/jpeg'}),'foto.jpg');if(accepted)form.set('authorizationAccepted','true');return handleCustomerBriefingV3Api(new Request(url,{method:'POST',body:form}),env,url);};
+ const call=async (accepted,replaceId)=>{const form=new FormData();if(replaceId)form.set('replaceId',String(replaceId));form.set('fieldKey','person_photos');form.set('file',new Blob([new Uint8Array([255,216,255,224,0,0,0,0,0,0,0,0,0,0,0,0])],{type:'image/jpeg'}),'foto.jpg');if(accepted)form.set('authorizationAccepted','true');return handleCustomerBriefingV3Api(new Request(url,{method:'POST',body:form}),env,url);};
  assert.equal((await call(false)).status,403);assert.equal(objects.size,0);
  assert.equal((await call(true)).status,201);assert.equal(objects.size,1);
  const m=(await getV3ModularBriefing(db,token)).modules.find(m=>m.module==='convite');assert.equal(m.data.private_photo_authorization,'sim');assert.equal(m.revision,2);
- await saveV3ModuleDraft(db,token,'convite',{revision:2,data:{appearance_choice:'no'}});
+ const oldKey=[...objects.keys()][0],id=m.uploads[0].id;
+ assert.equal((await call(true,id)).status,201);assert.equal(objects.size,1);assert.ok(!objects.has(oldKey));
+ const updated=(await getV3ModularBriefing(db,token)).modules.find(m=>m.module==='convite');assert.equal(updated.uploads[0].id,id);assert.equal(updated.revision,3);
+ await saveV3ModuleDraft(db,token,'convite',{revision:3,data:{appearance_choice:'no'}});
  assert.ok(!(await getV3ModularBriefing(db,token)).modules.find(m=>m.module==='convite').schema.uploadRules.some(r=>r.fieldKey==='person_photos'));
 });
 
@@ -1354,4 +1357,19 @@ test('customer access links are scoped to purchased add-ons and unavailable befo
  await saveV3AccessLinks(db,ctx,{confirmed:true,links:{rsvpManager:''}});
  assert.equal((await readV3AccessLinks(db,released)).length,1);
  assert.deepEqual(await readV3AccessLinks(db,{...released,cancellation:{status:'completed'}}),[]);
+});
+
+test('approved V3 creative questions and flexible buttons are conditional without changing V2',()=>{
+ const order={event_type:'wedding'},service={family:'convite',product_code:'book',snapshot:{product:{code:'book',name:'Livro'},addons:[],v3Extras:[{code:'invite_gift_list',quantity:1}]}};
+ const keys=(schema)=>schema.sections.flatMap(s=>s.fields.map(f=>f.key));
+ const shared=buildV3ModuleSchema(order,[service],'shared',{shared:{reception_mode:'different',wedding_parents:'yes'}});
+ assert.ok(keys(shared).includes('reception_address'));assert.ok(keys(shared).includes('bride_parents'));
+ const data={appearance_choice:'yes',creative_freedom:'specific',interactive_resources:['location','gifts','simple_rsvp','other'],content_choices:['photos'],wedding_identity:'yes'};
+ const schema=buildV3ModuleSchema(order,[service],'convite',{convite:data});
+ for(const k of ['visual_feeling','avoid_colors','creative_freedom','creative_idea','other_buttons','content_choices','gift_list_items'])assert.ok(keys(schema).includes(k),k);
+ assert.ok(!keys(schema).includes('desired_colors'));
+ assert.equal(schema.sections.flatMap(s=>s.fields).find(f=>f.key==='interactive_resources').max,null);
+ assert.ok(schema.uploadRules.some(r=>r.fieldKey==='person_photos'&&r.label==='Fotos do casal'));
+ assert.ok(schema.uploadRules.some(r=>r.fieldKey==='gallery_photos'));assert.ok(schema.uploadRules.some(r=>r.fieldKey==='gift_list_photos'));
+ const empty=buildV3ModuleSchema(order,[service],'convite',{});assert.ok(!keys(empty).includes('other_buttons'));assert.ok(!keys(empty).includes('creative_idea'));
 });

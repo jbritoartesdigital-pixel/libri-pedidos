@@ -10,3 +10,16 @@ export function commercialEventAllowed(code,event){
   if(code==='infinite')return ['wedding','15_years','other'].includes(event);
   return true;
 }
+
+// Storefront-specific assortment; the existing guided flow remains unchanged.
+const storeInfantil=['cinematic_video','cinematic_interactive','interactive_essential','interactive_gif','interactive_animated'];
+const storeFifteen=['cinematic_video','cinematic_interactive','interactive_essential','interactive_animated','infinite'];
+const storeWedding=['premium','book','infinite','interactive_essential'];
+const storeOther=['cinematic_video','cinematic_interactive','interactive_essential','interactive_gif','interactive_animated','book','infinite'];
+export function storeEventAllowed(code,event){
+ if(event==='birthday')return storeInfantil.includes(code);
+ if(event==='15_years')return storeFifteen.includes(code);
+ if(event==='wedding')return storeWedding.includes(code);
+ if(['birthday_adult','celebration','baptism','graduation','corporate','other'].includes(event))return storeOther.includes(code);
+ return false;
+}

@@ -21,6 +21,8 @@ jobs:
       - uses: pnpm/action-setup@v4
       - name: Instalar dependências
         run: pnpm install --frozen-lockfile
+      - name: Preparar as 42 capas aprovadas da loja
+        run: python3 scripts/prepare-store-covers.py
       - name: Conferir sintaxe e imports
         run: npm run check
       - name: Testes automatizados

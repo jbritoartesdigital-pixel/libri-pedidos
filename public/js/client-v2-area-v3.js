@@ -1,3 +1,4 @@
+import {approvedCover} from './client-v3-shop.js?v=42';
 import {buildV3ModuleSchema} from './briefing-schema-v3.v119.js?v=127';
 // V3 customer area is isolated from legacy single-product forms.
 const esc=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
@@ -86,6 +87,7 @@ export async function startV3CustomerArea(root,{token,initial,api}){
   root.classList.add('libri-v3-area');document.body.classList.add('libri-v3-area-body');
   const endpoint='/api/v2/customer-area/'+encodeURIComponent(token)+'/v3/briefing';
   let area=initial,active='summary',busy=false,error='',notice='',payment=null,upsellSeen=false,acceptedUpsell=null,contracts=null,uploadState=null,uploadStarting=false;
+  let step=0,allSections=false;
   const contractEndpoint='/api/v2/customer-area/'+encodeURIComponent(token)+'/v3/contracts';
   async function loadContracts(){try{contracts=(await api(contractEndpoint)).result;}catch(e){error=e.message;}if(active==='contracts')render();}
   function contractHtml(){return '<section class="card"><h2>Contratos</h2>'+(contracts?(contracts.contracts.length?contracts.contracts.map(c=>'<article class="contract-card"><h3>Versão '+esc(c.version)+'</h3><div class="contract-body" style="white-space:pre-wrap">'+esc(c.body)+'</div>'+(c.status==='waiting_customer'&&!area.locked?'<label>Nome de quem está assinando<input data-contract-name="'+esc(c.id)+'" value="'+esc(contracts.order.customerName||'')+'"></label><button data-v3-sign-contract="'+esc(c.id)+'" class="btn primary">Assinar contrato</button>':'')+(c.hasFinalPdf?'<a href="'+esc(contractEndpoint+'/'+c.id+'/pdf')+'" class="btn secondary">Baixar PDF assinado</a>':'')+'</article>').join(''):'<p>Nenhum contrato disponível.</p>'):'<p>Carregando contratos…</p>')+'</section>';}
@@ -146,16 +148,44 @@ export async function startV3CustomerArea(root,{token,initial,api}){
   if(typeof window!=='undefined')window.addEventListener('beforeunload',e=>{if(pending.size||uploadStarting||uploadState?.running){e.preventDefault();e.returnValue='';}});
   function nextBriefing(){return area.modules.find(m=>m.module==='shared'&&m.editable&&(!m.revision||m.schema?.sections.flatMap(s=>s.fields).some(f=>f.required&&!['info','upload'].includes(f.type)&&!String(m.data?.[f.key]??'').trim())))||area.modules.find(m=>m.module!=='shared'&&m.editable)||area.modules.find(m=>m.editable);}
   function allDelivered(){return !area.locked&&!area.cancellation&&area.services.length>0&&area.services.every(s=>s.delivery?.delivered)&&!(area.supplements||[]).some(x=>['offered','accepted','payment_pending','review'].includes(x.status));}
-  function completionNotice(){const url=safeWhatsApp(area.briefingWhatsappUrl);return !area.locked&&!area.services.some(s=>s.productionStatus!=='pending'&&s.productionStatus!=='ready')&&url?'<section class="card v3-client-completion"><h3>Tudo pronto!</h3><p>Seus dados foram enviados. Avise a Libri pelo WhatsApp para facilitar o acompanhamento.</p><a class="btn primary" data-v3-briefing-whatsapp href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">Avisar a Libri no WhatsApp</a></section>':'';}
+  function serviceStatus(s){
+    if(s.delivery?.delivered)return 'Entregue';
+    if(s.productionStatus==='cancelled')return 'Cancelado';
+    if(area.locked)return 'Aguardando pagamento';
+    if(s.briefingStatus!=='completed')return 'Dados pendentes';
+    if(['pending','ready'].includes(s.productionStatus))return 'Dados recebidos';
+    return productionLabels[s.productionStatus]||'Em acompanhamento';
+  }
   function briefingHome(){
     const next=nextBriefing(),count=area.services.filter(s=>s.briefingStatus==='completed').length,total=area.services.length;
     if(area.locked||area.cancellation)return '';
-    return '<section class="v3-client-next"><span class="v3-client-kicker">'+(area.payment.fullyPaid?'Pagamento confirmado':area.payment.receivedCents>0?'Entrada confirmada':'Meu pedido')+'</span><h2>'+(next?'Vamos criar algo especial?':count===total?'Dados enviados!':'Acompanhe seu pedido')+'</h2><p>'+(next?'Preencha os dados da comemoração e dos serviços contratados. Assim podemos preparar tudo para você.':count===total?'Recebemos seus dados. Acompanhe as próximas etapas por aqui.':'Consulte seus serviços e as atualizações do pedido.')+'</p>'+(next?'<button type="button" class="btn primary" data-v3-start="'+esc(next.module)+'">'+(next.revision?'Continuar preenchimento':'Preencher meus dados')+' <span aria-hidden="true">›</span></button>':'')+'<div class="v3-client-progress"><progress aria-label="Serviços com dados enviados" value="'+count+'" max="'+Math.max(total,1)+'"></progress><small>'+count+' de '+total+' '+(total===1?'serviço com dados enviados':'serviços com dados enviados')+'</small></div></section>';
+    const complete=total>0&&count===total,producing=complete&&area.services.some(s=>['in_production','waiting_customer','adjustments','approved','delivered'].includes(s.productionStatus));
+    const progress=[['Pagamento',true],['Dados',complete],['Produção',producing],['Entrega',area.services.every(s=>s.delivery?.delivered)]];
+    const title=next?'Vamos criar algo especial?':complete?(producing?'Acompanhe sua criação':'Recebemos seus dados!'):'Acompanhe seu pedido';
+    const description=next?'Preencha os detalhes da sua celebração. Você pode continuar de onde parou.':complete?(producing?'Confira a situação de cada serviço abaixo.':'Seus dados foram enviados. A Libri fará a conferência para seguir com a criação.'):'Consulte seus serviços e as atualizações do pedido.';
+    return '<section class="v3-client-next"><span class="v3-client-kicker">ACOMPANHAMENTO</span><h2>'+title+'</h2><p>'+description+'</p>'+(next?'<button type="button" class="btn primary" data-v3-start="'+esc(next.module)+'">'+(next.revision?'Continuar preenchimento':'Preencher meus dados')+'</button>':'')+'<ol class="private-order-progress">'+progress.map(([label,done])=>'<li class="'+(done?'done':'')+'"><span aria-hidden="true">'+(done?'✓':'○')+'</span>'+label+'</li>').join('')+'</ol>'+(next?'<div class="v3-client-progress"><progress aria-label="Serviços com dados enviados" value="'+count+'" max="'+Math.max(total,1)+'"></progress><small>'+count+' de '+total+' serviços com dados enviados</small></div>':'')+'</section>';
   }
-  function supportLink(){const url=safeWhatsApp(area.supportWhatsappUrl);return url?'<a class="btn secondary" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">Conversar com a Libri</a>':'';}
-  function optionalCard(title,body){return body?'<details class="card" style="margin-top:12px"><summary>'+esc(title)+'</summary><div style="margin-top:10px">'+body+'</div></details>':'';}
+  function supportLink(){const complete=!area.locked&&!area.cancellation&&area.services.length&&area.services.every(s=>s.briefingStatus==='completed'&&['pending','ready'].includes(s.productionStatus));const url=safeWhatsApp(complete?area.briefingWhatsappUrl:area.supportWhatsappUrl)||safeWhatsApp(area.supportWhatsappUrl);return url?'<a class="btn secondary private-support" '+(complete?'data-v3-briefing-whatsapp ':'')+'href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">Falar com a Libri no WhatsApp</a>':'';}
+  function optionalCard(title,body){return body?'<details class="card private-disclosure"><summary>'+esc(title)+'</summary><div style="margin-top:10px">'+body+'</div></details>':'';}
+  function sectionLinks(){
+    const links=(!area.locked?area.modules.map(x=>'<button type="button" class="private-section-link" aria-current="'+(active===x.module?'page':'false')+'" data-v3-tab="'+esc(x.module)+'"><span>'+esc(labels[x.module])+'</span><span aria-hidden="true">›</span></button>').join(''):'')+'<button type="button" class="private-section-link" data-v3-tab="contracts" aria-current="'+(active==='contracts'?'page':'false')+'"><span>Meus documentos</span><span aria-hidden="true">›</span></button>';
+    return '<nav aria-label="Seções do pedido" class="private-section-list">'+links+'</nav>';
+  }
   function clientHeader(){
-    return '<header class="v3-client-header"><span class="v3-client-kicker">'+esc(area.orderCode)+'</span><h1>'+esc(area.customerFirstName?'Olá, '+area.customerFirstName+'!':'Meu pedido')+'</h1><p>'+esc(area.event.honoreeName)+' · '+day(area.event.date)+'</p></header><nav aria-label="Área do pedido" class="v3-client-nav"><button type="button" class="btn secondary" aria-current="'+(active==='summary'?'page':'false')+'" data-v3-tab="summary">Resumo</button>'+(!area.locked?area.modules.map(x=>'<button type="button" class="btn secondary" aria-current="'+(active===x.module?'page':'false')+'" data-v3-tab="'+esc(x.module)+'">'+esc(labels[x.module])+'</button>') .join(''):'')+'<button type="button" class="btn secondary" data-v3-tab="contracts" aria-current="'+(active==='contracts'?'page':'false')+'">Contratos</button></nav>';
+    return '<header class="v3-client-header">'+(active!=='summary'?'<button type="button" class="private-back" data-v3-tab="summary">‹ Voltar ao meu pedido</button>':'')+'<span class="v3-client-kicker">'+esc(area.orderCode)+'</span><h1>'+esc(active==='summary'?(area.customerFirstName?'Olá, '+area.customerFirstName+'!':'Meu pedido'):active==='contracts'?'Meus documentos':labels[active]||'Meus dados')+'</h1><p>'+esc(area.event.honoreeName)+' · '+day(area.event.date)+'</p></header>';
+  }
+  function formSections(m){
+    const sections=m.schema.sections||[],assets=!!((m.schema.uploadRules||[]).length||(m.uploads||[]).length||m.schema.materials),total=sections.length+(assets?1:0)+(m.module!=='shared'?1:0);
+    return {sections,assets,total:Math.max(total,1)};
+  }
+  function moduleForm(m){
+    const {sections,assets,total}=formSections(m);step=Math.max(0,Math.min(step,total-1));
+    const showAll=allSections||!m.editable,review=m.module!=='shared'&&step===total-1,assetStep=assets&&step===sections.length;
+    const hide=i=>!showAll&&step!==i?' hidden':'';
+    const heading=showAll?'Todas as perguntas':review?'Revise antes de enviar':assetStep?'Imagens e materiais':sections[step]?.title||'Seus dados';
+    const files=renderV3Uploads(m,busy,uploadState?.module===m.module?uploadState:null)+renderV3Materials(m);
+    const summary=m.module!=='shared'?'<section class="private-review"'+hide(total-1)+'><h3>Revise suas respostas</h3><p>Confira as informações e os arquivos antes de enviar. Depois do envio, alterações devem ser combinadas com a Libri.</p><button type="button" class="btn secondary" data-v3-action="all-sections">Revisar todas as perguntas</button></section>':'';
+    return '<section class="card private-wizard"><div class="private-wizard-top"><span class="v3-client-kicker">'+(m.editable?'ETAPA '+(step+1)+' DE '+total:'DADOS ENVIADOS')+'</span>'+(m.editable?'<button type="button" class="private-back" data-v3-action="all-sections">'+(showAll?'Modo por etapas':'Ver todas as perguntas')+'</button>':'')+'</div>'+(m.editable?'<progress class="private-step-progress" value="'+(step+1)+'" max="'+total+'" aria-label="Etapa do formulário"></progress>':'')+'<h2>'+esc(heading)+'</h2><form id="v3-module-form">'+sections.map((s,i)=>'<section class="private-form-step" data-v3-step="'+i+'"'+hide(i)+'>'+(showAll?'<h3>'+esc(s.title)+'</h3>':'')+(s.description?'<p>'+esc(s.description)+'</p>':'')+s.fields.map(f=>v3FieldHtml(f,m.data[f.key],{disabled:busy||!m.editable})).join('')+'</section>').join('')+(assets?'<div class="private-form-assets"'+hide(sections.length)+'>'+files+'</div>':'')+summary+(m.editable?'<div class="v3-client-form-actions private-form-footer">'+(step>0&&!showAll?'<button type="button" class="btn secondary" data-v3-action="step-prev">Voltar</button>':'')+'<button type="submit" class="btn secondary" '+(busy?'disabled':'')+'>Salvar rascunho</button>'+(showAll||step===total-1?(m.module==='shared'?'<button type="button" class="btn primary" data-v3-action="next-briefing">Salvar e continuar</button>':'<button type="button" class="btn primary" data-v3-action="submit">Enviar dados definitivos</button>'):'<button type="button" class="btn primary" data-v3-action="step-next">Continuar</button>')+'</div>':'')+'</form><p class="field-help">Suas respostas são salvas automaticamente.</p></section><details class="private-disclosure private-other-sections"><summary>Outras seções do pedido</summary>'+sectionLinks()+'</details>';
   }
   function deliveryHtml(s){
     const d=s.delivery;if(!d?.delivered)return '';
@@ -246,11 +276,11 @@ export async function startV3CustomerArea(root,{token,initial,api}){
     }catch(e){error=e.message;}finally{busy=false;render();}
   }
   function summary(){
-    return '<details class="card v3-financial-details" '+(area.locked?'open':'')+'><summary>Detalhes do pedido e pagamento</summary><p><strong>Contratação original:</strong> '+money(area.payment.totalCents)+'</p>'+(area.payment.depositPercent===50?'<p>Entrada autorizada: '+money(area.payment.depositCents)+'</p><p>Recebido: '+money(area.payment.receivedCents)+'</p><p><strong>Saldo do pedido: '+money(area.payment.remainingCents)+'</strong></p>':'')+(area.financial?'<p>Adicionais confirmados: '+money(area.financial.paidSupplementCents)+'</p><p><strong>Total confirmado: '+money(area.financial.confirmedTotalCents)+'</strong></p>'+(area.financial.pendingSupplementCents?'<p>Adicionais aguardando pagamento: '+money(area.financial.pendingSupplementCents)+'</p>':'')+(area.financial.reviewSupplementCents?'<p>Valores em conferência: '+money(area.financial.reviewSupplementCents)+'</p>':''):'')+
-      '<p>Previsão inicial: '+day(area.deliveryWindow.start)+' a '+day(area.deliveryWindow.end)+'. '+(area.deliveryWindow.provisional?'O prazo será confirmado após o briefing e materiais necessários.':'')+'</p></details>'+
-      area.services.map(s=>'<section class="card v3-client-service"><h3>'+esc(s.productName)+'</h3><p>'+esc(s.variantName)+'</p><span class="v3-client-service-status">'+esc(s.briefingStatus==='available'?'Dados pendentes':briefingLabels[s.briefingStatus]||'Em acompanhamento')+'</span><p>'+esc(productionLabels[s.productionStatus]||'Em acompanhamento')+'</p>'+
+    const financial='<details class="card v3-financial-details private-disclosure" '+(area.locked?'open':'')+'><summary><span>Pagamento</span><strong>'+money(area.financial?.confirmedTotalCents??area.payment.totalCents)+'</strong></summary><p><strong>Contratação original:</strong> '+money(area.payment.totalCents)+'</p>'+(area.payment.depositPercent===50?'<p>Entrada autorizada: '+money(area.payment.depositCents)+'</p><p>Recebido: '+money(area.payment.receivedCents)+'</p><p><strong>Saldo do pedido: '+money(area.payment.remainingCents)+'</strong></p>':'')+(area.financial?'<p>Adicionais confirmados: '+money(area.financial.paidSupplementCents)+'</p><p><strong>Total confirmado: '+money(area.financial.confirmedTotalCents)+'</strong></p>'+(area.financial.pendingSupplementCents?'<p>Adicionais aguardando pagamento: '+money(area.financial.pendingSupplementCents)+'</p>':'')+(area.financial.reviewSupplementCents?'<p>Valores em conferência: '+money(area.financial.reviewSupplementCents)+'</p>':''):'')+
+      '<p>Previsão inicial: '+day(area.deliveryWindow.start)+' a '+day(area.deliveryWindow.end)+'. '+(area.deliveryWindow.provisional?'O prazo será confirmado após o briefing e materiais necessários.':'')+'</p></details>';return '<h2 class="private-section-heading">Seu pedido</h2>'+
+      area.services.map(s=>'<section class="card v3-client-service"><div class="private-service-intro"><img class="private-service-cover" alt="" src="'+esc(approvedCover(area.event.type||'birthday',s.productCode||'',({convite:'invitation',identidade_visual:'identity',retrospectiva:'retrospective'})[s.family]||'invitation')||'/images/libri-colecao-'+({convite:'convites',identidade_visual:'identidade',retrospectiva:'retrospectiva'}[s.family]||'convites')+'.webp')+'"><div><h3>'+esc(s.productName)+'</h3><p>'+esc(s.variantName)+'</p><span class="v3-client-service-status">'+esc(serviceStatus(s))+'</span></div></div>'+
         (s.deliveryWindow?'<p><strong>Entrega prevista:</strong> '+day(s.deliveryWindow.start)+' a '+day(s.deliveryWindow.end)+'</p>':'<p>Prazo de entrega a confirmar.</p>')+(s.complementNote?'<p><strong>Complemento solicitado:</strong> '+esc(s.complementNote)+'</p>':'')+'<details style="margin-top:10px"><summary>Minha contratação · '+money(s.totalCents)+'</summary>'+(s.blackLibri?'<p><strong>Black Libri:</strong> '+esc(s.blackLibri.label)+(s.blackLibri.gift?' · Brinde incluído':s.blackLibri.applied?' · Desconto aplicado':' · Melhor condição mantida')+'</p>':'')+(s.extras||[]).map(x=>'<p>'+esc(x.quantity)+' × '+esc(x.name)+'</p>').join('')+'</details>'+
-        (!area.locked?'<button type="button" class="btn '+(area.modules.find(m=>m.module===s.family)?.editable?'primary':'secondary')+'" data-v3-tab="'+esc(s.family)+'">'+(area.modules.find(m=>m.module===s.family)?.editable?'Preencher dados do serviço':'Ver dados do serviço')+'</button>':'')+(s.delivery?.delivered?'':productionHtml(s))+deliveryHtml(s)+supplementHtml(s)+'</section>').join('');
+        (!area.locked?'<button type="button" class="btn '+(area.modules.find(m=>m.module===s.family)?.editable?'primary':'secondary')+'" data-v3-tab="'+esc(s.family)+'">'+(area.modules.find(m=>m.module===s.family)?.editable?'Preencher dados do serviço':'Ver dados do serviço')+'</button>':'')+(s.delivery?.delivered?'':productionHtml(s))+deliveryHtml(s)+supplementHtml(s)+'</section>').join('')+financial+'<section class="card private-disclosure"><h2 class="private-section-heading">Dados e documentos</h2>'+sectionLinks()+'</section>';
   }
   function paymentHtml(){
     if(!area.locked)return '';
@@ -270,10 +300,9 @@ export async function startV3CustomerArea(root,{token,initial,api}){
   function render(){
     if(allDelivered()&&active==='summary'){root.innerHTML=deliveredSummary();root.setAttribute('aria-busy','false');return;}
     const m=current();
-    root.innerHTML=clientHeader()+saveStatusHtml()+(active==='summary'?briefingHome():'')+(active==='summary'?completionNotice():'')+
+    root.innerHTML=clientHeader()+saveStatusHtml()+(active==='summary'?briefingHome():'')+
       (error?'<p role="alert" class="card">'+esc(error)+'</p>':'')+(notice?'<p role="status" class="card">'+esc(notice)+'</p>':'')+
-      (active==='contracts'?contractHtml():m?'<section class="card"><h2>'+esc(labels[m.module])+'</h2><p>'+(!m.editable?'Este briefing está disponível apenas para consulta.':'Preencha com calma. As próximas perguntas aparecem conforme suas escolhas.')+'</p><form id="v3-module-form">'+m.schema.sections.map(s=>'<section><h3>'+esc(s.title)+'</h3>'+(s.description?'<p>'+esc(s.description)+'</p>':'')+s.fields.map(f=>v3FieldHtml(f,m.data[f.key],{disabled:busy||!m.editable})).join('')+'</section>').join('')+
-        (m.editable?'<div class="v3-client-form-actions"><button type="submit" class="btn '+(m.module==='shared'?'secondary':'primary')+'" '+(busy?'disabled':'')+'>Salvar rascunho</button>'+(m.module==='shared'?'<button type="button" class="btn primary" data-v3-action="next-briefing" '+(busy?'disabled':'')+'>Salvar e continuar</button>':'')+'</div>':'')+'</form><p class="field-help">As respostas salvas ficam disponíveis quando você voltar.</p></section>'+renderV3Uploads(m,busy,uploadState?.module===m.module?uploadState:null)+renderV3Materials(m)+(m.editable&&m.module!=='shared'?'<section class="card"><button type="button" class="btn primary" data-v3-action="submit" '+(busy?'disabled':'')+'>Enviar dados definitivos</button></section>':''):paymentHtml()+summary()+optionalCard('Amplie seu álbum',renderMomentsUpgrades(area))+optionalCard('Indique a Libri',renderReferralCard(area))+(supportLink()?'<section class="card">'+supportLink()+'</section>':''));
+      (active==='contracts'?contractHtml():m?moduleForm(m):paymentHtml()+summary()+optionalCard('Amplie seu álbum',renderMomentsUpgrades(area))+optionalCard('Indique a Libri',renderReferralCard(area))+supportLink());
     root.setAttribute('aria-busy',String(busy));
   }
   function collect(m){
@@ -352,7 +381,7 @@ export async function startV3CustomerArea(root,{token,initial,api}){
   }
   function showMissing(issues){
     const issue=issues[0];if(!issue)return;
-    active=issue.module;notice='';error='';render();
+    active=issue.module;allSections=false;const target=current();const at=target?.schema.sections.findIndex(s=>s.fields.some(f=>f.key===issue.key))??-1;step=issue.kind==='upload'?(target?.schema.sections.length||0):Math.max(0,at);notice='';error='';render();
     for(const item of issues.filter(x=>x.module===active)){
       const control=[...root.querySelectorAll(item.kind==='upload'?'[data-v3-upload-field]':'[data-v3-field]')].find(el=>item.kind==='upload'?el.dataset.v3UploadField===item.key:el.dataset.v3Field===item.key);
       const field=control?.closest('.field');if(!field)continue;
@@ -371,7 +400,7 @@ export async function startV3CustomerArea(root,{token,initial,api}){
     const m=current();busy=true;error='';notice='';render();
     try{
       const r=await api(endpoint+'/'+m.module+'/submit',{method:'POST',body:JSON.stringify({revision:m.revision,sharedRevision:area.modules.find(x=>x.module==='shared')?.revision||0})});
-      area=r.briefing;notice='Briefing enviado com sucesso.';if(area.services.length&&area.services.every(s=>s.briefingStatus==='completed')){active='summary';window.scrollTo(0,0);}
+      area=r.briefing;notice='Dados enviados com sucesso.';const next=nextBriefing();active=next?.module||'summary';step=0;allSections=false;window.scrollTo(0,0);
     }catch(e){if(e.data?.details?.fields?.length){busy=false;showMissing(e.data.details.fields);return;}error=e.message;busy=false;render();return;}
     busy=false;render();
   }
@@ -424,7 +453,7 @@ export async function startV3CustomerArea(root,{token,initial,api}){
     if(e.target.closest('[data-copy-referral]')){const b=e.target.closest('[data-copy-referral]');try{await navigator.clipboard.writeText(area.referral.code);b.textContent='Código copiado!';}catch{b.textContent='Selecione e copie o código acima';}return;}
     const tab=e.target.closest('[data-v3-tab]')?.dataset.v3Tab||e.target.closest('[data-v3-start]')?.dataset.v3Start;
     if(tab&&!busy&&!uploadStarting){
-      active=tab;notice='';error='';render();window.scrollTo(0,0);void flushDrafts();if(tab==='contracts')void loadContracts();return;
+      active=tab;step=0;allSections=false;notice='';error='';render();window.scrollTo(0,0);void flushDrafts();if(tab==='contracts')void loadContracts();return;
     }
     const sign=e.target.closest('[data-v3-sign-contract]');if(sign&&!busy){const id=sign.dataset.v3SignContract,name=root.querySelector('[data-contract-name="'+id+'"]')?.value.trim();if(!name||!confirm('Confirma que leu e aceita este contrato?'))return;busy=true;sign.disabled=true;try{await api(contractEndpoint+'/'+id+'/sign',{method:'POST',body:JSON.stringify({accepted:true,signerName:name})});notice='Contrato assinado ✓';await loadContracts();}catch(e){error=e.message;}finally{busy=false;render();}return;}
     const id=e.target.closest('[data-v3-delete]')?.dataset.v3Delete;
@@ -442,8 +471,11 @@ export async function startV3CustomerArea(root,{token,initial,api}){
       try{const res=await api('/api/v2/customer-area/'+encodeURIComponent(token)+'/v3/revision/accept',{method:'POST',body:JSON.stringify({id:r.id,confirmed:true,termsAccepted:true,expectedTotalCents:acceptedUpsell?.totalCents??r.totalCents,upsellKey:acceptedUpsell?.key})});area=res.briefing;acceptedUpsell=null;notice='Proposta aceita. Confira o pagamento atualizado.';}catch(e){error=e.message;}finally{busy=false;render();}
       if(!area.revision)await verify();return;
     }
+    if(action==='all-sections'&&!busy){allSections=!allSections;render();window.scrollTo(0,0);return;}
+    if(action==='step-prev'&&!busy){step=Math.max(0,step-1);render();window.scrollTo(0,0);return;}
+    if(action==='step-next'&&!busy&&current()?.editable){const tab=active;if(!await save({quiet:true})||tab!==active)return;const m=current(),{sections,total}=formSections(m);const section=sections[step];if(section){const keys=new Set(section.fields.map(f=>f.key));const issues=missingFields([m]).filter(x=>x.kind==='field'&&keys.has(x.key));if(issues.length){showMissing(issues);return;}}step=Math.min(total-1,step+1);notice='';render();window.scrollTo(0,0);return;}
     if(action==='retry-draft'&&!busy){void flushDrafts();return;}
-    if(action==='next-briefing'&&!busy&&current()?.module==='shared'){if(await save({quiet:true})&&active==='shared'&&!busy){const missing=missingFields([current()]);if(missing.length){showMissing(missing);return;}const next=area.modules.find(m=>m.module!=='shared'&&m.editable);active=next?.module||'summary';notice='Dados da festa salvos.';render();window.scrollTo(0,0);}return;}
+    if(action==='next-briefing'&&!busy&&current()?.module==='shared'){if(await save({quiet:true})&&active==='shared'&&!busy){const missing=missingFields([current()]);if(missing.length){showMissing(missing);return;}const next=area.modules.find(m=>m.module!=='shared'&&m.editable);active=next?.module||'summary';step=0;allSections=false;notice='Dados da festa salvos.';render();window.scrollTo(0,0);}return;}
     if(action==='submit')submit();
     if(action==='payment')verify();
     if(action==='renew'&&payment?.canRenew)verify(true);

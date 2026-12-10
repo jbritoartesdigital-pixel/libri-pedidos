@@ -431,3 +431,40 @@ body:has(.v97-checkout) #libri-privacy{position:static;flex-shrink:0;margin:8px 
 .shop-product-grid+.shop-comparison{margin-top:20px}
 .shop-catalog-delivery{color:var(--shop-muted);font-size:12px;line-height:1.5}
 @media(max-width:700px){.shop-product-grid .shop-catalog-card .shop-product-copy{padding:10px;gap:5px}.shop-catalog-card .shop-product-copy h2{font-size:18px}.shop-catalog-card .shop-price{font-size:19px}.shop-catalog-card .shop-benefit{font-size:11px}.shop-product-grid{gap:12px}}
+
+/* Product details: the real media takes priority over duplicated cover and controls. */
+.shop-detail-editorial{gap:18px 32px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.shop-detail-editorial .shop-detail-title{grid-column:1/-1}
+.shop-detail-editorial .shop-detail-title .shop-heading{margin:0 0 4px}
+.shop-detail-editorial .shop-detail-price{font:700 27px/1.25 var(--store-sans,system-ui);color:var(--shop-ink);margin:5px 0 0}
+.shop-detail-editorial .shop-detail-media{min-width:0;gap:8px}
+.shop-detail-editorial .shop-detail-media>.shop-cover{width:100%;aspect-ratio:1/1;max-height:none}
+.shop-detail-editorial .shop-detail-media>.shop-cover img{object-fit:contain}
+.shop-detail-editorial .shop-detail-media .shop-example-gallery{gap:8px}
+.shop-detail-editorial .shop-video-frame{position:relative;width:fit-content;max-width:100%;margin-inline:auto;border-radius:12px;overflow:hidden;background:transparent}
+.shop-detail-editorial .shop-video-frame video{display:block;width:auto;height:auto;max-width:100%;max-height:min(52svh,480px)!important;object-fit:contain;background:transparent;border-radius:12px}
+.shop-detail-editorial .shop-video-frame.has-ratio{width:min(100%,calc(var(--preview-ratio)*min(52svh,480px)));aspect-ratio:var(--preview-ratio)}
+.shop-detail-editorial .shop-video-frame.has-ratio video{width:100%;height:100%;max-height:none!important}
+.shop-detail-editorial .shop-preview-controls{position:absolute;right:8px;bottom:8px;display:flex;gap:6px}
+.shop-detail-editorial .shop-preview-controls button{display:grid;place-items:center;width:40px;height:40px;min-height:40px;padding:0;border:1px solid #ffffff40;border-radius:50%;background:#2d222bb8;color:#fff;backdrop-filter:blur(8px);cursor:pointer}
+.shop-detail-editorial .shop-sound .muse-audible,.shop-detail-editorial .shop-sound[aria-pressed="true"] .muse-muted{display:none}
+.shop-detail-editorial .shop-sound[aria-pressed="true"] .muse-audible{display:inline}
+.shop-detail-editorial .shop-video-fallback[hidden],.shop-detail-editorial .shop-full-demo[hidden]{display:none}
+.shop-detail-editorial .shop-detail-media>.shop-full-demo{justify-self:center;font-size:12px;margin:2px 0 0}
+.shop-detail-editorial .shop-detail-preview>strong{font:500 18px/1.2 var(--store-serif);margin:2px 0 0}
+.shop-detail-editorial .shop-detail-preview>small{font-size:11px}
+.shop-detail-editorial .shop-detail-copy{display:flex;flex-direction:column;gap:9px}
+.shop-detail-editorial .shop-personalize{margin:0}
+.shop-detail-editorial .shop-personalize .shop-detail-section{border:0;padding:0;margin:0}
+.shop-detail-editorial .shop-personalize h2{font:500 21px/1.2 var(--store-serif);margin:0 0 7px}
+.shop-detail-editorial .shop-variant-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.shop-detail-editorial .shop-purchase{margin:0;padding:8px 0}
+.shop-detail-editorial .shop-purchase small{display:block;text-align:center;margin:7px 0 0;font-size:11px;color:var(--shop-muted)}
+.shop-detail-editorial .shop-purchase .shop-primary{min-height:52px}
+@media(max-width:700px){
+ .shop-detail-editorial{grid-template-columns:minmax(0,1fr);gap:12px}
+ .shop-detail-editorial .shop-detail-title,.shop-detail-editorial .shop-detail-media,.shop-detail-editorial .shop-detail-copy{grid-column:1}
+ .shop-detail-editorial .shop-detail-price{font-size:24px}
+ .shop-detail-editorial .shop-detail-copy .shop-purchase{position:sticky;bottom:0;z-index:4;padding:8px 0 max(8px,env(safe-area-inset-bottom));border-radius:0;box-shadow:0 -6px 12px #40212b0b;background:var(--shop-paper)}
+ .shop-detail-editorial .shop-detail-media>.shop-cover{max-height:300px}
+}

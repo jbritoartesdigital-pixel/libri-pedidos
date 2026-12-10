@@ -6,7 +6,7 @@ import {mountStorePrivacy} from './store-privacy.js';
 import {pendingV3CheckoutKey,mountV3PaymentRecovery} from './client-v3-payment-recovery.js?v=79';
 import { mountV3Checkout } from './client-v3-checkout.js?v=106';
 import {commercialEntryCode, commercialEventAllowed, storeEventAllowed} from './client-v3-commercial-entry.js?v=3';
-import {shopHome,shopEvents,shopCatalogue,shopDetail,shopHeading,shopCartCover,shopBrowse,mountShopTestimonials,shopPortfolio,mountShopPortfolio} from './client-v3-shop.js?v=31';
+import {shopHome,shopEvents,shopCatalogue,shopDetail,shopHeading,shopCartCover,shopBrowse,mountShopTestimonials,shopPortfolio,mountShopPortfolio} from './client-v3-shop.js?v=32';
 // Loja integrada: catálogo, cotações e checkout validados no servidor.
 const root = document.getElementById('v3-app');
 const modalRoot = document.getElementById('v3-modal');
@@ -782,19 +782,26 @@ async function loadShopArt(revision){
    // A cinematic demonstration needs an actual playable video first, not a cover alone.
    if(SCENE_PRODUCTS.has(format))entries.sort((a,b)=>Number(Boolean(b.video))-Number(Boolean(a.video)));
    if(!entries.length){node.innerHTML='<p class="shop-example-note">Ainda não há exemplos publicados para esta celebração e formato. A capa é ilustrativa; sua criação será personalizada.</p>';continue;}
-   const markup=(x,primary=false)=>'<article class="'+(x.real?'shop-real-card':'shop-demo-card')+'">'+(x.video?'<div class="shop-video-frame"><video controls playsinline muted loop preload="'+(primary?'auto':'none')+'" '+(x.preview?'poster="'+clean(x.preview)+'" ':'')+'src="'+clean(x.video)+'"></video>'+(primary?'<button class="shop-sound" type="button" data-action="shop-sound">▶ Reproduzir com som</button>':'')+'</div>':x.preview?'<img src="'+clean(x.preview)+'" loading="lazy" decoding="async" alt="Exemplo de convite">':'')+'<strong>'+clean(x.title)+'</strong><small>'+ (x.type==='clip'?'Trecho autorizado do portfólio':x.type==='reference'?'Referência de formato semelhante':x.real?'Criação Libri autorizada':x.type==='reel'?'Trabalho do portfólio':'Modelo demonstrativo')+'</small><a href="'+clean(x.url)+'" target="_blank" rel="noopener noreferrer">'+(x.type==='clip'?'Assistir trecho':x.type==='reference'?'Abrir referência Premium':x.type==='reel'?'Assistir ao vídeo':x.real?'Abrir exemplo':'Abrir convite')+'</a></article>';
-   node.innerHTML='<details open><summary>Veja o convite em ação</summary><div class="shop-example-gallery">'+markup(entries[0],true)+'</div>'+(entries.length>1?'<details class="shop-example-more"><summary>Ver outros exemplos ('+(entries.length-1)+')</summary><div class="shop-example-gallery">'+entries.slice(1).map(x=>markup(x)).join('')+'</div></details>':'')+'</details>';
-   const primary=node.querySelector('video'),sound=node.querySelector('.shop-sound');
-   const shouldPlay=shopAudioIntent||!matchMedia('(prefers-reduced-motion: reduce)').matches;
-   if(primary&&shouldPlay){
-     primary.autoplay=true;
-     primary.muted=!shopAudioIntent;
-     primary.play().then(()=>{if(sound?.isConnected&&!primary.muted)sound.textContent='Som ligado · silenciar';}).catch(()=>{if(primary.isConnected){primary.muted=true;primary.play().catch(()=>{});}});
+   const fullLink=node.parentElement.querySelector('.shop-full-demo');
+   if(fullLink&&entries.some(x=>x.url===fullLink.getAttribute('href')&&!x.video))fullLink.hidden=true;
+   const icon='<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><g class="muse-muted"><path d="m16 9 6 6m0-6-6 6"/></g><g class="muse-audible"><path d="M15 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/></g></svg>';
+   const markup=(x,primary=false)=>'<article class="'+(x.real?'shop-real-card':'shop-demo-card')+(primary?' shop-detail-preview':'')+'">'+(x.video?'<div class="shop-video-frame"><video '+(primary?'':'controls ')+'playsinline muted loop preload="'+(primary?'metadata':'none')+'" '+(x.preview?'poster="'+clean(x.preview)+'" ':'')+'src="'+clean(x.video)+'"></video>'+(primary?'<div class="shop-preview-controls"><button class="shop-preview-play" type="button" aria-label="Reproduzir vídeo">▶</button><button class="shop-sound" type="button" data-action="shop-sound" aria-label="Ativar som" aria-pressed="false">'+icon+'</button></div>':'')+'</div>':x.preview?'<img src="'+clean(x.preview)+'" loading="lazy" decoding="async" alt="Exemplo de convite">':'')+'<strong>'+clean(x.title)+'</strong><small>'+(x.type==='clip'?'Trecho autorizado do portfólio':x.type==='reference'?'Referência de formato semelhante':x.real?'Criação Libri autorizada':x.type==='reel'?'Trabalho do portfólio':'Modelo demonstrativo')+'</small>'+((x.video&&x.url===x.video)?'<a class="shop-video-fallback" href="'+clean(x.url)+'" target="_blank" rel="noopener noreferrer" hidden>Abrir vídeo</a>':(fullLink&&!fullLink.hidden&&x.url===fullLink.getAttribute('href')?'':'<a href="'+clean(x.url)+'" target="_blank" rel="noopener noreferrer">'+(x.type==='reference'?'Abrir referência Premium':x.real?'Abrir exemplo completo':'Abrir convite completo')+' <span aria-hidden="true">↗</span></a>'))+'</article>';
+   node.innerHTML='<details open><summary>Convite em ação</summary><div class="shop-example-gallery">'+markup(entries[0],true)+'</div>'+(entries.length>1?'<details class="shop-example-more"><summary>Outros exemplos ('+(entries.length-1)+')</summary><div class="shop-example-gallery">'+entries.slice(1).map(x=>markup(x)).join('')+'</div></details>':'')+'</details>';
+   const primary=node.querySelector('.shop-detail-preview video'),sound=node.querySelector('.shop-sound'),play=node.querySelector('.shop-preview-play');
+   const reflect=()=>{if(!primary)return;if(sound?.isConnected){sound.setAttribute('aria-pressed',String(!primary.muted));sound.setAttribute('aria-label',primary.muted?'Ativar som':'Silenciar');}if(play?.isConnected){play.textContent=primary.paused?'▶':'Ⅱ';play.setAttribute('aria-label',primary.paused?'Reproduzir vídeo':'Pausar vídeo');}};
+   if(primary){
+     primary.muted=true;primary.autoplay=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+     if(primary.autoplay)primary.play().catch(()=>{});
+     play?.addEventListener('click',()=>{if(primary.paused)primary.play().catch(()=>{});else primary.pause();});
+     for(const event of ['play','pause','volumechange'])primary.addEventListener(event,reflect);
+     reflect();
    }
    node.querySelectorAll('video').forEach(v=>{
-     const onError=()=>{if(!v.isConnected)return;const frame=v.closest('.shop-video-frame');if(!frame)return;const poster=v.getAttribute('poster');frame.replaceChildren();if(poster){const img=new Image();img.src=poster;img.alt='Prévia do convite';img.addEventListener('error',()=>img.remove(),{once:true});frame.append(img);}const notice=document.createElement('p');notice.className='shop-example-note';notice.textContent='Não foi possível reproduzir aqui. Use o link abaixo para abrir o exemplo.';frame.append(notice);};
+     const frame=v.closest('.shop-video-frame');
+     const fit=()=>{if(v.videoWidth&&v.videoHeight&&frame){const r=v.videoWidth/v.videoHeight;frame.style.setProperty('--preview-ratio',String(r));frame.classList.add('has-ratio');}};
+     v.addEventListener('loadedmetadata',fit);if(v.readyState>=1)fit();
+     const onError=()=>{if(!v.isConnected||!frame)return;const poster=v.getAttribute('poster');const fallback=v.closest('article')?.querySelector('.shop-video-fallback');if(fallback)fallback.hidden=false;frame.replaceChildren();if(poster){const img=new Image();img.src=poster;img.alt='Prévia do convite';img.addEventListener('error',()=>img.remove(),{once:true});frame.append(img);}const notice=document.createElement('p');notice.className='shop-example-note';notice.textContent='Não foi possível reproduzir aqui. Abra o exemplo pelo link abaixo.';frame.append(notice);};
      v.addEventListener('error',onError,{once:true});if(v.error)onError();
-     v.addEventListener('volumechange',()=>{if(v===primary&&sound?.isConnected)sound.textContent=v.muted?'▶ Reproduzir com som':'Som ligado · silenciar';});
    });
    node.querySelectorAll('.shop-demo-card img,.shop-real-card img').forEach(img=>{img.addEventListener('error',()=>img.remove(),{once:true});if(img.complete&&!img.naturalWidth)img.remove();});
  }
@@ -803,7 +810,7 @@ async function loadShopArt(revision){
 function shopConfig(){
  const p=currentProduct();if(!p)return '';
  const variants=p.variants.slice().sort((a,b)=>Number(a.sceneCount||0)-Number(b.sceneCount||0));
- const options=variants.length>1?'<section class="shop-detail-section"><h2>Escolha a quantidade de cenas</h2><label for="shop-variant">Cenas e valor</label><select class="shop-select" id="shop-variant"><option value="">Selecione uma opção</option>'+variants.map(v=>'<option value="'+clean(v.code)+'" '+(v.code===state.variantCode?'selected':'')+'>'+clean(v.sceneCount?v.sceneCount+' cena(s)':v.name)+' · '+money(v.priceCents)+'</option>').join('')+'</select><p>A abertura está incluída. O valor é atualizado ao escolher.</p></section>':'';
+ const options=variants.length>1?'<section class="shop-detail-section"><h2>Quantas cenas você quer?</h2><label class="shop-variant-label" for="shop-variant">Cenas e valor</label><select class="shop-select" id="shop-variant"><option value="">Selecione uma opção</option>'+variants.map(v=>'<option value="'+clean(v.code)+'" '+(v.code===state.variantCode?'selected':'')+'>'+clean(v.sceneCount?v.sceneCount+' cena(s)':v.name)+' · '+money(v.priceCents)+'</option>').join('')+'</select><p>A abertura está incluída. O valor é atualizado ao escolher.</p></section>':'';
  return options;
 }
 function shopPreviewItems(){
@@ -935,7 +942,7 @@ async function shopEventChosen(value,subtype='',categoryKey=''){
  shopNavigate('catalog');
 }
 async function handleShopAction(action,value){
- if(action==='shop-sound'){const v=root.querySelector('.shop-examples .shop-video-frame video');if(v){const b=root.querySelector('.shop-sound');if(!v.muted&&!v.paused){v.muted=true;if(b)b.textContent='▶ Reproduzir com som';}else{v.muted=false;v.play().then(()=>{if(b?.isConnected)b.textContent='Som ligado · silenciar';}).catch(()=>{v.muted=true;if(b?.isConnected)b.textContent='▶ Reproduzir com som';});}}return true;}
+ if(action==='shop-sound'){const v=root.querySelector('.shop-detail-preview video');if(v){v.muted=!v.muted;if(!v.muted&&v.paused)v.play().catch(()=>{v.muted=true;});}return true;}
  if(['shop-detail','shop-feature'].includes(action)||(['shop-event','shop-subtype'].includes(action)&&shopEntry))shopAudioIntent=true;
  if(action==='shop-play-example'){if(!/^\/api\/v2\/gallery\/\d+\/media$/.test(value)&&!shopPublicDemos.some(x=>x.video===value)&&shopVideoOnly.video!==value)return true;modalRoot.innerHTML='<div class="v3-modal-card shop-example-player" role="dialog" aria-modal="true" aria-label="Exemplo de convite" tabindex="-1"><button type="button" class="shop-player-close" data-action="close-modal" aria-label="Fechar vídeo">×</button><video controls playsinline autoplay src="'+clean(value)+'"></video></div>';modalRoot.hidden=false;modalRoot.querySelector('[role="dialog"]')?.focus();modalRoot.querySelector('video')?.play().catch(()=>{});return true;}
 

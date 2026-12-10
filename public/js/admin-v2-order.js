@@ -950,7 +950,7 @@ export async function openOrder(code, onChanged = null, initialView = {}) {
 
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               ${(detail.allowedActions || [])
-                .filter(action => !['finalize','balance_received','start_production','adjustments'].includes(action))
+                .filter(action => !['finalize','balance_received','start_production'].includes(action)&&action!=='adjustments')
                 .map(
                 (action) => `
                   <button

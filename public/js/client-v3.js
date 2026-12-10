@@ -43,7 +43,9 @@ const SHOP_EVENTS=[['birthday','Aniversário infantil','birthday','Aniversário 
 const shopEventDef=key=>SHOP_EVENTS.find(x=>x[0]===key);
 const shopEventBase=key=>shopEventDef(key)?.[2]||key;
 const shopEventAllowed=(code,key)=>storeEventAllowed(code,key);
-const activeShopEvent=()=>SHOP_EVENTS.find(x=>x[2]===state.eventType&&x[3]&&x[3]===state.eventSubtype)?.[0]||state.eventType;
+const normalizedEventSubtype=(type,subtype)=>type==='birthday'&&!String(subtype||'').trim()?'Aniversário infantil':String(subtype||'').trim();
+const sameCelebration=(type,subtype,otherType,otherSubtype)=>type===otherType&&normalizedEventSubtype(type,subtype)===normalizedEventSubtype(otherType,otherSubtype);
+const activeShopEvent=()=>SHOP_EVENTS.find(x=>x[2]===state.eventType&&x[3]&&x[3]===normalizedEventSubtype(state.eventType,state.eventSubtype))?.[0]||state.eventType;
 const EVENT_SUBTYPES={celebration:[['Chá de bebê','Chá de bebê'],['Chá revelação','Chá revelação'],['Chá de panela','Chá de panela'],['Outro chá','Outro chá']],other:[['Formatura','Formatura'],['Batizado','Batizado'],['Corporativo','Corporativo'],['Bodas','Bodas'],['Outra celebração','Outra celebração']]};
 const PRODUCTS = {
   cinematic_video: {
@@ -117,9 +119,13 @@ if (!Array.isArray(state.dismissed)) state.dismissed = [];
 shopBrowseFilter=SHOP_EVENTS.some(x=>x[0]===state.shopBrowseFilter)?state.shopBrowseFilter:'';
 // Store selection identifiers only: no personal data, prices or payment authority.
 state.cartItems = Array.isArray(state.cartItems) ? state.cartItems.filter(x=>x&&typeof x.productCode==='string'&&typeof x.variantCode==='string'&&Array.isArray(x.addonCodes)).slice(0,3) : [];
+// A sacola é a autoridade sobre a celebração; filtros e histórico são navegação, não contratação.
+function restoreCartCelebration(){if(!state.cartItems.length)return;const c=state.cartCelebration;if(c&&EVENTS.some(x=>x[0]===c.eventType)){state.eventType=c.eventType;state.eventSubtype=normalizedEventSubtype(c.eventType,c.eventSubtype);}else if(EVENTS.some(x=>x[0]===state.eventType)){state.eventSubtype=normalizedEventSubtype(state.eventType,state.eventSubtype);state.cartCelebration={eventType:state.eventType,eventSubtype:state.eventSubtype};}}
+restoreCartCelebration();
 const cartFamily = code => code.startsWith('atelie_')?'identity':/^retrospectiva(?:_|$)/.test(code)?'retrospective':'invitation';
 function putCart(item,{replacementConfirmed=false}={}) {
-  if(!state.cartItems.length)state.shopUpsellReviewed=false;
+  if(!state.cartItems.length){state.shopUpsellReviewed=false;state.cartCelebration={eventType:state.eventType,eventSubtype:normalizedEventSubtype(state.eventType,state.eventSubtype)};}
+  else restoreCartCelebration();
   const old=state.cartItems.find(x=>cartFamily(x.productCode)===cartFamily(item.productCode));
   if(old){
     if(old.productCode!==item.productCode||old.variantCode!==item.variantCode){if(!replacementConfirmed&&!window.confirm('Substituir o serviço anterior por este? Confira novamente os itens e adicionais do novo pacote.'))return false;}
@@ -139,7 +145,7 @@ const labelForEvent = () => state.eventSubtype || EVENTS.find(x => x[0] === stat
 const selectedAddons = () => state.addonCodes.map(getAddon).filter(Boolean);
 function save() {
   if(simulationMode)return;
-  try { state.cartEventDate=cartEventDate;localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
+  try { if(!state.cartItems.length)delete state.cartCelebration;else restoreCartCelebration();state.cartEventDate=cartEventDate;localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
   catch { /* O navegador pode bloquear o armazenamento. A sessão continua ativa. */ }
 }
 function loading(title,detail='Só um instante, por favor.'){
@@ -793,6 +799,7 @@ function showCartAdded(){
  modalClose();modalRoot.innerHTML='<div class="v3-modal-card v3-added-card" role="dialog" aria-modal="true" tabindex="-1" aria-labelledby="v3-added-title"><span class="v3-eyebrow">Seu pedido</span><h2 id="v3-added-title">Adicionado ao carrinho</h2><p>Você pode conferir seu pedido ou escolher outro serviço.</p><div class="v3-action-row"><button type="button" class="v3-btn v3-btn-secondary" data-action="added-more">Adicionar outro serviço</button><button type="button" class="v3-btn v3-btn-primary" data-action="added-view">Ver pedido</button></div></div>';modalRoot.hidden=false;modalRoot.querySelector('[role="dialog"]')?.focus({preventScroll:true});
 }
 async function openCart(){
+  restoreCartCelebration();
   if(!legacyCommercial)shopView='';
   if(!state.cartItems.length){state.shopUpsellReviewed=false;save();cartRevision++;cartQuote=null;cartError='';state.step=state.eventType?'creation':'event';if(!legacyCommercial){shopNavigate('home');return;}render();return;}
   const revision=cartRevision+1;
@@ -934,8 +941,8 @@ async function restoreShopHistory(id){
  try{
   modalClose();const oldEvent=state.eventType,oldSubtype=state.eventSubtype,hasCart=state.cartItems.length>0;
   for(const k of shopSelectionKeys)if(target.selection[k]!==undefined)state[k]=JSON.parse(JSON.stringify(target.selection[k]));
-  const conflicting=hasCart&&(oldEvent!==state.eventType||oldSubtype!==state.eventSubtype);
-  if(conflicting){state.eventType=oldEvent;state.eventSubtype=oldSubtype;}
+  const conflicting=hasCart&&!sameCelebration(oldEvent,oldSubtype,state.eventType,state.eventSubtype);
+  if(hasCart){state.eventType=oldEvent;state.eventSubtype=normalizedEventSubtype(oldEvent,oldSubtype);restoreCartCelebration();}
   shopFamily=target.family;shopCode=target.code;shopEntry=target.entry;shopBrowseFilter=target.filter;shopReturnView=target.returnView;shopError='';quote=null;liveQuoteKey='';
   if(['cart','addons','checkout'].includes(target.view)){
    shopView='';await openCart();if(target.view==='addons'&&cartQuote&&state.cartItems.length)renderShopAddons({resetScroll:true});
@@ -1025,10 +1032,14 @@ async function openShopDetail(code){
 }
 async function shopChooseCategory(key){const def=shopEventDef(key);if(!def)return;return shopEventChosen(def[2],def[3]||(key==='other'?'Outra celebração':state.eventType===def[2]?state.eventSubtype||'':''),key);}
 async function shopEventChosen(value,subtype='',categoryKey=''){
- if((state.eventType!==value||(subtype&&state.eventSubtype!==subtype))&&state.cartItems.length){pendingShopEvent={value,subtype,categoryKey};modalRoot.innerHTML='<div class="v3-modal-card" role="dialog" aria-modal="true" aria-labelledby="shop-change-title" tabindex="-1"><h2 id="shop-change-title">Trocar de celebração?</h2><p>Sua sacola atual pertence a outra celebração. Você pode voltar a ela ou começar uma nova seleção.</p><div class="v3-modal-actions"><button type="button" class="v3-btn v3-btn-primary" data-action="shop-keep-cart">Manter celebração e ver sacola</button><button type="button" class="v3-btn v3-btn-secondary" data-action="shop-new-event" data-value="'+clean(categoryKey||value)+'">Começar nova celebração e limpar sacola</button><button type="button" class="v3-btn v3-btn-text" data-action="close-modal">Cancelar</button></div></div>';modalRoot.hidden=false;modalRoot.querySelector('[role="dialog"]')?.focus();return;}
+ restoreCartCelebration();subtype=normalizedEventSubtype(value,subtype);
+ if(state.cartItems.length&&state.eventType&&!sameCelebration(state.eventType,state.eventSubtype,value,subtype)){pendingShopEvent={value,subtype,categoryKey};modalRoot.innerHTML='<div class="v3-modal-card" role="dialog" aria-modal="true" aria-labelledby="shop-change-title" tabindex="-1"><h2 id="shop-change-title">Trocar de celebração?</h2><p>Sua sacola atual pertence a outra celebração. Você pode voltar a ela ou começar uma nova seleção.</p><div class="v3-modal-actions"><button type="button" class="v3-btn v3-btn-primary" data-action="shop-keep-cart">Manter celebração e ver sacola</button><button type="button" class="v3-btn v3-btn-secondary" data-action="shop-new-event" data-value="'+clean(categoryKey||value)+'">Começar nova celebração e limpar sacola</button><button type="button" class="v3-btn v3-btn-text" data-action="close-modal">Cancelar</button></div></div>';modalRoot.hidden=false;modalRoot.querySelector('[role="dialog"]')?.focus();return;}
  if(state.eventType!==value||state.eventSubtype!==subtype){state.eventType=value;state.eventSubtype=subtype;state.productCode='';state.variantCode='';state.addonCodes=[];state.ateliePackage='';quote=null;liveQuoteKey='';}
+ if(state.cartItems.length&&!state.cartCelebration)state.cartCelebration={eventType:value,eventSubtype:subtype};
+ shopBrowseFilter=categoryKey||activeShopEvent();state.shopBrowseFilter=shopBrowseFilter;
  save();if(!simulationMode)trackStoreStage('servico');
  if(legacyCommercial&&EVENT_SUBTYPES[value]&&!subtype){shopNavigate('subtype');return;}
+ if(shopEntry&&shopFamily==='invitation'&&!shopEventAllowed(shopEntry,activeShopEvent())){shopEntry='';state.entryProductCode='';state.entryViewExamples=false;}
  if(shopEntry){const entry=shopEntry;shopEntry='';state.entryProductCode='';const show=state.entryViewExamples;state.entryViewExamples=false;await openShopDetail(entry);if(show){await shopGallery(state.eventType);await loadShopArt(shopRenderRevision);const examples=root.querySelector('.shop-examples details');if(examples){examples.open=true;examples.scrollIntoView({block:'start'});}}return;}
  shopNavigate('catalog');
 }
@@ -1072,7 +1083,7 @@ async function handleShopAction(action,value){
  if(action==='shop-contact'){const contact=document.getElementById('shop-whatsapp');if(contact?.href&&!contact.hidden)window.open(contact.href,'_blank','noopener,noreferrer');else window.open('https://www.instagram.com/libriconvites/','_blank','noopener,noreferrer');return true;}
  if(action==='shop-hero'){shopReturnView='catalog';shopFamily='invitation';shopEntry='';if(state.eventType)shopNavigate('catalog');else shopNavigate('events');return true;}
  if(action==='shop-feature'){shopReturnView=shopView==='browse'?'browse':'catalog';if(!PRODUCTS[value]||!getProduct(value)?.variants.length)return true;shopFamily='invitation';shopEntry=value;if(shopView==='browse'&&shopBrowseFilter&&shopEventAllowed(value,shopBrowseFilter)){await shopChooseCategory(shopBrowseFilter);return true;}if(shopView!=='browse'&&state.eventType&&shopEventAllowed(value,activeShopEvent())){shopEntry='';await openShopDetail(value);}else shopNavigate('events');return true;}
- if(action==='shop-family'){shopReturnView='catalog';if(value==='invitation'){shopFamily='invitation';shopEntry='';shopBrowseFilter='';shopNavigate('events');return true;}if(!['identity','retrospective'].includes(value))return true;shopFamily=value;shopEntry='';if(state.eventType)shopNavigate('catalog');else shopNavigate('events');return true;}
+ if(action==='shop-family'){shopReturnView='catalog';if(value==='invitation'){restoreCartCelebration();shopFamily='invitation';shopEntry='';state.entryProductCode='';state.entryViewExamples=false;shopBrowseFilter='';shopNavigate('events');return true;}if(!['identity','retrospective'].includes(value))return true;shopFamily=value;shopEntry='';if(state.eventType)shopNavigate('catalog');else shopNavigate('events');return true;}
  if(action==='shop-events'){shopNavigate('events');return true;}
  if(action==='shop-event'){if(shopEventDef(value)&&(!shopEntry||shopEventAllowed(shopEntry,value)))await shopChooseCategory(value);return true;}
  if(action==='shop-subtype'){if((EVENT_SUBTYPES[state.eventType]||[]).some(x=>x[0]===value))await shopEventChosen(state.eventType,value);return true;}
@@ -1574,8 +1585,9 @@ async function init({skipRecovery=false}={}) {
     state.step=SCENE_PRODUCTS.has(state.productCode)?'scenes':'format';
   }
   if(!state.eventType||(['cart','atelie-checkout'].includes(state.step)&&!state.cartItems.length)||(['review','extras','scenes','format'].includes(state.step)&&!state.productCode&&!state.intent)){
-    state.step='event';state.eventType='';state.eventSubtype='';
+    state.step='event';if(!state.cartItems.length){state.eventType='';state.eventSubtype='';}
   }
+  restoreCartCelebration();
   if(['review','extras'].includes(state.step)&&!currentVariant())state.step=state.productCode&&SCENE_PRODUCTS.has(state.productCode)?'scenes':'format';
   if(state.entryProductCode&&state.step!=='event-subtype')state.step='event';
   if(state.step==='event'&&!state.eventType&&!state.cartItems.length&&!state.entryProductCode)welcomeAnswered=false;
@@ -1585,7 +1597,7 @@ async function init({skipRecovery=false}={}) {
     const familyMap={convites:'invitation',identidade:'identity',retrospectivas:'retrospective'};
     shopFamily=familyMap[entryUrl.searchParams.get('catalogo')]||'invitation';
     const filter=entryUrl.searchParams.get('ocasiao')||'';shopBrowseFilter=shopEventDef(filter)?filter:'';
-    const def=shopEventDef(shopBrowseFilter),same=!def||!state.cartItems.length||(state.eventType===def[2]&&(!def[3]||state.eventSubtype===def[3]));
+    const def=shopEventDef(shopBrowseFilter),same=!def||!state.cartItems.length||(state.eventType===def[2]&&(!def[3]||sameCelebration(state.eventType,state.eventSubtype,def[2],def[3])));
     if(shopFamily!=='invitation'){if(def&&same&&!state.cartItems.length){state.eventType=def[2];state.eventSubtype=def[3]||'';}shopView=state.eventType?'catalog':'events';}
     else if(entryUrl.searchParams.get('lojaEtapa')==='catalog'&&def&&same){if(!state.cartItems.length){state.eventType=def[2];state.eventSubtype=def[3]||'';}shopView='catalog';}
     else shopView='browse';

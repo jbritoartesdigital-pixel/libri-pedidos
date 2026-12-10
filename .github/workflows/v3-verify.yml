@@ -69,11 +69,18 @@ jobs:
           with open(env['GITHUB_STEP_SUMMARY'],'a') as f:
               f.write('## Escopo da validação\n\n'+('Auditoria completa' if full else 'Navegação essencial' if smoke else 'Verificação incremental (sem Chromium integral)')+'\n\nAs proteções de publicação permanecem obrigatórias.\n')
           PY
-      - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-          cache: pnpm
+      - uses: pnpm/action-setup@v4
+      - name: Localizar cache pnpm
+        id: pnpm_store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+      - name: Cache de dependências pnpm
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.pnpm_store.outputs.path }}
+          key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Instalar dependências
         run: pnpm install --frozen-lockfile
       - name: Preparar as 42 capas aprovadas da loja
@@ -85,6 +92,8 @@ jobs:
 
       - name: Conferir sintaxe e imports
         run: npm run check
+      - name: Testar regras de publicação
+        run: python3 -m unittest discover -s tests -p 'test_release_plan.py'
       - name: Testes automatizados
         if: steps.scope.outputs.functional == 'true'
         run: npm test
@@ -142,4 +151,5 @@ jobs:
           name: release-validation-${{ github.run_id }}
           path: release-validation.json
           if-no-files-found: error
+          overwrite: true
           retention-days: 14

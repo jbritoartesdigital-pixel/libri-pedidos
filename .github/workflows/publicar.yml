@@ -60,6 +60,9 @@ jobs:
         env:
           PREFLIGHT_ONLY: ${{ inputs.preflight_only }}
 
+      - name: Testar regras de publicação
+        run: python3 -m unittest discover -s tests -p 'test_release_plan.py'
+
       - name: Planejar publicação e verificar validação anterior
         id: plan
         env:
@@ -67,14 +70,22 @@ jobs:
           FORCE_FULL: ${{ inputs.full_browser_audit }}
         run: python3 scripts/release-plan.py plan
 
-      - name: Configurar pnpm
-        uses: pnpm/action-setup@v4
-
       - name: Configurar Node.js
         uses: actions/setup-node@v6
         with:
           node-version: 24
-          cache: pnpm
+          package-manager-cache: false
+
+      - name: Configurar pnpm
+        uses: pnpm/action-setup@v4
+      - name: Localizar cache pnpm
+        id: pnpm_store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+      - name: Cache de dependências pnpm
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.pnpm_store.outputs.path }}
+          key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
 
       - name: Instalar dependências
         run: pnpm install --frozen-lockfile

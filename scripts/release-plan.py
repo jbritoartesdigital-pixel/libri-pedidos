@@ -85,7 +85,8 @@ def validated_receipt():
             continue
         if (run.get("head_repository") or {}).get("full_name") != REPO:
             continue
-        for linked in run.get("pull_requests", []):
+        links = run.get("pull_requests") or gh(f"repos/{REPO}/commits/{run['head_sha']}/pulls")
+        for linked in links:
             pr = gh(f"repos/{REPO}/pulls/{linked['number']}")
             if not pr.get("merged") or pr["base"]["ref"] != "main":
                 continue
@@ -102,12 +103,19 @@ def validated_receipt():
                                    check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=45)
                     proof = json.loads((Path(dest) / RECEIPT).read_text())
                 if (proof.get("run_id") == str(run["id"])
+                    and proof.get("attempt") == str(run.get("run_attempt", 1))
                     and proof.get("repository") == REPO
                     and proof.get("head") == pr["head"]["sha"]
                     and proof.get("pr") == str(pr["number"])
                     and proof.get("checks") == "syntax,unit,migrations,browser"
                     and proof.get("fingerprint") == expected):
-                    return run["id"]
+                    jobs = gh(f"repos/{REPO}/actions/runs/{run['id']}/jobs?per_page=100")["jobs"]
+                    needed = {"Conferir sintaxe e imports", "Testar regras de publicação",
+                              "Testes automatizados", "Validar migrations em SQLite (sem produção)",
+                              "Navegação Chromium (essencial ou auditoria manual)", "Guardar recibo para publicação"}
+                    if any(needed <= {s["name"] for s in j.get("steps", [])
+                                      if s.get("conclusion") == "success"} for j in jobs):
+                        return run["id"]
             except (OSError, ValueError, subprocess.SubprocessError):
                 continue
     return None
@@ -171,7 +179,7 @@ def pending():
 
 def receipt():
     Path(RECEIPT).write_text(json.dumps({
-        "run_id": os.environ["GITHUB_RUN_ID"], "repository": REPO,
+        "run_id": os.environ["GITHUB_RUN_ID"], "attempt": os.environ.get("GITHUB_RUN_ATTEMPT", "1"), "repository": REPO,
         "head": os.environ["PR_HEAD"], "pr": os.environ["PR_NUMBER"],
         "checkout_sha": git("rev-parse", "HEAD").decode().strip(),
         "checks": "syntax,unit,migrations,browser",

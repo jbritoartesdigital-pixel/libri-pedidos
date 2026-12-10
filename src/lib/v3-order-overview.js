@@ -37,14 +37,16 @@ export async function listV3Production(db,{status='',q='',when='',service='',art
  const rows=(await db.prepare(`SELECT o.id,o.order_code,o.honoree_display_name,o.event_date,o.status,o.next_action,o.delivery_start AS original_start,o.delivery_end AS original_end,c.name AS customer_name,c.whatsapp,p.total_cents,p.payment_method,
  (EXISTS(SELECT 1 FROM v2_order_history h WHERE h.order_id=o.id AND h.action_code='payment_capacity_review') AND NOT EXISTS(SELECT 1 FROM v2_agenda_allocations a WHERE a.order_id=o.id)) AS capacity_pending,
  s.family,s.production_status,s.briefing_status,s.reviewed_at,s.delivery_start,s.delivery_end,s.delivered_at,s.points_units,
- json_extract(COALESCE(s.effective_snapshot_json,s.commercial_snapshot_json),'$.product.name') AS product_name
+ json_extract(COALESCE(s.effective_snapshot_json,s.commercial_snapshot_json),'$.product.name') AS product_name,
+ COALESCE(CAST(json_extract(COALESCE(s.effective_snapshot_json,s.commercial_snapshot_json),'$.variant.sceneCount') AS INTEGER),0) AS scene_count,
+ (SELECT CASE WHEN json_valid(d.data_json) THEN json_extract(d.data_json,'$.theme_or_style') END FROM v3_order_briefing_drafts d WHERE d.order_id=o.id LIMIT 1) AS theme
  FROM v3_order_checkout_snapshots snap JOIN v2_orders o ON o.id=snap.order_id JOIN v2_customers c ON c.id=o.customer_id
  JOIN v2_order_pricing p ON p.order_id=o.id JOIN v3_order_services s ON s.order_id=o.id
  WHERE ${clauses.join(' AND ')} ORDER BY o.event_date,o.id,s.id`).bind(...params).all()).results||[];
  const orders=new Map();
  for(const r of rows){
   if(!orders.has(r.id))orders.set(r.id,{id:r.id,code:r.order_code,honoreeName:r.honoree_display_name,eventDate:r.event_date,customerName:r.customer_name,whatsapp:r.whatsapp,totalCents:r.total_cents,paymentMethod:r.payment_method,parentStatus:r.status,capacityReview:!!r.capacity_pending,services:[]});
-  orders.get(r.id).services.push({family:r.family,productName:r.product_name,productionStatus:r.production_status,statusLabel:V3_SERVICE_LABELS[r.production_status]||'Em acompanhamento',briefingStatus:r.briefing_status,reviewedAt:r.reviewed_at,deliveryWindow:r.delivery_start?{start:r.delivery_start,end:r.delivery_end}:null,deliveredAt:r.delivered_at,pointsUnits:r.points_units});
+  orders.get(r.id).services.push({family:r.family,productName:r.product_name,sceneCount:Number(r.scene_count||0),theme:typeof r.theme==='string'?r.theme:'',productionStatus:r.production_status,statusLabel:V3_SERVICE_LABELS[r.production_status]||'Em acompanhamento',briefingStatus:r.briefing_status,reviewedAt:r.reviewed_at,deliveryWindow:r.delivery_start?{start:r.delivery_start,end:r.delivery_end}:null,deliveredAt:r.delivered_at,pointsUnits:r.points_units});
  }
  return [...orders.values()].map(o=>({...o,aggregate:summarizeV3Order(o.services,{orderStatus:o.parentStatus,capacityReview:o.capacityReview})})).filter(o=>{
   const matches=family?o.services.filter(s=>s.family===family):o.services;

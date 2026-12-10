@@ -24,12 +24,18 @@ export const V3_EXTRAS=Object.freeze({
   ])
 });
 const retroRank=code=>['050','070','100','150','200','250'].indexOf(String(code).replace(/^retrospectiva_|^RETRO_/,''));
-export function listV3Extras(family,productCode,eventType){
+export function giftListEligible(eventType,eventSubtype=''){
+ const subtype=String(eventSubtype).normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+ return eventType==='wedding'||eventType==='celebration'&&['cha de casa nova','cha de panela','cha de bebe'].includes(subtype)||eventType==='other'&&['bodas','cha de casa nova'].includes(subtype);
+}
+export function listV3Extras(family,productCode,eventType,eventSubtype){
   if(family==='convite'){
-    if(eventType!==undefined&&eventType!=='birthday')return [];
     const cinematic=['cinematic_video','cinematic_interactive'].includes(productCode);
-    if(!cinematic&&!['interactive_essential','interactive_gif','interactive_animated'].includes(productCode))return [];
-    return [extra('invite_extra_honoree','Aniversariante adicional',cinematic?4000:2000,cinematic?100:50,'Personagens',5)];
+    const simple=['interactive_essential','interactive_gif','interactive_animated'].includes(productCode);
+    const result=[];
+    if((eventType===undefined||eventType==='birthday')&&(cinematic||simple))result.push(extra('invite_extra_honoree','Aniversariante adicional',cinematic?4000:2000,cinematic?100:50,'Personagens',5));
+    if((eventType===undefined||giftListEligible(eventType,eventSubtype))&&(cinematic||simple||['book','infinite','premium'].includes(productCode)))result.push(extra('invite_gift_list','Lista de presentes personalizada · até 30 itens',3500,50,'Personalização',1));
+    return result;
   }
   if(family==='identidade_visual'&&!/^atelie_(essencia|encanto|universo)$/.test(productCode||''))return [];
   if(family==='retrospectiva'){
@@ -51,8 +57,8 @@ export function normalizeV3ExtraSelection(value){
     return {code:x.code,quantity:x.quantity};
   }).sort((a,b)=>a.code.localeCompare(b.code));
 }
-export function quoteV3Extras(family,productCode,selection,eventType){
-  const allowed=listV3Extras(family,productCode,eventType);
+export function quoteV3Extras(family,productCode,selection,eventType,eventSubtype){
+  const allowed=listV3Extras(family,productCode,eventType,eventSubtype);
   return normalizeV3ExtraSelection(selection).map(x=>{
     const item=allowed.find(a=>a.code===x.code);
     if(!item||x.quantity>item.maxQuantity)invalid('Adicional incompatível com o serviço ou já incluído no pacote.');

@@ -1355,3 +1355,18 @@ test('customer access links are scoped to purchased add-ons and unavailable befo
  assert.equal((await readV3AccessLinks(db,released)).length,1);
  assert.deepEqual(await readV3AccessLinks(db,{...released,cancellation:{status:'completed'}}),[]);
 });
+
+test('approved V3 creative questions and flexible buttons are conditional without changing V2',()=>{
+ const order={event_type:'wedding'},service={family:'convite',product_code:'book',snapshot:{product:{code:'book',name:'Livro'},addons:[],v3Extras:[{code:'invite_gift_list',quantity:1}]}};
+ const keys=(schema)=>schema.sections.flatMap(s=>s.fields.map(f=>f.key));
+ const shared=buildV3ModuleSchema(order,[service],'shared',{shared:{reception_mode:'different',wedding_parents:'yes'}});
+ assert.ok(keys(shared).includes('reception_address'));assert.ok(keys(shared).includes('bride_parents'));
+ const data={appearance_choice:'yes',creative_freedom:'specific',interactive_resources:['location','gifts','simple_rsvp','other'],content_choices:['photos'],wedding_identity:'yes'};
+ const schema=buildV3ModuleSchema(order,[service],'convite',{convite:data});
+ for(const k of ['visual_feeling','avoid_colors','creative_freedom','creative_idea','other_buttons','content_choices','gift_list_items'])assert.ok(keys(schema).includes(k),k);
+ assert.ok(!keys(schema).includes('desired_colors'));
+ assert.equal(schema.sections.flatMap(s=>s.fields).find(f=>f.key==='interactive_resources').max,null);
+ assert.ok(schema.uploadRules.some(r=>r.fieldKey==='person_photos'&&r.label==='Fotos do casal'));
+ assert.ok(schema.uploadRules.some(r=>r.fieldKey==='gallery_photos'));assert.ok(schema.uploadRules.some(r=>r.fieldKey==='gift_list_photos'));
+ const empty=buildV3ModuleSchema(order,[service],'convite',{});assert.ok(!keys(empty).includes('other_buttons'));assert.ok(!keys(empty).includes('creative_idea'));
+});

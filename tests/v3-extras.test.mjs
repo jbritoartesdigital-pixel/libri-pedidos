@@ -38,7 +38,7 @@ test('birthday additional honorees use the approved per-person price and are ref
  for(const [code,price] of [['interactive_essential',2000],['interactive_gif',2000],['interactive_animated',2000],['cinematic_video',4000],['cinematic_interactive',4000]]){
   const list=listV3Extras('convite',code,'birthday');assert.equal(list[0].priceCents,price);
   assert.equal(quoteV3Extras('convite',code,[extra],'birthday')[0].totalCents,price*2);
-  assert.deepEqual(listV3Extras('convite',code,'wedding'),[]);
+  assert.ok(!listV3Extras('convite',code,'wedding').some(x=>x.code==='invite_extra_honoree'));
  }
  const q=await quoteV3Cart(db,{items:[{productCode:'interactive_essential',variantCode:'interactive_essential_default',addonCodes:[],extras:[extra]}],eventType:'birthday',paymentMethod:'pix'},{includeSnapshots:true});
  assert.equal(q.items[0].extrasCents,4000);assert.equal(q.items[0].commercialSnapshot.honoreeCountContracted,3);
@@ -49,4 +49,13 @@ test('birthday additional honorees use the approved per-person price and are ref
  const upload=buildV3ModuleSchema(order,services,'convite',{convite:{appearance_choice:'yes'}}).uploadRules;
  assert.deepEqual(upload.filter(x=>x.min>0).map(x=>x.fieldKey),['person_photos','extra_honoree_face_1','extra_honoree_face_2']);
  assert.throws(()=>quoteV3Extras('convite','interactive_essential',[extra],'wedding'),/incompatível/);
+});
+
+test('personalized gift list is sold once for approved celebrations and never for a birthday',()=>{
+ const gift={code:'invite_gift_list',quantity:1};
+ for(const [type,subtype] of [['wedding',''],['celebration','Chá de casa nova'],['celebration','Chá de panela'],['celebration','Chá de bebê'],['other','Bodas']]){
+  const extra=quoteV3Extras('convite','interactive_essential',[gift],type,subtype)[0];assert.equal(extra.totalCents,3500);assert.equal(extra.maxQuantity,1);
+ }
+ for(const [type,subtype] of [['birthday','Aniversário infantil'],['birthday','Aniversário adulto'],['15_years',''],['celebration','Chá revelação'],['other','Formatura']])assert.throws(()=>quoteV3Extras('convite','interactive_essential',[gift],type,subtype),/incompatível/);
+ assert.throws(()=>quoteV3Extras('convite','interactive_essential',[{...gift,quantity:2}],'wedding'),/incompatível/);
 });

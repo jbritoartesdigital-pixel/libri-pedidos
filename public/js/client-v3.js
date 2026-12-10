@@ -5,8 +5,8 @@ import {trackStoreStage,setJourneyName} from './store-funnel.js';
 import {mountStorePrivacy} from './store-privacy.js';
 import {pendingV3CheckoutKey,mountV3PaymentRecovery} from './client-v3-payment-recovery.js?v=79';
 import { mountV3Checkout } from './client-v3-checkout.js?v=106';
-import {commercialEntryCode, commercialEventAllowed, storeEventAllowed} from './client-v3-commercial-entry.js?v=2';
-import {shopHome,shopEvents,shopCatalogue,shopDetail,shopHeading,shopCartCover,shopBrowse,mountShopTestimonials,shopPortfolio,mountShopPortfolio} from './client-v3-shop.js?v=24';
+import {commercialEntryCode, commercialEventAllowed, storeEventAllowed} from './client-v3-commercial-entry.js?v=3';
+import {shopHome,shopEvents,shopCatalogue,shopDetail,shopHeading,shopCartCover,shopBrowse,mountShopTestimonials,shopPortfolio,mountShopPortfolio} from './client-v3-shop.js?v=25';
 // Loja integrada: catálogo, cotações e checkout validados no servidor.
 const root = document.getElementById('v3-app');
 const modalRoot = document.getElementById('v3-modal');
@@ -69,7 +69,7 @@ const PRODUCTS = {
   },
   book: {
     title: 'Convite em Livro',
-    description: 'Um convite de casamento que abre como um livro. Os convidados passam pelas páginas para conhecer os detalhes.'
+    description: 'Um convite que abre como um livro. Os convidados passam pelas páginas para conhecer os detalhes.'
   },
   infinite: {
     title: 'Convite Infinito',
@@ -440,12 +440,12 @@ function renderIntent() {
 function formatCodes() {
   if (state.intent === 'story') return ['cinematic_video','cinematic_interactive'];
   const codes = ['interactive_essential','interactive_gif','interactive_animated'];
-  if (state.eventType === 'wedding') codes.push('book','infinite');
+  if (state.eventType === 'wedding') codes.push('premium','book','infinite');
   if (state.eventType === '15_years' || state.eventType === 'other') codes.push('infinite');
   return state.intent==='all'?['cinematic_video','cinematic_interactive',...codes]:codes;
 }
 // Illustrative demonstrations of how each format behaves, not portfolio artwork.
-const formatShort={premium:'Envelope com monograma, composição contínua e acessos interativos personalizados.',cinematic_video:'História animada personalizada, enviada pelo WhatsApp.',cinematic_interactive:'História animada com acesso à localização, confirmação de presença e presentes.',interactive_essential:'Arte da festa com acesso à localização, confirmação de presença e presentes.',interactive_gif:'Arte com detalhes em movimento e atalhos para as informações da festa.',interactive_animated:'Uma abertura animada revela o convite com os atalhos da festa.',book:'Um convite de casamento em páginas que o convidado folheia pelo celular.',infinite:'Um convite em que o convidado desliza a tela para descobrir os detalhes da festa.'};
+const formatShort={premium:'Envelope com monograma, composição contínua e acessos interativos personalizados.',cinematic_video:'História animada personalizada, enviada pelo WhatsApp.',cinematic_interactive:'História animada com acesso à localização, confirmação de presença e presentes.',interactive_essential:'Arte da festa com acesso à localização, confirmação de presença e presentes.',interactive_gif:'Arte com detalhes em movimento e atalhos para as informações da festa.',interactive_animated:'Uma abertura animada revela o convite com os atalhos da festa.',book:'Um convite em páginas que o convidado folheia pelo celular.',infinite:'Um convite em que o convidado desliza a tela para descobrir os detalhes da festa.'};
 function formatVisual(code){
  const isFilm=SCENE_PRODUCTS.has(code),interactive=code!=='cinematic_video';
  return '<span aria-hidden="true" class="v3-format-demo v3-demo-'+clean(code)+'"><span class="v3-demo-phone"><span class="v3-demo-screen">'+(code==='book'?'<i class="v3-demo-page"></i>':isFilm?'<i class="v3-demo-film"></i><i class="v3-demo-play"></i><i class="v3-demo-progress"></i>':'<i class="v3-demo-art"></i><i class="v3-demo-title"></i><i class="v3-demo-lines"></i>')+(interactive?'<span class="v3-demo-buttons"><i></i><i></i><i></i></span>':'')+(code==='interactive_animated'?'<i class="v3-demo-cover"></i>':'')+'</span></span></span>';

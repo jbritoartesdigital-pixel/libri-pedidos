@@ -39,7 +39,7 @@ export async function listV3Production(db,{status='',q='',when='',service='',art
  s.family,s.production_status,s.briefing_status,s.reviewed_at,s.delivery_start,s.delivery_end,s.delivered_at,s.points_units,
  json_extract(COALESCE(s.effective_snapshot_json,s.commercial_snapshot_json),'$.product.name') AS product_name,
  COALESCE(CAST(json_extract(COALESCE(s.effective_snapshot_json,s.commercial_snapshot_json),'$.variant.sceneCount') AS INTEGER),0) AS scene_count,
- (SELECT CASE WHEN json_valid(d.data_json) THEN json_extract(d.data_json,'$.theme_or_style') END FROM v3_order_briefing_drafts d WHERE d.order_id=o.id LIMIT 1) AS theme
+ (SELECT CASE WHEN json_valid(d.data_json) THEN json_extract(d.data_json,'$.theme_or_style') END FROM v3_order_briefing_drafts d WHERE d.order_id=o.id AND d.module IN ('shared','convite') AND json_valid(d.data_json) AND NULLIF(json_extract(d.data_json,'$.theme_or_style'),'') IS NOT NULL ORDER BY CASE d.module WHEN 'shared' THEN 0 ELSE 1 END LIMIT 1) AS theme
  FROM v3_order_checkout_snapshots snap JOIN v2_orders o ON o.id=snap.order_id JOIN v2_customers c ON c.id=o.customer_id
  JOIN v2_order_pricing p ON p.order_id=o.id JOIN v3_order_services s ON s.order_id=o.id
  WHERE ${clauses.join(' AND ')} ORDER BY o.event_date,o.id,s.id`).bind(...params).all()).results||[];

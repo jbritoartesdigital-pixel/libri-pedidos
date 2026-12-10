@@ -5,8 +5,8 @@ test('Muse gallery only returns approved ids with public local paths and no priv
  assert.equal(museClipRegistry.length,21);
  assert.equal(new Set(museClipRegistry.map(x=>x.id)).size,21);
  const id=museClipRegistry[0].id;
- const clips=await loadMuseClips(async path=>{assert.equal(path,'/images/store-gallery/manifest.json');return {ok:true,json:async()=>({ids:[id,'unapproved']})};});
- assert.equal(clips.length,1);assert.equal(clips[0].url,'/images/store-gallery/'+id+'.mp4');assert.equal(clips[0].preview,'');assert.equal(clips[0].video,clips[0].url);assert.equal(clips[0].type,'clip');
+ const clips=await loadMuseClips(async path=>{assert.equal(path,'/images/store-gallery/manifest.json');return {ok:true,json:async()=>({ids:[id,'unapproved'],dimensions:{[id]:{width:1920,height:1080}}})};});
+ assert.equal(clips.length,1);assert.equal(clips[0].url,'/images/store-gallery/'+id+'.mp4');assert.equal(clips[0].preview,'');assert.equal(clips[0].video,clips[0].url);assert.equal(clips[0].type,'clip');assert.equal(clips[0].ratio,16/9);
  assert.deepEqual(await loadMuseClips(async()=>({ok:false})),[]);
  assert.deepEqual(await loadMuseClips(async()=>{throw Error('offline');}),[]);
 });
@@ -20,4 +20,6 @@ test('home artwork remains original; Muse gallery renders videos without posters
  const markup=shopPortfolio([{...museClipRegistry[0],type:'clip',video,url:video,preview:''}]);
  assert.ok(markup.includes('<video data-muse-src="'+video+'" muted loop playsinline preload="none"'));
  assert.ok(!markup.includes('poster='));
+ assert.ok(markup.includes('shop-muse-sound')&&markup.includes('<svg')&&markup.includes('shop-gallery-next'));
+ assert.ok(!markup.includes('target="_blank"')&&!markup.includes('Som desligado')&&!markup.includes('<p>'));
 });

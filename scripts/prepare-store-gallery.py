@@ -40,7 +40,7 @@ def reviewed_bytes(name):
         else:
             return None
         assert hashlib.sha256(data).hexdigest() == digest, "Split clip checksum mismatch: " + name
-        return data
+        return data, dimensions
     return path.read_bytes() if path.is_file() else None
 
 def boxes(data, start, end):
@@ -80,6 +80,7 @@ def sanitize(raw, name):
     duration = struct.unpack_from(">Q" if version else ">I", data, a + (24 if version else 16))[0]
     assert scale and 0 < duration/scale <= 11, "Clip duration: " + name
     tracks = []
+    dimensions = None
     for _,kind,ta,tb in children:
         if kind != b"trak":
             continue
@@ -91,7 +92,18 @@ def sanitize(raw, name):
                         handlers.append(bytes(data[ha+8:ha+12]))
         assert len(handlers) == 1 and handlers[0] in (b"vide",b"soun"), "Unexpected track: " + name
         tracks.extend(handlers)
-    assert b"vide" in tracks, "No video track: " + name
+        if handlers[0] == b"vide" and dimensions is None:
+            headers = [(a,b) for _,k,a,b in boxes(data,ta,tb) if k == b"tkhd"]
+            assert len(headers) == 1, "Missing track dimensions: " + name
+            a,b = headers[0]
+            assert b-a >= 44, "Invalid track header: " + name
+            w,h = (round(v/65536) for v in struct.unpack_from(">II",data,b-8))
+            m = struct.unpack_from(">9i",data,b-44)
+            if abs(m[1]) > abs(m[0]) and abs(m[3]) > abs(m[4]):
+                w,h = h,w
+            assert 0 < w <= 8192 and 0 < h <= 8192, "Invalid video dimensions: " + name
+            dimensions = {"width":w,"height":h}
+    assert b"vide" in tracks and dimensions, "No video track: " + name
     # Replace metadata with equal-length free boxes: chunk offsets stay intact.
     def clean(start,end):
         for pos,kind,a,b in list(boxes(data,start,end)):
@@ -112,16 +124,18 @@ with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
     staging = pathlib.Path(tmp) / "store-gallery"
     staging.mkdir()
     approved = []
+    dimensions = {}
     for name in ids:
         raw = reviewed_bytes(name)
         if raw is None:
             if args.allow_partial:
                 continue
             raise ValueError("Missing reviewed clip: " + name)
-        (staging / (name + ".mp4")).write_bytes(sanitize(raw,name))
+        video, dimensions[name] = sanitize(raw,name)
+        (staging / (name + ".mp4")).write_bytes(video)
         approved.append(name)
     assert approved, "No reviewed clips"
     assert args.allow_partial or approved == ids, "Incomplete gallery"
-    (staging / "manifest.json").write_text(json.dumps({"ids":approved},ensure_ascii=False,indent=2))
+    (staging / "manifest.json").write_text(json.dumps({"ids":approved,"dimensions":dimensions},ensure_ascii=False,indent=2))
     shutil.move(str(staging),str(target))
 print(f"{len(approved)}/21 reviewed MP4 clips validated and prepared; no FFmpeg or thumbnails.")

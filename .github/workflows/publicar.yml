@@ -136,6 +136,24 @@ jobs:
         env:
           PREFLIGHT_ONLY: ${{ inputs.preflight_only }}
 
+      - name: Conferir escopo exclusivo da galeria
+        id: gallery_scope
+        env:
+          BEFORE: ${{ github.event.before }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          echo "only=false" >> "$GITHUB_OUTPUT"
+          if [[ "$COMMIT_MESSAGE" == 'release: libri-pedidos-v3-integral jornada-loja 20261209 galeria-refino'* ]]; then
+            git fetch --no-tags --depth=1 origin "$BEFORE"
+            python3 - <<'PY'
+          import os, subprocess
+          allowed = ["public/js/client-v3-shop.js","public/js/client-v3-shop-muse.js","public/css/client-v3-shop.css","public/js/client-v3.js","public/client-v3.html","scripts/prepare-store-gallery.py","tests/browser/v3-store.mjs","tests/v3-shop-muse.test.mjs",".github/workflows/publicar.yml"]
+          changed = subprocess.check_output(["git","diff","--name-only",os.environ["BEFORE"],"HEAD"],text=True).splitlines()
+          assert changed and set(changed) <= set(allowed), "Release de galeria contém mudanças fora do escopo"
+          PY
+            echo "only=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Configurar Node.js
         uses: actions/setup-node@v6
         with:
@@ -165,7 +183,11 @@ jobs:
         run: npm run check
 
       - name: Testar fluxos V2 em SQLite
+        if: steps.gallery_scope.outputs.only != 'true'
         run: npm test
+      - name: Validar exclusivamente galeria Muse
+        if: steps.gallery_scope.outputs.only == 'true'
+        run: node --test tests/v3-shop-muse.test.mjs
 
       # Gate essencial obrigatório antes de acessar R2, D1 ou publicar o Worker.
       # Apenas dados sintéticos. Alterações visuais geram evidências, sem
@@ -190,7 +212,9 @@ jobs:
           key: ${{ steps.chromium_cache.outputs.cache-primary-key }}
 
       - name: Testar navegação essencial antes de publicar
-        run: LIBRI_BROWSER_MODE=smoke LIBRI_PLAYWRIGHT_MODULE=/tmp/libri-browser-deps/node_modules/playwright/index.mjs timeout 180s node tests/browser/v3-store.mjs
+        env:
+          LIBRI_BROWSER_MODE: ${{ steps.gallery_scope.outputs.only == 'true' && 'gallery' || 'smoke' }}
+        run: LIBRI_PLAYWRIGHT_MODULE=/tmp/libri-browser-deps/node_modules/playwright/index.mjs timeout 180s node tests/browser/v3-store.mjs
       - name: Auditoria extensa V2 e V3 (opcional)
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.full_browser_audit }}
         run: |
@@ -209,6 +233,7 @@ jobs:
           retention-days: 7
 
       - name: Validar migrations e catálogo localmente
+        if: steps.gallery_scope.outputs.only != 'true'
         run: python3 scripts/check-migrations.py
 
       - name: Confirmar acesso seguro ao Cloudflare

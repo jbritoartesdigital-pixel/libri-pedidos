@@ -163,7 +163,7 @@ async function checkout(p){
  assert.equal(await p.locator('#v3-unified-checkout button[type="submit"]').isDisabled(),true);await p.locator('#v3-theme-toggle').click();assert.equal(await p.locator('html').getAttribute('data-v3-theme'),'dark');assert.equal(await p.locator('#v3c-eventDate').inputValue(),day(65));assert.equal(await p.locator('#v3c-eventDate').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(36, 27, 30)');await p.locator('#v3-theme-toggle').click();
  assert.equal(new URL(p.url()).pathname,'/loja');
 }
-async function smoke(){
+async function smoke(galleryOnly=false){
  const manifest=JSON.parse(await readFile('public/images/store-gallery/manifest.json','utf8'));
  assert.equal(manifest.ids.length,21);
  for(const width of [390,1280]){
@@ -182,7 +182,7 @@ async function smoke(){
    await page.locator('.shop-collection-cover img').nth(2).waitFor();
    assert.deepEqual(await page.locator('.shop-collection-cover img').evaluateAll(imgs=>imgs.map(i=>i.getAttribute('src'))),['/images/libri-colecao-convites.webp','/images/libri-colecao-identidade.webp','/images/libri-colecao-retrospectiva.webp']);
    await page.evaluate(async()=>{for(const img of document.querySelectorAll('.shop-collection-cover img'))await img.decode();});
-   if(width===390){
+   if(width===390||galleryOnly){
     const first=page.locator('.shop-portfolio-card').first();
     const video=first.locator('video');
     assert.equal(await video.getAttribute('data-muse-src'),'/images/store-gallery/'+manifest.ids[0]+'.mp4');
@@ -192,9 +192,21 @@ async function smoke(){
     await video.evaluate(v=>{v.closest('.shop-portfolio-rail').scrollLeft=0;v.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});});
     await page.waitForFunction(()=>{const v=document.querySelector('.shop-portfolio-card video');return v&&v.currentTime>0&&!v.paused;});
     assert.equal(await video.evaluate(v=>v.muted&&v.loop),true);
+    await page.waitForFunction(()=>document.querySelector('.shop-portfolio-live.is-ready video')?.videoWidth>0);
+    const geometry=await video.evaluate(v=>({w:v.videoWidth,h:v.videoHeight,box:v.getBoundingClientRect().width/v.getBoundingClientRect().height}));
+    assert.ok(Math.abs(geometry.box-geometry.w/geometry.h)<.04,'Vídeo deve respeitar a orientação original');
+    assert.equal(await first.locator('a[target="_blank"]').count(),0);
+    await first.locator('.shop-muse-sound').click();
+    await page.waitForFunction(()=>!document.querySelector('.shop-portfolio-card video').muted);
+    await first.locator('.shop-muse-sound').click();
+    await page.locator('.shop-gallery-next').click();
+    await page.waitForFunction(()=>document.querySelector('.shop-muse-rail').scrollLeft>10);
+    await page.locator('.shop-gallery-prev').click();
+    await page.waitForFunction(()=>document.querySelector('.shop-muse-rail').scrollLeft<5);
     await page.locator('.shop-gallery-pause').click();
     await page.waitForFunction(()=>document.querySelector('.shop-portfolio-card video')?.paused);
-    await page.screenshot({path:'artifacts/v3-browser/smoke-home-390.png'});
+    await page.screenshot({path:'artifacts/v3-browser/smoke-gallery-'+width+'.png'});
+    if(galleryOnly)continue;
     await click(page,'shop-family','invitation');
     await page.locator('[data-shop-view="events"]').waitFor();
     assert.equal(await page.locator('.shop-event-card').count(),4);
@@ -238,7 +250,7 @@ async function smoke(){
  console.log('Chromium smoke: gallery, mobile/desktop, catalogue, upsell, checkout, paid/unpaid briefing; synthetic orders only.');
 }
 try{
- if(process.env.LIBRI_BROWSER_MODE==='smoke'){await smoke();}
+ if(['smoke','gallery'].includes(process.env.LIBRI_BROWSER_MODE)){await smoke(process.env.LIBRI_BROWSER_MODE==='gallery');}
  else{
  const commercial=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
  await commercial.addInitScript(()=>localStorage.setItem('libriPrivacyV1','deny'));
@@ -323,7 +335,7 @@ try{
   const g=await gc.newPage();await g.goto(origin+'/loja');await g.waitForFunction(count=>document.querySelectorAll('.shop-portfolio-card').length===count,galleryManifest.ids.length);assert.equal(await g.locator('.shop-portfolio-card a[href*="instagram.com"]').count(),0);
   for(const id of galleryManifest.ids){
    const base='/images/store-gallery/'+id;
-   const card=g.locator('.shop-portfolio-card').filter({has:g.locator('a[href="'+base+'.mp4"]')});
+   const card=g.locator('.shop-portfolio-card').filter({has:g.locator('video[data-muse-src="'+base+'.mp4"]')});
    await card.waitFor();
    assert.equal(await card.locator('video').getAttribute('data-muse-src'),base+'.mp4');
    assert.equal(await card.locator('video').getAttribute('poster'),null);

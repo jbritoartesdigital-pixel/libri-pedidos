@@ -16,10 +16,11 @@ test('a ativação é consultada no clique, não somente no carregamento inicial
   assert.match(terms,/await openBlackLibriBeforePayment\(/);
   assert.match(terms,/checkoutNow\(\)/);
 });
-test('simular passa pelo modal demonstrativo sem chamar o sorteio real',()=>{
+test('simular abre o briefing sem sorteio real',()=>{
   const terms=store.slice(store.indexOf('function renderTerms('),
     store.indexOf('function renderBriefingSimulation('));
-  assert.match(terms,/if \(state\.simulationMode\) \{[\s\S]*?await openBlackLibriDemo\(\{onContinue:/);
+  assert.match(terms,/if \(state\.simulationMode\) \{\s*state\.step = 11;/);
+  assert.doesNotMatch(terms,/openBlackLibriDemo/);
   assert.match(demo,/MODO DE TESTE • Sem participação real • Sem pagamento/);
   assert.doesNotMatch(demo,/\/api\/v2\/black-libri\/(?:reveal|preview|status)/);
   assert.doesNotMatch(demo,/fetch\(|localStorage|sessionStorage/);
@@ -33,8 +34,8 @@ test('admin oferece prévia independente sem cobrar nem reservar',()=>{
 test('client HTML aponta para o novo módulo em cache separado',()=>{
   const entry=readFileSync(new URL('../public/js/client-v2.js',import.meta.url),'utf8');
   assert.match(shell,/\/js\/client-v2\.js\?v=20261124-v119/);
-  assert.match(entry,/client-v2-store\.js\?v=20261124-v100/);
-  assert.match(store,/black-libri-demo\.js\?v=20261124-atelier-gift-v3/);
+  assert.match(entry,/client-v2-store\.js\?v=20261124-v101/);
+  assert.doesNotMatch(store,/openBlackLibriDemo/);
 });
 
 

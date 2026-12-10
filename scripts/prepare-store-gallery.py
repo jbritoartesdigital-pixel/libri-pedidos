@@ -135,8 +135,8 @@ def optimize_video(raw, name, dimensions, scratch):
         before = probe(src)
         subprocess.run(["ffmpeg","-hide_banner","-loglevel","error","-y","-i",str(src),
           "-map","0:v:0","-map","0:a?","-map_metadata","-1","-map_chapters","-1",
-          "-vf","scale=w='min(iw,1080)':h='min(ih,1080)':force_original_aspect_ratio=decrease:force_divisible_by=2",
-          "-c:v","libx264","-preset","fast","-crf","20","-pix_fmt","yuv420p","-threads","2",
+          "-vf","scale=w='min(iw,720)':h='min(ih,1280)':force_original_aspect_ratio=decrease:force_divisible_by=2",
+          "-c:v","libx264","-preset","fast","-crf","23","-pix_fmt","yuv420p","-threads","2",
           "-c:a","aac","-b:a","96k","-movflags","+faststart",str(out)],check=True,timeout=90)
         candidate, shape = sanitize(out.read_bytes(),name)
         after = probe(out)

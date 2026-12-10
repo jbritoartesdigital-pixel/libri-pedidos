@@ -752,9 +752,4 @@ html .shop-checkout-editorial .shop-nav-back{display:inline-flex;width:auto;min-
 html body:has(.shop-checkout-editorial) .v3-header-shell{width:100%!important;max-width:none!important;margin:0!important;flex:0 0 auto;overflow:visible!important;border-radius:0;box-sizing:border-box}
 html body:has(.shop-checkout-editorial) .v3-header-shell .v3-topbar{width:min(1120px,100%)!important;max-width:100%;min-height:64px;margin:0 auto!important;padding:8px 24px!important;box-sizing:border-box;overflow:visible!important}
 html body:has(.shop-checkout-editorial) .v3-header-shell .v3-brand{min-width:0}
-html .shop-checkout-editorial .v3-coupon-disclosure{padding:12px;border:1px solid var(--shop-line);border-radius:9px;margin-top:12px}
-html .shop-checkout-editorial .shop-coupon-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end;margin-top:8px}
-html .shop-checkout-editorial .shop-coupon-row .shop-checkout-field{margin:0}
-html .shop-checkout-editorial .shop-coupon-row .v3-at-input{margin:0}
-html .shop-checkout-editorial .shop-coupon-row .v3-btn{min-height:46px;width:auto;white-space:nowrap}
 @media(max-width:700px){html body:has(.shop-checkout-editorial) .v3-header-shell .v3-topbar{padding:7px 12px!important;min-height:54px}}

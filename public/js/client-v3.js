@@ -6,7 +6,7 @@ import {mountStorePrivacy} from './store-privacy.js';
 import {pendingV3CheckoutKey,mountV3PaymentRecovery} from './client-v3-payment-recovery.js?v=79';
 import { mountV3Checkout } from './client-v3-checkout.js?v=106';
 import {commercialEntryCode, commercialEventAllowed, storeEventAllowed} from './client-v3-commercial-entry.js?v=3';
-import {shopHome,shopEvents,shopCatalogue,shopDetail,shopHeading,shopCartCover,shopBrowse,mountShopTestimonials,shopPortfolio,mountShopPortfolio} from './client-v3-shop.js?v=30';
+import {shopHome,shopEvents,shopCatalogue,shopDetail,shopHeading,shopCartCover,shopBrowse,mountShopTestimonials,shopPortfolio,mountShopPortfolio} from './client-v3-shop.js?v=31';
 // Loja integrada: catálogo, cotações e checkout validados no servidor.
 const root = document.getElementById('v3-app');
 const modalRoot = document.getElementById('v3-modal');
@@ -744,12 +744,12 @@ async function openCart(){
 }
 
 const shopFormatOrder=['premium','interactive_essential','interactive_gif','interactive_animated','cinematic_interactive','cinematic_video','infinite','book'];
-const shopStartingCents=code=>Math.min(...(getProduct(code)?.variants||[]).map(v=>Number(v.priceCents)));
+const shopStartingCents=code=>{const prices=(getProduct(code)?.variants||[]).map(v=>Number(v.priceCents)).filter(v=>Number.isFinite(v)&&v>0);return prices.length?Math.min(...prices):0;};
 const shopPriceOrder=(a,b)=>shopStartingCents(b)-shopStartingCents(a);
 function shopItems(){
  if(shopFamily==='invitation')return Object.keys(PRODUCTS).sort(shopPriceOrder).filter(code=>getProduct(code)?.variants.length&&shopEventAllowed(code,activeShopEvent())).map(code=>{const p=getProduct(code),prices=p.variants.map(x=>Number(x.priceCents));return {code,name:PRODUCTS[code].title,description:formatShort[code]||PRODUCTS[code].description,price:prices.length>1?startingPrice(prices):money(prices[0]),available:true};});
- if(shopFamily==='identity')return ateliePackages.map(x=>({code:x.code,coverCode:'atelie_'+x.code,name:x.name,description:eventAtelieCopy(x.shortDescription),price:x.purchaseAvailable?money(x.priceCents):'Consultar disponibilidade',available:!!x.purchaseAvailable,source:x}));
- return retrosPackages.map(x=>({code:x.code,coverCode:x.productCode,name:x.name,description:'Até '+Number(x.maxPhotos)+' fotos e '+Number(x.maxVideos)+' vídeos.',price:x.previewAvailable?money(x.previewPriceCents):'Consultar disponibilidade',available:!!x.previewAvailable,source:x}));
+ if(shopFamily==='identity')return ateliePackages.slice().sort((a,b)=>(b.purchaseAvailable?Number(b.priceCents)||0:0)-(a.purchaseAvailable?Number(a.priceCents)||0:0)).map(x=>({code:x.code,coverCode:'atelie_'+x.code,name:x.name,description:eventAtelieCopy(x.shortDescription),price:x.purchaseAvailable?money(x.priceCents):'Consultar disponibilidade',available:!!x.purchaseAvailable,source:x}));
+ return retrosPackages.slice().sort((a,b)=>(b.previewAvailable?Number(b.previewPriceCents)||0:0)-(a.previewAvailable?Number(a.previewPriceCents)||0:0)).map(x=>({code:x.code,coverCode:x.productCode,name:x.name,description:'Até '+Number(x.maxPhotos)+' fotos e '+Number(x.maxVideos)+' vídeos.',price:x.previewAvailable?money(x.previewPriceCents):'Consultar disponibilidade',available:!!x.previewAvailable,source:x}));
 }
 function shopBag(){const bag=document.getElementById('shop-bag'),count=document.getElementById('shop-bag-count');if(count)count.textContent=String(state.cartItems.length);if(bag)bag.setAttribute('aria-label','Sacola, '+state.cartItems.length+' serviço(s)');}
 function setShopMode(on){if(on)document.documentElement.dataset.libriShop='on';else delete document.documentElement.dataset.libriShop;shopBag();}
@@ -771,15 +771,6 @@ async function loadShopArt(revision){
    img.onload=()=>{if(node.isConnected&&revision===shopRenderRevision){const cap=document.createElement('span');cap.className='shop-art-label';cap.textContent=realCover?'Criação Libri':'Exemplo de formato';node.replaceChildren(img,cap);}};
    img.onerror=()=>{if(realCover&&demo?.preview&&demo.preview!==src){realCover=false;img.alt='Modelo demonstrativo · '+demo.title;img.src=demo.preview;}};
    img.src=src;
- }
- for(const node of root.querySelectorAll('[data-shop-card-example]')){
-   const event=node.dataset.shopExampleEvent||activeShopEvent()||'birthday',format=node.dataset.shopCardExample,group=groups.get(event)||[];
-   const real=group.find(x=>x.productCode===format&&(/^https:\/\//i.test(x.externalUrl||'')||/^\/api\/v2\/gallery\/\d+\/media$/.test(x.mediaPath||'')||galleryThumbnail(x)));
-   const demo=shopDemos(event,format)[0];
-   const url=real?(/^https:\/\//i.test(real.externalUrl||'')?real.externalUrl:/^\/api\/v2\/gallery\/\d+\/media$/.test(real.mediaPath||'')?real.mediaPath:galleryThumbnail(real)):demo?.url;
-   if(!url)continue;
-   const video=real&&real.mediaType==='video'&&/^\/api\/v2\/gallery\/\d+\/media$/.test(real.mediaPath||'')?real.mediaPath:!real&&demo?.video?demo.video:'';
-   node.innerHTML=(video?'<button type="button" class="shop-example-play" data-action="shop-play-example" data-value="'+clean(video)+'">▷ Ver prévia</button>':'<a href="'+clean(url)+'" target="_blank" rel="noopener noreferrer">Ver prévia <span aria-hidden="true">↗</span></a>');node.hidden=false;
  }
  for(const node of root.querySelectorAll('[data-shop-examples]')){
    const format=node.dataset.shopExamples,event=activeShopEvent(),samples=items.filter(x=>x.productCode===format),demos=shopDemos(event,format);

@@ -55,7 +55,7 @@ function validateItems(items) {
   });
 }
 
-export async function quoteV3Cart(db, cart={}, {includeSnapshots=false,requireSale=false,customerId=null,attachedBlackClaim=null,excludeCouponOrderId=null,manualDiscountCents=0}={}) {
+export async function quoteV3Cart(db, cart={}, {includeSnapshots=false,requireSale=false,customerId=null,attachedBlackClaim=null,excludeCouponOrderId=null,manualDiscountCents=0,allowZeroPreview=false}={}) {
   if(!cart||typeof cart!=='object'||Array.isArray(cart))
     throw new V3CartValidationError('Carrinho inválido.');
   if(!Number.isSafeInteger(manualDiscountCents)||manualDiscountCents<0)throw new V3CartValidationError('Desconto manual inválido.');
@@ -120,7 +120,7 @@ export async function quoteV3Cart(db, cart={}, {includeSnapshots=false,requireSa
   const black=await v3BlackCandidate(db,claim,invite);
   const campaign=await activeV3CombinedCampaign(db);
   const discount=calculateV3CombinedDiscount(quotes,campaign||undefined);
-  const coupon=await quoteV3Coupon(db,couponCode,quotes,eventType,new Date(),customerId,excludeCouponOrderId);
+  const coupon=await quoteV3Coupon(db,couponCode,quotes,eventType,new Date(),customerId,excludeCouponOrderId,{allowZeroPreview});
   const bestExisting=discount.selectedDiscount==='combined'?discount.combinedDiscountCents:quotes.reduce((n,l)=>n+l.discountCents,0);
   const gross=quotes.reduce((n,l)=>n+l.grossCents,0);
   if(manualDiscountCents>0&&manualDiscountCents>=gross)throw new V3CartValidationError('O desconto manual precisa ser menor que o valor do pedido.');

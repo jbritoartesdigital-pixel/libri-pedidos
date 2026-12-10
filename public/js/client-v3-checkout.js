@@ -62,7 +62,7 @@ export function mountV3Checkout(root,{items,eventType,eventSubtype='',eventDate=
       '</section>'+(editorial?'</div><div class="shop-checkout-column shop-checkout-order">':'')+'<section class="v3-checkout-block" data-checkout-stage="pagamento"><h2><span class="v97-step-no">03</span> Pagamento e resumo</h2><label for="v3c-payment">Forma de pagamento</label><select class="v3-at-input" id="v3c-payment" name="paymentMethod"><option value="pix" '+(form.paymentMethod==='pix'?'selected':'')+'>Pix integral</option><option value="card" '+(form.paymentMethod==='card'?'selected':'')+'>Cartão integral</option></select>'+'<details id="v3-coupon-details" class="v3-coupon-disclosure" '+(couponOpen||form.couponCode?'open':'')+'><summary>Tenho um cupom de desconto</summary>'+field('couponCode','Código do cupom','text',false,80)+'<button type="button" class="v3-btn v3-btn-secondary" data-v3-checkout="coupon">Aplicar</button></details>'+summary()+
       '</section><section class="v3-checkout-block" data-checkout-stage="revisao"><h2><span class="v97-step-no">04</span> Condições da contratação</h2>'+termRows.map(t=>'<div class="v3-term-row"><details><summary>'+esc(labels[t.family]||'Condições gerais')+'</summary><p style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(t.body)+'</p></details><label><input type="checkbox" data-v3-term value="'+esc(t.family)+'" '+(accepted.has(t.family)?'checked':'')+' required> Li e aceito estas condições.</label></div>').join('')+
       '</section>'+(editorial?'</div>':'')+'</fieldset><div class="v3-action-row'+(editorial?' shop-checkout-action':'')+'">'+
-      '<button type="'+(attempt?'button':'submit')+'" '+(attempt?'data-v3-checkout="retry"':'')+' class="v3-btn v3-btn-primary" '+(!enabled||busy||!quote||!terms||(!attempt&&!options.length&&!(urgentQuote&&urgentAccepted))?'disabled':'')+'>'+(busy?'Conferindo…':attempt?'Retomar a mesma tentativa':urgentQuote&&urgentAccepted?'Registrar encaixe e consultar pelo WhatsApp':simulationMode?'Concluir simulação':'Confirmar e pagar')+'</button></div></form></section>';
+      '<button type="'+(attempt?'button':'submit')+'" '+(attempt?'data-v3-checkout="retry"':'')+' class="v3-btn v3-btn-primary" '+(!enabled||busy||!quote||!terms||(!attempt&&!options.length&&!(urgentQuote&&urgentAccepted))?'disabled':'')+'>'+(busy?'Conferindo…':attempt?'Retomar a mesma tentativa':urgentQuote&&urgentAccepted?'Registrar encaixe e consultar pelo WhatsApp':simulationMode?'Simular pagamento aprovado':'Confirmar e pagar')+'</button></div></form></section>';
     const scroll=root.querySelector('#v3-unified-checkout>fieldset');if(scroll)scroll.scrollTop=priorScroll;
     root.setAttribute('aria-busy',String(busy));
   }
@@ -70,7 +70,7 @@ export function mountV3Checkout(root,{items,eventType,eventSubtype='',eventDate=
     if(busy||attempt)return;
     readForm();const hadUrgency=!!urgentQuote;busy=true;error='';render();
     try{
-      const selection={...cart,paymentMethod:form.paymentMethod,couponCode:form.couponCode,...blackSelection()};
+      const selection={...cart,paymentMethod:form.paymentMethod,couponCode:form.couponCode,...(simulationMode?{simulationPreview:true}:{}),...blackSelection()};
       const [p,t]=await Promise.all([request('/api/v3/cart/quote',selection),request('/api/v3/cart/terms',selection)]);
       quote=p.quote;
       const next=t.terms;
@@ -95,8 +95,9 @@ export function mountV3Checkout(root,{items,eventType,eventSubtype='',eventDate=
       readForm();
       if(!quote||!terms||(!form.deliveryWindow&&!(urgentQuote&&urgentAccepted))||!accepted.has('general')||terms.services.some(x=>!accepted.has(x.family))){error='Confira a agenda e aceite todas as condições.';render();return;}
       if(simulationMode){
-        const complete=(gift='')=>{detach();root.innerHTML='<section class="v3-panel" role="status"><span class="v3-eyebrow">Modo de teste</span><h1 class="v3-title">Simulação concluída!</h1><p>Você conferiu a contratação sem criar pedido, cobrança ou reserva real.</p>'+(gift?'<p class="v3-notice"><strong>Presente simulado:</strong> '+esc(gift)+'</p>':'')+summary()+'<div class="v3-action-row"><a class="v3-btn v3-btn-primary" href="/loja?simular=1">Simular novamente</a><a class="v3-btn v3-btn-secondary" href="/loja">Sair do teste</a></div></section>';root.setAttribute('aria-busy','false');};
-        if(hasInvite){checkingBlack=true;try{const {openBlackLibriDemo}=await import('./black-libri-demo.js?v=102');await openBlackLibriDemo({onContinue:complete,continueLabel:'Concluir simulação',hasSaveDate:cart.items.some(i=>i.addonCodes?.some(c=>/^save_/.test(c)))});}catch(e){error=e.message;render();}finally{checkingBlack=false;}}else complete();
+        if(urgentQuote&&urgentAccepted){error='Para simular um pagamento confirmado, escolha uma data com entrega normal disponível. O encaixe ainda dependeria de aprovação.';render();return;}
+        try{const {beginCustomerSimulation}=await import('./client-v3-customer-simulation.js?v=1');beginCustomerSimulation({quote,eventType,form,window:form.deliveryWindow});detach();}
+        catch(e){error=e.message||'Não foi possível iniciar a simulação.';render();}
         return;
       }
       try{

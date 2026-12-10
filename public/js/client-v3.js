@@ -4,9 +4,9 @@ import {shopDeliveryHtml,bindShopDelivery} from './client-v3-shop-delivery.js?v=
 import {trackStoreStage,setJourneyName} from './store-funnel.js';
 import {mountStorePrivacy} from './store-privacy.js';
 import {pendingV3CheckoutKey,mountV3PaymentRecovery} from './client-v3-payment-recovery.js?v=79';
-import { mountV3Checkout } from './client-v3-checkout.js?v=111';
+import { mountV3Checkout } from './client-v3-checkout.js?v=113';
 import {commercialEntryCode, commercialEventAllowed, storeEventAllowed} from './client-v3-commercial-entry.js?v=3';
-import {shopHome,shopEvents,shopCatalogue,shopDetail,shopHeading,shopCartCover,shopBrowse,mountShopTestimonials,shopPortfolio,mountShopPortfolio,approvedCover} from './client-v3-shop.js?v=41';
+import {shopHome,shopEvents,shopCatalogue,shopDetail,shopHeading,shopCartCover,shopBrowse,mountShopTestimonials,shopPortfolio,mountShopPortfolio,approvedCover} from './client-v3-shop.js?v=42';
 import {SHOP_UPSELL_COPY,rankShopUpsells,firstShopUpsell,shopUpsellPrice} from './client-v3-shop-upsell.js?v=1';
 import {INVITATION_INCLUDES} from './client-v3-shop-includes.js?v=1';
 import {sceneRecommendation,storefrontStage} from './client-v3-shop-compare.js?v=1';
@@ -662,7 +662,8 @@ function cartInvitationAddons(item,i){
  return invitationAddonGroups(item).map(([group,name,description])=>{
  const options=catalog.addons.filter(a=>a.group===group),selected=options.find(a=>(item.addonCodes||[]).includes(a.code));
  const title=({confirmation:'Confirmação personalizada',filter:'Filtro personalizado',moments:'Álbum da festa'})[group]||name;
- return '<article class="shop-addon-product"><img class="shop-addon-art" src="/images/store-covers/adicionais/'+clean(group)+'.webp" alt="'+clean(title)+'" loading="eager" decoding="async"><div class="shop-addon-product-copy"><h2>'+clean(title)+'</h2><p>'+clean(description)+'</p>'+(group==='moments'&&(item.addonCodes||[]).some(c=>groupCode(c)==='filter')?'<small>Ao escolher o álbum, o filtro individual será substituído.</small>':'')+'<div class="shop-addon-choices">'+options.map(a=>'<label><input type="checkbox" data-cart-addon-index="'+i+'" data-cart-addon-group="'+clean(group)+'" value="'+clean(a.code)+'" '+(selected?.code===a.code?'checked':'')+'><span>'+clean(options.length===1?'Adicionar':addonOptionLabel(group,a))+'</span><b>'+money(a.priceCents)+'</b></label>').join('')+'</div></div></article>';
+ const compactDescription=({save_the_date:'Avise a data com antecedência.',reminder:'Relembre os convidados.',confirmation:'Organize as confirmações de presença.',filter:'Registros com a identidade da festa.',moments:'Reúna as fotos dos convidados.'})[group]||description;
+ return '<article class="shop-addon-product" data-option-count="'+options.length+'"><img class="shop-addon-art" src="/images/store-covers/adicionais/'+clean(group)+'.webp" alt="'+clean(title)+'" loading="eager" decoding="async"><div class="shop-addon-product-copy"><h2>'+clean(title)+'</h2><p>'+clean(compactDescription)+'</p>'+(group==='moments'&&(item.addonCodes||[]).some(c=>groupCode(c)==='filter')?'<small>Ao escolher o álbum, o filtro individual será substituído.</small>':'')+'<div class="shop-addon-choices">'+options.map(a=>'<label><input type="checkbox" data-cart-addon-index="'+i+'" data-cart-addon-group="'+clean(group)+'" value="'+clean(a.code)+'" '+(selected?.code===a.code?'checked':'')+'><span>'+clean(options.length===1?'Adicionar':addonOptionLabel(group,a))+'</span><b>'+money(a.priceCents)+'</b></label>').join('')+'</div></div></article>';
  }).join('');
 }
 function cartSelectedExtras(item,i){
@@ -681,22 +682,51 @@ function renderShopAddons({resetScroll=false}={}){
  const name=cartQuote?.items?.find(x=>x.productCode===item.productCode)?.productName||getProduct(item.productCode)?.name||'Personalize seu pacote';
  return (state.cartItems.length>1?'<h2 class="shop-addons-family">'+clean(name)+'</h2>':'')+(products?'<div class="shop-addons-grid">'+products+'</div>':'')+extras;
  }).join('');
- root.innerHTML='<section class="shop-shell shop-addons-page" data-shop-view="addons"><button type="button" class="shop-nav-back" data-action="shop-addons-back">← Voltar à sacola</button>'+shopHeading('','Personalize sua experiência','Escolha somente os adicionais que desejar. Todos são opcionais.')+blocks+'<div class="shop-addons-footer"><div class="v3-total"><strong>Total no Pix</strong><b>'+money(cartQuote.totalCents)+'</b></div>'+(cartError?'<p role="alert" class="shop-error">'+clean(cartError)+'</p>':'')+'<button type="button" class="shop-primary" data-action="shop-addons-continue">Continuar pedido</button></div></section>';
- root.setAttribute('aria-busy','false');shopBag();markShopHistory('addons');
- root.querySelectorAll('[data-cart-addon-index]').forEach(el=>el.addEventListener('change',()=>{if(cartAddonBusy)return;void changeCartAddon(Number(el.dataset.cartAddonIndex),el.dataset.cartAddonGroup,el.checked?el.value:'');}));
+ root.innerHTML='<section class="shop-shell shop-addons-page" data-shop-view="addons"><button type="button" class="shop-nav-back" data-action="shop-addons-back">← Voltar à sacola</button>'+shopHeading('','Personalize sua experiência','Escolha somente os adicionais que desejar. Todos são opcionais.')+blocks+'<div class="shop-addons-footer"><div class="v3-total"><strong>Total no Pix</strong><b>'+money(cartQuote.totalCents)+'</b></div>'+(cartError?'<p role="alert" class="shop-error">'+clean(cartError)+'</p>':'')+'<button type="button" class="shop-primary" data-action="shop-addons-continue" '+(cartAddonBusy?'disabled':'')+'>'+(cartAddonBusy?'Atualizando valores…':'Continuar pedido')+'</button></div></section>';
+ root.setAttribute('aria-busy',String(cartAddonBusy));shopBag();markShopHistory('addons');
+ root.querySelectorAll('[data-cart-addon-index]').forEach(el=>el.addEventListener('change',()=>{void changeCartAddon(Number(el.dataset.cartAddonIndex),el.dataset.cartAddonGroup,el.checked?el.value:'');}));
  window.scrollTo({top:scroll,behavior:'instant'});
 }
-let cartAddonBusy=false;
+let cartAddonBusy=false,addonTimer=null,addonWriter=null,addonDraft=null,addonBase=null,addonRevision=0;
 let cartClosedDetails=new Set();
 function rememberCartDetails(){cartClosedDetails=new Set([...root.querySelectorAll('details[data-cart-group]:not([open])')].map(el=>el.dataset.cartGroup));}
+function queueAddonQuote(next){
+ if(!addonBase)addonBase=state.cartItems;
+ addonDraft=next;addonRevision++;cartAddonBusy=true;cartError='';
+ state.cartItems=next;renderShopAddons();
+ clearTimeout(addonTimer);addonTimer=setTimeout(()=>{void flushAddonQuote();},120);
+}
+async function flushAddonQuote(){
+ if(addonWriter)return addonWriter;
+ addonWriter=(async()=>{
+ while(addonDraft){
+ const next=addonDraft,revision=addonRevision,event=state.eventType;
+ try{
+ const result=await request('/api/v3/cart/quote',{eventType:event,paymentMethod:'pix',items:next});
+ if(state.step!=='cart'||!onShopAddons()||state.eventType!==event||state.cartItems!==addonDraft){addonDraft=null;addonBase=null;cartAddonBusy=false;return;}
+ if(revision!==addonRevision){addonBase=next;cartQuote=result.quote;continue;}
+ state.cartItems=next;cartQuote=result.quote;cartError='';save();
+ }catch(e){
+ if(revision!==addonRevision)continue;
+ if(onShopAddons()&&state.cartItems===addonDraft){state.cartItems=addonBase;cartError=e.message||'Não foi possível atualizar os adicionais.';save();}
+ }
+ addonDraft=null;addonBase=null;cartAddonBusy=false;if(onShopAddons())renderShopAddons();
+ }
+ })();
+ try{await addonWriter;}finally{addonWriter=null;}
+}
 async function changeCartAddon(index,group,code){
- if(cartAddonBusy)return;
+ const inAddons=onShopAddons();if(cartAddonBusy&&!inAddons)return;
  const item=state.cartItems[index];if(!item||!PRODUCTS[item.productCode]||code&&!catalog.addons.some(a=>a.code===code&&a.group===group)||group==='confirmation'&&!INTERACTIVE.has(item.productCode))return;
  let addonCodes=(item.addonCodes||[]).filter(c=>groupCode(c)!==group);
  if(code)addonCodes.push(code);
  if(group==='moments'&&code)addonCodes=addonCodes.filter(c=>groupCode(c)!=='filter');
- const inAddons=onShopAddons();const next=state.cartItems.map((x,i)=>{if(i!==index)return x;const item={...x,addonCodes};return {...item,comboCode:shopUpsellCombo(item)};});
- const original=state.cartItems;cartAddonBusy=true;root.querySelectorAll('[data-cart-addon-index]').forEach(el=>el.disabled=true);try{const result=await request('/api/v3/cart/quote',{eventType:state.eventType,paymentMethod:'pix',items:next});if(state.step!=='cart'||state.cartItems!==original||inAddons!==onShopAddons())return;const scroll=window.scrollY;rememberCartDetails();cartOpenDetails=new Set(Array.from(root.querySelectorAll('details[data-cart-group][open]'),el=>el.dataset.cartGroup));state.cartItems=next;cartQuote=result.quote;cartError='';save();modalClose();if(inAddons)renderShopAddons();else renderCart();window.scrollTo({top:scroll,behavior:'instant'});}catch(e){if(inAddons!==onShopAddons())return;cartError=e.message;if(inAddons)renderShopAddons();else renderCart();}finally{cartAddonBusy=false;root.querySelectorAll('[data-cart-addon-index]').forEach(el=>el.disabled=false);}
+ const next=state.cartItems.map((x,i)=>{if(i!==index)return x;const item={...x,addonCodes};return {...item,comboCode:shopUpsellCombo(item)};});
+ if(inAddons){queueAddonQuote(next);return;}
+ const original=state.cartItems;cartAddonBusy=true;root.querySelectorAll('[data-cart-addon-index]').forEach(el=>el.disabled=true);
+ try{const result=await request('/api/v3/cart/quote',{eventType:state.eventType,paymentMethod:'pix',items:next});if(state.step!=='cart'||state.cartItems!==original||onShopAddons())return;const scroll=window.scrollY;rememberCartDetails();cartOpenDetails=new Set(Array.from(root.querySelectorAll('details[data-cart-group][open]'),el=>el.dataset.cartGroup));state.cartItems=next;cartQuote=result.quote;cartError='';save();modalClose();renderCart();window.scrollTo({top:scroll,behavior:'instant'});}
+ catch(e){if(!onShopAddons()){cartError=e.message;renderCart();}}
+ finally{cartAddonBusy=false;root.querySelectorAll('[data-cart-addon-index]').forEach(el=>el.disabled=false);}
 }
 let shopCartOffer=null,shopSuggestionBatch=null;
 function reviewShopUpsell(){state.shopUpsellReviewed=true;save();}
@@ -712,7 +742,7 @@ function renderShopUpsell(batch){
  const src=choice.kind==='addon'?'/images/store-covers/adicionais/'+choice.key+'.webp':approvedCover(activeShopEvent(),choice.productCode,choice.family||'invitation');
  const family=choice.kind==='family',gain=price.discountGain,amount=price.delta<0?'Economize '+money(-price.delta):price.delta===0?'Sem acréscimo':'+ '+money(price.delta);
  const heading=gain>0?'UMA CONDIÇÃO ESPECIAL PARA VOCÊ':'UMA OPORTUNIDADE ESPECIAL PARA VOCÊ';
- const original=choice.key==='upgrade'?'Continuar com meu convite original':'Continuar com minha escolha';
+ const original=choice.key==='upgrade'?'Manter meu convite original':choice.kind==='family'?'Continuar sem este serviço':'Continuar sem este adicional';
  modalRoot.innerHTML='<div class="v3-modal-card shop-upsell shop-commercial-offer" role="dialog" aria-modal="true" aria-labelledby="shop-upsell-title" tabindex="-1" data-offer-kind="'+clean(choice.key)+'"><span class="shop-offer-kicker">'+heading+'</span><h2 id="shop-upsell-title">'+clean(copy[0])+'</h2>'+(src?'<img class="shop-offer-image" src="'+clean(src)+'" alt="'+clean(choice.name)+'" decoding="async">':'')+'<p>'+clean(copy[1])+'</p>'+(choice.replacesFilter?'<p class="shop-offer-note">Seu filtro já escolhido será substituído pelo álbum com filtro. Você paga apenas a diferença calculada na sacola.</p>':'')+'<div class="shop-offer-pricing"><small>'+(family?'Pacotes a partir de':'Complete sua experiência por')+'</small>'+(gain>0&&price.regularDelta>0?'<s>'+money(price.regularDelta)+'</s>':'')+'<strong>'+amount+'</strong>'+(gain>0?'<span>Economize '+money(gain)+' a mais nesta contratação.</span>':'')+'<small>Total '+(family?'a partir de ':'')+'no Pix: '+money(price.total)+'</small></div><div class="shop-offer-actions"><button class="v3-btn v3-btn-primary" type="button" data-action="shop-suggestions-apply">'+clean(copy[2])+'</button><button class="v3-btn v3-btn-secondary" type="button" data-action="shop-suggestions-skip">'+original+'</button></div></div>';
  modalRoot.hidden=false;const dialog=modalRoot.querySelector('[role="dialog"]');dialog.querySelector('img')?.addEventListener('error',e=>e.currentTarget.remove(),{once:true});dialog.focus({preventScroll:true});
 }

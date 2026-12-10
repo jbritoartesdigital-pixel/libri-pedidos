@@ -1,6 +1,6 @@
 // The manual link is a checkout for an existing order, not a new order or revision UI.
 import {SHOP_UPSELL_COPY} from './client-v3-shop-upsell.js?v=1';
-import {approvedCover} from './client-v3-shop.js?v=41';
+import {approvedCover} from './client-v3-shop.js?v=42';
 import {openBlackLibriBeforePayment} from './client-v2-black-libri.js?v=109';
 const esc=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 const money=v=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(Number(v||0)/100);
@@ -17,6 +17,7 @@ export async function startV3ManualCheckout(root,{token,api}){
  const endpoint='/api/v2/customer-area/'+encodeURIComponent(token)+'/v3/manual-checkout';
  const c=await api(endpoint+'/catalog');
  let quote=c.quote,extrasOpen=true,busy=false,error='',terms=false,black=null,suggestionSeen=false;
+ let quoting=false,quoteTimer=null,quoteWriter=null,quoteRevision=0;
  const chosen=new Map(),quantities=new Map();let invitationVariant=c.invitationVariant,savedVariant=c.invitationVariant,identityVariant=null,savedIdentity=null,activeTerms=c.terms;let savedChosen=new Map(),savedQuantities=new Map(),couponCode=c.couponCode||'',savedCoupon=couponCode;
  const selection=()=>({revisionVersion:c.revisionVersion,couponCode,...(invitationVariant?{invitationVariant}:{}),...(identityVariant?{identityVariant,identityTermsVersion:activeTerms.services.find(t=>t.family==='identidade_visual')?.version}:{}),addonCodes:[...chosen.values()].filter(Boolean),extras:[...quantities].filter(([,q])=>q>0).map(([code,quantity])=>({code,quantity}))});
  const request=(action,data={})=>api(endpoint+'/'+action,{method:'POST',body:JSON.stringify(data)});
@@ -78,18 +79,37 @@ export async function startV3ManualCheckout(root,{token,api}){
  (hasExtras&&!black?'<section class="studio-manual-addons"><button type="button" data-manual-action="extras" aria-expanded="'+extrasOpen+'" aria-controls="manualOptionalAddons" class="studio-manual-addons-toggle private-addons-launch" '+(busy?'disabled':'')+'><span><strong>Adicionais opcionais</strong><small>Personalize sua celebração</small></span><b>'+(extrasOpen?'Recolher':'Ver opções ›')+'</b></button><div id="manualOptionalAddons" '+(extrasOpen?'':'hidden')+'>'+(extrasOpen?extrasHtml():'')+'</div></section>':'')+
  '<section class="private-coupon"><strong>Tem um cupom de desconto?</strong>'+(c.couponCode||black?'<p>'+(couponCode?'Cupom: '+esc(couponCode):'Condição promocional preservada')+'</p>':'<div class="private-coupon-row"><input type="text" aria-label="Código do cupom" data-manual-coupon maxlength="40" placeholder="Digite seu cupom" value="'+esc(couponCode)+'" '+(busy?'disabled':'')+'><button type="button" data-manual-action="coupon" '+(busy?'disabled':'')+'>Aplicar</button></div>')+(quote.couponComparison?'<small role="status">'+(quote.couponComparison.applied?'Cupom aplicado ao total.':'A melhor condição de desconto foi mantida.')+'</small>':'')+'</section>'+
  '</div><div class="manual-terms-fixed"><details class="manual-terms"><summary>Termos da contratação</summary><div>'+esc(activeTerms.general.body)+'</div>'+activeTerms.services.map(t=>'<div>'+esc(t.body)+'</div>').join('')+'</details><label class="manual-terms-check"><input type="checkbox" data-manual-terms '+(terms?'checked ':'')+(busy?'disabled':'')+'> Li e aceito os termos da contratação.</label></div>'+
- '<footer class="manual-footer"><div class="manual-total"><div><strong>'+(c.paymentMethod==='pix'?'Total no Pix':'Total no cartão')+'</strong>'+(quote.discountCents?'<small>Desconto: − '+money(quote.discountCents)+'</small>':'')+(quote.blackLibri?'<small>Black Libri: '+esc(quote.blackLibri.label)+'</small>':'')+'</div><b>'+money(quote.totalCents)+'</b></div>'+
+ '<footer class="manual-footer">'+(quoting?'<p class="manual-quote-status" role="status">Atualizando valores…</p>':'')+'<div class="manual-total"><div><strong>'+(c.paymentMethod==='pix'?'Total no Pix':'Total no cartão')+'</strong>'+(quote.discountCents?'<small>Desconto: − '+money(quote.discountCents)+'</small>':'')+(quote.blackLibri?'<small>Black Libri: '+esc(quote.blackLibri.label)+'</small>':'')+'</div><b>'+money(quote.totalCents)+'</b></div>'+
  (quote.depositPercent===50?'<div class="manual-payment-split"><span>Entrada: <b>'+money(quote.depositCents)+'</b></span><span>Saldo: '+money(quote.balanceCents)+'</span></div>':'')+
- '<button class="manual-primary" type="button" data-manual-action="pay" '+(busy?'disabled':'')+'>'+(busy?'Conferindo…':quote.depositPercent===50?'Pagar entrada':'Continuar para pagamento')+'</button></footer></section>';
- root.setAttribute('aria-busy',String(busy));
+ '<button class="manual-primary" type="button" data-manual-action="pay" '+(busy||quoting?'disabled':'')+'>'+(busy||quoting?'Conferindo…':quote.depositPercent===50?'Pagar entrada':'Continuar para pagamento')+'</button></footer></section>';
+ root.setAttribute('aria-busy',String(busy||quoting));
  }
- async function refresh(){
+ function redrawQuote(){
+ const y=root.querySelector('.manual-scroll')?.scrollTop||0;render();const el=root.querySelector('.manual-scroll');if(el)el.scrollTop=y;
+ }
+ function refresh(){
  if(busy)return;
- const y=root.querySelector('.manual-scroll')?.scrollTop||0;busy=true;error='';
- root.setAttribute('aria-busy','true');root.querySelectorAll('input,button').forEach(el=>{el.disabled=true;});
- try{const result=await request('quote',selection());quote=result.quote;if(result.terms&&JSON.stringify(result.terms)!==JSON.stringify(activeTerms)){activeTerms=result.terms;terms=false;}savedIdentity=identityVariant;savedChosen=new Map(chosen);savedQuantities=new Map(quantities);savedVariant=invitationVariant;savedCoupon=couponCode;}
- catch(e){error=e.message||'Não foi possível conferir a alteração.';couponCode=savedCoupon;invitationVariant=savedVariant;identityVariant=savedIdentity;chosen.clear();for(const [k,v] of savedChosen)chosen.set(k,v);quantities.clear();for(const [k,v] of savedQuantities)quantities.set(k,v);}
- finally{busy=false;render();const el=root.querySelector('.manual-scroll');if(el)el.scrollTop=y;}
+ quoteRevision++;quoting=true;error='';redrawQuote();
+ clearTimeout(quoteTimer);quoteTimer=setTimeout(()=>{void flushQuote();},120);
+ }
+ async function flushQuote(){
+ if(quoteWriter)return quoteWriter;
+ quoteWriter=(async()=>{
+ while(quoting){
+ const revision=quoteRevision, payload=selection(),snapshot={identity:identityVariant,variant:invitationVariant,chosen:new Map(chosen),quantities:new Map(quantities),coupon:couponCode};
+ try{
+ const result=await request('quote',payload);
+ if(result.terms&&JSON.stringify(result.terms)!==JSON.stringify(activeTerms)){activeTerms=result.terms;terms=false;}
+ quote=result.quote;savedIdentity=snapshot.identity;savedChosen=snapshot.chosen;savedQuantities=snapshot.quantities;savedVariant=snapshot.variant;savedCoupon=snapshot.coupon;
+ if(revision!==quoteRevision)continue;
+ }catch(e){
+ if(revision!==quoteRevision)continue;
+ error=e.message||'Não foi possível conferir a alteração.';couponCode=savedCoupon;invitationVariant=savedVariant;identityVariant=savedIdentity;chosen.clear();for(const [k,v] of savedChosen)chosen.set(k,v);quantities.clear();for(const [k,v] of savedQuantities)quantities.set(k,v);
+ }
+ quoting=false;redrawQuote();
+ }
+ })();
+ try{await quoteWriter;}finally{quoteWriter=null;}
  }
  async function payFinal(){
  busy=true;error='';render();
@@ -119,13 +139,13 @@ export async function startV3ManualCheckout(root,{token,api}){
  }
  function showSuggestion({group,a,next,delta}){
  const copy=SHOP_UPSELL_COPY[group]||[groupNames[group]||a.name,suggestionCopy[group]||a.name,'Quero adicionar'];
- const {d,close}=openStudioDialog(copy[0],'<div class="private-upsell"><span class="private-upsell-kicker">Uma sugestão para seu pedido</span>'+addonArt(group)+'<p>'+esc(copy[1])+'</p><div class="studio-manual-offer"><small>Por apenas mais</small><strong>'+money(delta)+'</strong></div><div class="studio-manual-offer-total"><span>Novo total <b>'+money(next.totalCents)+'</b></span>'+(next.depositPercent===50?'<span>Entrada <b>'+money(next.depositCents)+'</b></span><span>Saldo <b>'+money(next.balanceCents)+'</b></span>':'')+'</div><div class="studio-manual-dialog-actions"><button type="button" id="manualV3SuggestionAccept">Quero adicionar</button><button type="button" id="manualV3SuggestionSkip">Agora não</button></div></div>');
+ const {d,close}=openStudioDialog(copy[0],'<div class="private-upsell"><span class="private-upsell-kicker">Uma sugestão para seu pedido</span>'+addonArt(group)+'<p>'+esc(copy[1])+'</p><div class="studio-manual-offer"><small>Por apenas mais</small><strong>'+money(delta)+'</strong></div><div class="studio-manual-offer-total"><span>Novo total <b>'+money(next.totalCents)+'</b></span>'+(next.depositPercent===50?'<span>Entrada <b>'+money(next.depositCents)+'</b></span><span>Saldo <b>'+money(next.balanceCents)+'</b></span>':'')+'</div><div class="studio-manual-dialog-actions"><button type="button" id="manualV3SuggestionAccept">Quero adicionar</button><button type="button" id="manualV3SuggestionSkip">Continuar sem este adicional</button></div></div>');
  d.classList.add('private-upsell-dialog');
  d.querySelector('#manualV3SuggestionSkip').onclick=()=>{close();finish();};
  d.querySelector('#manualV3SuggestionAccept').onclick=()=>{close();chosen.set(group,a.code);quote=next;savedChosen=new Map(chosen);savedQuantities=new Map(quantities);error='';render();};
  }
  async function finish(){
- if(busy)return;
+ if(busy||quoting)return;
  if(!terms){error='Leia e aceite os termos da contratação para continuar.';render();return;}
  if(!quote.items.some(i=>i.family==='convite')||black){await payFinal();return;}
  if(!suggestionSeen){suggestionSeen=true;busy=true;error='';render();const offer=await findSuggestion();busy=false;render();if(offer){showSuggestion(offer);return;}}

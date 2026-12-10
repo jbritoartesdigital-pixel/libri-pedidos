@@ -717,3 +717,33 @@ html .shop-checkout-editorial .shop-nav-back{display:inline-flex;width:auto;min-
  html body:has(.shop-checkout-editorial) .v3-main,html body:has(.shop-checkout-editorial) .v3-main:has(.v3-live-basket[hidden]){padding-inline:12px!important}
  html .shop-checkout-editorial .shop-checkout-column .v3-checkout-block{padding:14px!important}
 }
+
+/* FAQ compacta por assunto, mantendo todas as 22 respostas acessíveis. */
+.shop-faq-intro{color:var(--shop-muted);margin:5px 0 14px;font-size:13px}
+.shop-faq-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;align-items:start}
+.shop-faq .shop-faq-group{margin:0;padding:0;border:1px solid var(--shop-line);border-radius:12px;min-width:0;overflow:hidden}
+.shop-faq .shop-faq-category{display:flex;align-items:center;justify-content:space-between;gap:7px;padding:13px 12px;cursor:pointer;list-style:none;min-height:54px;box-sizing:border-box}
+.shop-faq .shop-faq-category::-webkit-details-marker{display:none}
+.shop-faq-category strong{display:block;font-size:13px;line-height:1.3;overflow-wrap:anywhere}
+.shop-faq-category small{display:block;color:var(--shop-muted);font-size:11px;line-height:1.4;margin-top:4px}
+.shop-faq-plus{color:var(--shop-accent);font-size:22px;font-weight:400;line-height:1}
+.shop-faq-group[open] .shop-faq-plus{transform:rotate(45deg)}
+.shop-faq-questions{padding:0 12px 7px}
+.shop-faq .shop-faq-question{border-top:1px solid var(--shop-line);padding:9px 0;margin:0}
+.shop-faq-question summary{font-size:13px;line-height:1.45}
+.shop-faq-question p{font-size:12px;line-height:1.6}
+@media(max-width:600px){.shop-faq-grid:has(.shop-faq-group[open]) .shop-faq-group[open]{grid-column:1/-1}.shop-faq .shop-faq-category{padding:11px 9px;min-height:65px}.shop-faq-category strong{font-size:12px}}
+
+/* Compact square-image cards; keep the entire artwork visible. */
+.shop-addons-grid .shop-addon-product{grid-template-columns:minmax(0,44%) minmax(0,1fr);align-items:center}
+.shop-addons-grid .shop-addon-art{width:100%;aspect-ratio:1;object-fit:contain;align-self:center}
+.shop-addons-grid .shop-addon-product-copy{padding:7px 9px;gap:4px;align-content:center}
+.shop-addons-grid .shop-addon-product-copy h2{font-size:clamp(15px,2vw,19px);line-height:1.12}
+.shop-addons-grid .shop-addon-product-copy p{font-size:11px;line-height:1.3}
+.shop-addons-grid .shop-addon-product-copy>small{font-size:10px;line-height:1.25}
+.shop-addons-grid .shop-addon-choices{gap:3px}
+.shop-addons-grid .shop-addon-choices label{grid-template-columns:16px minmax(0,1fr) auto;gap:4px;min-height:32px;padding:4px 5px;font-size:11px;line-height:1.15;box-sizing:border-box}
+.shop-addons-grid .shop-addon-choices input{width:15px;height:15px}
+.shop-addons-grid .shop-addon-choices b{grid-column:auto;font-size:11px}
+@media(max-width:370px){.shop-addons-grid .shop-addon-product{grid-template-columns:minmax(0,46%) minmax(0,1fr)}.shop-addons-grid .shop-addon-product-copy{padding:5px;gap:3px}.shop-addons-grid .shop-addon-choices label{grid-template-columns:14px minmax(0,1fr);min-height:28px}.shop-addons-grid .shop-addon-choices b{grid-column:2;font-size:10px}}
+.shop-addon-quote-status,.manual-quote-status{font-size:11px;margin:0;color:var(--shop-muted);line-height:1.2}

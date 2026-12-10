@@ -19,7 +19,6 @@ import { removeCouponFromCart, quoteWithCouponRecovery } from './client-v2-coupo
 import { sceneLinkSelection } from './v2-scene-links.js?v=20261026-scene-links-1';
 import { compactManualAddonGroups, compactManualAddonsHtml, isMomentsPlan } from './client-v2-manual-addon-groups.js?v=20261210-private-2';
 import { openBlackLibriBeforePayment, openBlackLibriPrizeDetails } from './client-v2-black-libri.js?v=20261124-atelier-gift-v3';
-import { openBlackLibriDemo } from './black-libri-demo.js?v=20261124-atelier-gift-v3';
 
 const EVENT_TYPES = [
   {
@@ -4829,17 +4828,9 @@ function renderTerms(
       'click',
       async () => {
         if (state.simulationMode) {
-          // O simulador também exibe os balões, mas sem sorteio real e sem
-          // consumir prêmios ou criar cobranças no Mercado Pago.
-          try {
-            await openBlackLibriDemo({onContinue:()=>{
-              state.step = 11;
-              persist(state);
-              render();
-            }});
-          } catch(error) {
-            showToast(error.message||'Não foi possível abrir a prévia.');
-          }
+          state.step = 11;
+          persist(state);
+          render();
           return;
         }
 
@@ -5722,7 +5713,7 @@ export async function startManualOrder(
       const offeredAddon=addonOffer.available.find(a=>(u.addonCodes||[]).includes(a.code)&&!contractedAddonCodes.includes(a.code));
       const artGroup=offeredAddon?.group;
       const art=artGroup&&['confirmation','filter','save_the_date','reminder','moments','retrospectiva','moments_extra'].includes(artGroup)?'/images/store-covers/adicionais/'+artGroup+'.webp':(u.productCode==='cinematic_interactive'?'/images/store-covers/infantil/cinematic_interactive.webp':'/images/libri-colecao-convites.webp');
-      const close=modal(u.title,`<div class="manual-upsell-card private-upsell"><span class="manual-upsell-kicker">UMA SUGESTÃO PARA SEU PEDIDO</span><img class="private-addon-art" src="${esc(art)}" alt="" loading="eager"><p>${esc(u.description)}</p><div class="manual-upsell-delta"><small>Por apenas mais</small><strong>${money(q.increaseCents)}</strong></div><div class="manual-upsell-totals"><span>Novo total <b>${money(q.totalCents)}</b></span>${q.depositPercent===50?`<span>Entrada de 50% <b>${money(q.depositCents)}</b></span><span>Saldo posterior <b>${money(q.balanceCents)}</b></span>`:''}</div><p class="muted">Opcional. Seu pedido original continua disponível.</p><div class="action-row"><button type="button" class="btn btn-ghost" id="manualUpsellSkip">Agora não</button><button type="button" class="btn btn-primary" id="manualUpsellAccept">Quero adicionar</button></div></div>`);
+      const close=modal(u.title,`<div class="manual-upsell-card private-upsell"><span class="manual-upsell-kicker">UMA SUGESTÃO PARA SEU PEDIDO</span><img class="private-addon-art" src="${esc(art)}" alt="" loading="eager"><p>${esc(u.description)}</p><div class="manual-upsell-delta"><small>Por apenas mais</small><strong>${money(q.increaseCents)}</strong></div><div class="manual-upsell-totals"><span>Novo total <b>${money(q.totalCents)}</b></span>${q.depositPercent===50?`<span>Entrada de 50% <b>${money(q.depositCents)}</b></span><span>Saldo posterior <b>${money(q.balanceCents)}</b></span>`:''}</div><p class="muted">Opcional. Seu pedido original continua disponível.</p><div class="action-row"><button type="button" class="btn btn-ghost" id="manualUpsellSkip">Continuar sem este adicional</button><button type="button" class="btn btn-primary" id="manualUpsellAccept">Quero adicionar</button></div></div>`);
       document.getElementById('manualUpsellSkip')?.addEventListener('click',()=>{close();continueAction();});
       document.getElementById('manualUpsellAccept')?.addEventListener('click',()=>{
         close();selectedManualAddonCodes=[...u.addonCodes];selectedManualProductCode=u.productCode;selectedManualVariantCode=u.variantCode;manualAddonQuote=q;render();const accept=document.getElementById('manualAcceptTerms');if(accept)accept.checked=termsAccepted;showToast('Sugestão adicionada. Confira o novo total e continue.');

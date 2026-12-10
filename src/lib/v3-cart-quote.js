@@ -55,7 +55,7 @@ function validateItems(items) {
   });
 }
 
-export async function quoteV3Cart(db, cart={}, {includeSnapshots=false,requireSale=false,customerId=null,attachedBlackClaim=null,excludeCouponOrderId=null,manualDiscountCents=0}={}) {
+export async function quoteV3Cart(db, cart={}, {includeSnapshots=false,requireSale=false,customerId=null,attachedBlackClaim=null,excludeCouponOrderId=null,manualDiscountCents=0,allowZeroPreview=false}={}) {
   if(!cart||typeof cart!=='object'||Array.isArray(cart))
     throw new V3CartValidationError('Carrinho inválido.');
   if(!Number.isSafeInteger(manualDiscountCents)||manualDiscountCents<0)throw new V3CartValidationError('Desconto manual inválido.');
@@ -120,7 +120,7 @@ export async function quoteV3Cart(db, cart={}, {includeSnapshots=false,requireSa
   const black=await v3BlackCandidate(db,claim,invite);
   const campaign=await activeV3CombinedCampaign(db);
   const discount=calculateV3CombinedDiscount(quotes,campaign||undefined);
-  const coupon=await quoteV3Coupon(db,couponCode,quotes,eventType,new Date(),customerId,excludeCouponOrderId);
+  const coupon=await quoteV3Coupon(db,couponCode,quotes,eventType,new Date(),customerId,excludeCouponOrderId,{allowZeroPreview});
   const bestExisting=discount.selectedDiscount==='combined'?discount.combinedDiscountCents:quotes.reduce((n,l)=>n+l.discountCents,0);
   const gross=quotes.reduce((n,l)=>n+l.grossCents,0);
   if(manualDiscountCents>0&&manualDiscountCents>=gross)throw new V3CartValidationError('O desconto manual precisa ser menor que o valor do pedido.');
@@ -174,7 +174,12 @@ export async function quoteV3Cart(db, cart={}, {includeSnapshots=false,requireSa
   }
   const sum=key=>quotes.reduce((n,x)=>n+x[key],0);
   const baseTotalCents=sum('totalCents');
-  if(!includeSnapshots)for(const line of quotes)delete line.commercialSnapshot;
+  if(!includeSnapshots)for(const line of quotes){
+    const snap=line.commercialSnapshot,at=snap.variant?.config?.atelie,rt=snap.variant?.config?.retrospective;
+    // Only the public fields used by the local simulation schema; never return private snapshots.
+    line.briefingPreview={product:{code:snap.product.code,name:snap.product.name},addons:snap.addons.map(a=>({code:a.code,name:a.name})),variant:{config:{...(at?{atelie:{contractedApplications:at.contractedApplications||[],includedMascotPoses:at.includedMascotPoses}}:{}),...(rt?{retrospective:{maxPhotos:rt.maxPhotos,maxVideos:rt.maxVideos,maxVideoSeconds:rt.maxVideoSeconds,maxTotalVideoSeconds:rt.maxTotalVideoSeconds,captionsIncluded:rt.captionsIncluded}}:{})}},v3Extras:(snap.v3Extras||[]).map(x=>({code:x.code,quantity:x.quantity}))};
+    delete line.commercialSnapshot;
+  }
   const pricing=priceWithCardProcessingFee(baseTotalCents,paymentMethod);
   // A cotação é informativa: nunca vira ordem de pagamento com base nesse total.
   return {

@@ -7,16 +7,20 @@ import {
 import {
   startManualOrder,
   startStore,
-} from './client-v2-store.js?v=20261124-v100';
+} from './client-v2-store.js?v=20261124-v101';
 
 import {
   startCustomerArea,
-} from './client-v2-area.js?v=20261124-v119&detail=147';
+} from './client-v2-area.js?v=20261124-v119&detail=149';
 
 import {mountStorePrivacy} from './store-privacy.js';
 async function bootstrap() {
   const route =
     pathInfo();
+  if(route.mode==='area'&&route.token==='ord_'+'0'.repeat(36)&&new URLSearchParams(location.search).get('simular')==='1'){
+    const {startCustomerSimulation}=await import('./client-v3-customer-simulation.js?v=1');
+    await startCustomerSimulation(document.getElementById('app'));return;
+  }
 
   if (
     route.mode

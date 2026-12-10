@@ -366,3 +366,15 @@ test('reserved legacy gift transfers with original private key; admin recovery r
  const again=await call({...cart,clientRequestId:newCode.recoveryCode},env,'black/status');assert.equal(again.status,200);assert.equal((await again.json()).claim.id,first.id);
  assert.equal(DB.sqlite.prepare('SELECT COUNT(*) n FROM v2_black_libri_claims').get().n,1);
 });
+
+test('full-value coupon reaches zero only in the read-only simulation, without payment or coupon redemption',async t=>{
+ const {DB,body,env,call}=await setup();const mp=providerMock(t);
+ DB.sqlite.exec("INSERT INTO v2_coupons(code,discount_type,discount_value,max_uses) VALUES('TOTALTESTE','fixed',11900,1)");
+ const payload={...body,couponCode:'TOTALTESTE',simulationPreview:true};
+ const preview=await call(payload,env,'quote');assert.equal(preview.status,200);const q=(await preview.json()).quote;assert.equal(q.totalCents,0);assert.equal(q.couponDiscountCents,11900);
+ const delivery=await call(payload,env,'delivery-options');assert.equal(delivery.status,200);assert.equal((await delivery.json()).quote.totalCents,0);
+ const real=await call({...payload,simulationPreview:false},env,'quote');assert.equal((await real.json()).quote.totalCents,1);
+ const invalid=await call({...payload,expectedTotalCents:0});assert.notEqual(invalid.status,200);
+ for(const table of ['v2_orders','v2_payments','v2_checkout_holds','v2_coupon_uses','v3_coupon_reservations'])assert.equal(DB.sqlite.prepare('SELECT COUNT(*) AS n FROM '+table).get().n,0);
+ assert.equal(mp.posts,0);
+});

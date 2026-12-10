@@ -47,8 +47,8 @@ export async function handlePublicCartV3Api(request,env,url) {
     if(recoveryRoute||renewRoute)return json({ok:true,...await recoverV3Checkout(request,env,body,{renew:renewRoute})});
     if(termsRoute)return json({ok:true,terms:await getV3CheckoutTerms(env.DB,body),checkoutEnabled:v3CheckoutEnabled(env)});
     if(checkoutRoute)return json({ok:true,...await startV3Checkout(request,env,body)});
-    if(deliveryRoute)return json({ok:true,...await previewV3CartDelivery(env.DB,body)});
-    const quote=await quoteV3Cart(env.DB,body);
+    if(deliveryRoute)return json({ok:true,...await previewV3CartDelivery(env.DB,body,{allowZeroPreview:body.simulationPreview===true})});
+    const quote=await quoteV3Cart(env.DB,body,{allowZeroPreview:body.simulationPreview===true});
     return json({ok:true,quote});
   }catch(error){
     // Rejeição comercial esperada. Não inclui dados pessoais nem pagamento.

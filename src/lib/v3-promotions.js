@@ -28,7 +28,7 @@ export async function pauseV3CombinedCampaign(db,id){
  await db.prepare('UPDATE v3_combined_campaigns SET active=0 WHERE id=?').bind(id).run();
  return listV3CombinedCampaigns(db);
 }
-export async function quoteV3Coupon(db,code,lines,eventType,now=new Date(),customerId=null,excludeOrderId=null){
+export async function quoteV3Coupon(db,code,lines,eventType,now=new Date(),customerId=null,excludeOrderId=null,{allowZeroPreview=false}={}){
  code=normalizeV3Coupon(code);if(!code)return null;
  const c=await db.prepare('SELECT * FROM v2_coupons WHERE code=? COLLATE NOCASE AND active=1').bind(code).first();
  if(!c)fail('Cupom inválido ou inativo.');
@@ -44,8 +44,8 @@ export async function quoteV3Coupon(db,code,lines,eventType,now=new Date(),custo
  const total=eligible.reduce((n,l)=>n+l.base,0);
  if(!total||total<Number(c.min_order_cents||0))fail('O carrinho não atende às condições deste cupom.');
  if(!['percent','fixed'].includes(c.discount_type)||!Number.isFinite(Number(c.discount_value))||Number(c.discount_value)<=0)fail('Configuração do cupom inválida.');
- // Preserve at least one cent of total to avoid a zero-value provider charge.
- const amount=Math.min(total,Math.max(0,lines.reduce((n,l)=>n+l.grossCents,0)-1),discountValue(total,c.discount_type,c.discount_value));
+ // Only a read-only simulation can preview a fully covered order. Real payment preparation still requires a positive amount.
+ const amount=Math.min(total,Math.max(0,lines.reduce((n,l)=>n+l.grossCents,0)-(allowZeroPreview?0:1)),discountValue(total,c.discount_type,c.discount_value));
  const shares=eligible.map(l=>({...l,cents:Math.floor(amount*l.base/total),remainder:amount*l.base%total}));
  let left=amount-shares.reduce((n,l)=>n+l.cents,0);
  for(const l of shares.sort((a,b)=>b.remainder-a.remainder||a.family.localeCompare(b.family))){if(left){l.cents++;left--;}}

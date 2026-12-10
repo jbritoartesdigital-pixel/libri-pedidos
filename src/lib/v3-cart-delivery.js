@@ -26,10 +26,10 @@ function validDate(value){
   return Number.isFinite(parsed.getTime())&&parsed.toISOString().slice(0,10)===value;
 }
 
-export async function previewV3CartDelivery(db,body={}){
+export async function previewV3CartDelivery(db,body={}, {allowZeroPreview=false}={}){
   if(!validDate(body.eventDate))
     throw new V3CartValidationError('Confira a data do evento.','cart_event_date_invalid');
-  const quote=await quoteV3Cart(db,body);
+  const quote=await quoteV3Cart(db,body,{allowZeroPreview});
   const productionDays=quote.productionDays;
   const params={eventDate:body.eventDate,pointsUnits:quote.pointsUnits,productionDays};
   // A common delivery window must accommodate the sum of all work, not one slot per service.

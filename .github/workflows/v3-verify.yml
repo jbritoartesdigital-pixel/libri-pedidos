@@ -92,17 +92,27 @@ jobs:
         run: python3 scripts/check-migrations.py
       - name: Restaurar cache do Chromium
         if: steps.scope.outputs.browser == 'true'
-        uses: actions/cache@v4
+        id: chromium_cache
+        uses: actions/cache/restore@v4
         with:
           path: ~/.cache/ms-playwright
           key: libri-chromium-${{ runner.os }}-ubuntu24-1.58.2
+      - name: Preparar Chromium
+        if: steps.scope.outputs.browser == 'true'
+        run: |
+          npm install --prefix "$RUNNER_TEMP/libri-browser" --no-save --no-audit --no-fund playwright@1.58.2
+          "$RUNNER_TEMP/libri-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Guardar Chromium antes dos testes
+        if: steps.scope.outputs.browser == 'true' && steps.chromium_cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ steps.chromium_cache.outputs.cache-primary-key }}
       - name: Navegação Chromium (essencial ou auditoria manual)
         if: steps.scope.outputs.browser == 'true'
         env:
           LIBRI_BROWSER_MODE: ${{ steps.scope.outputs.full == 'true' && 'full' || 'smoke' }}
         run: |
-          npm install --prefix "$RUNNER_TEMP/libri-browser" --no-save --no-audit --no-fund playwright@1.58.2
-          "$RUNNER_TEMP/libri-browser/node_modules/.bin/playwright" install --with-deps chromium
           if [ "$LIBRI_BROWSER_MODE" = smoke ]; then
             LIBRI_PLAYWRIGHT_MODULE="$RUNNER_TEMP/libri-browser/node_modules/playwright/index.mjs" timeout 180s node tests/browser/v3-store.mjs
           else

@@ -84,12 +84,12 @@ export function mountShopPortfolio(root){
    const button=v.parentElement.querySelector('.shop-muse-sound');
    button?.addEventListener('click',()=>{if(!visible.has(v))return;const on=v.muted;for(const other of videos)sound(other,false);paused=false;sync();sound(v,on);v.play().catch(()=>{sound(v,false);});});
   }
-  const sync=()=>{rail.classList.toggle('shop-rail-moving',!paused&&!scrollPaused);if(control){control.textContent=paused?'Reproduzir':'Pausar';control.setAttribute('aria-label',paused?'Reproduzir galeria':'Pausar galeria');}playVisible();};
+  const sync=()=>{rail.classList.toggle('shop-rail-moving',!videos.length&&!paused&&!scrollPaused);if(control){control.textContent=paused?'Reproduzir':'Pausar';control.setAttribute('aria-label',paused?'Reproduzir galeria':'Pausar galeria');}playVisible();};
   const stop=()=>{scrollPaused=true;position=rail.scrollLeft;rail.classList.remove('shop-rail-moving');};
   rail.addEventListener('pointerdown',stop,{passive:true});rail.addEventListener('focusin',stop);
   control?.addEventListener('click',()=>{paused=!paused;scrollPaused=paused;position=rail.scrollLeft;sync();});
   const visibility=()=>playVisible();document.addEventListener('visibilitychange',visibility);sync();
-  function frame(time){if(!rail.isConnected){observer.disconnect();document.removeEventListener('visibilitychange',visibility);for(const v of videos)v.pause();return;}const dt=Math.min(50,time-(last||time));last=time;if(!paused&&!scrollPaused&&!document.hidden&&visible.size){const max=rail.scrollWidth-rail.clientWidth;if(max>0){position+=dt*.055;if(position>=max)position=0;rail.scrollLeft=position;}}requestAnimationFrame(frame);}requestAnimationFrame(frame);
+  function frame(time){if(!rail.isConnected){observer.disconnect();document.removeEventListener('visibilitychange',visibility);for(const v of videos)v.pause();return;}const dt=Math.min(50,time-(last||time));last=time;if(!videos.length&&!paused&&!scrollPaused&&!document.hidden){const max=rail.scrollWidth-rail.clientWidth;if(max>0){position+=dt*.055;if(position>=max)position=0;rail.scrollLeft=position;}}requestAnimationFrame(frame);}requestAnimationFrame(frame);
  }
 }
 export function shopBrowse(events,filter,items,portfolio=''){return shopHeading('Coleção Libri','Conheça nossos convites','Escolha o formato que combina com a sua celebração.')+'<div class="shop-filters" aria-label="Filtrar por celebração">'+[['','Todos'],...events].map(([code,name])=>'<button type="button" data-action="shop-filter" data-value="'+e(code)+'" aria-pressed="'+(filter===code)+'">'+e(labels[code]||name)+'</button>').join('')+'</div>'+shopCompare(items)+'<div class="shop-catalog-meta">'+items.length+' '+(items.length===1?'modelo':'modelos')+'</div><div class="shop-product-grid">'+items.map(item=>card(item.event,item,'invitation','shop-feature')).join('')+'</div>'+portfolio;}

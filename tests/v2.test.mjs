@@ -715,7 +715,7 @@ test('all migrations run in SQLite with V1, V2 and disabled V3 staging intact', 
     assert.equal(DB.sqlite.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(table),
       undefined,table+' should not exist after cleanup migration');
   }
-  assert.equal(DB.sqlite.prepare('SELECT COUNT(*) AS n FROM v2_products').get().n, 7);
+  assert.equal(DB.sqlite.prepare('SELECT COUNT(*) AS n FROM v2_products').get().n, 8);
   assert.equal(DB.sqlite.prepare('SELECT COUNT(*) AS n FROM v2_combos').get().n, 5);
   assert.equal(DB.sqlite.prepare("SELECT value FROM v2_settings WHERE key = 'company_name'").get().value, 'Libri Convites');
   assert.equal(DB.sqlite.prepare("SELECT value FROM v2_settings WHERE key = 'company_instagram'").get().value, '@libriconvites');

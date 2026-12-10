@@ -226,6 +226,11 @@ async function smoke(galleryOnly=false){
     assert.deepEqual((await page.locator('.shop-product [data-action="shop-detail"]').evaluateAll(els=>els.map(el=>el.dataset.value))).slice(0,2),['cinematic_interactive','cinematic_video']);
     await click(page,'shop-detail','cinematic_video');
     await page.locator('#shop-variant').waitFor();
+    await page.locator('.shop-includes summary').click();
+    assert.equal(await page.locator('.shop-includes li').count(),5);
+    assert.ok((await page.locator('.shop-includes').innerText()).includes('Vídeo digital pronto para compartilhar pelo WhatsApp.'));
+    assert.equal(await page.locator('.shop-includes-check').count(),5);
+    await page.locator('.shop-includes summary').click();
     assert.equal(await page.locator('#shop-variant').inputValue(),'');
     await click(page,'shop-add');
     await page.locator('.shop-scene-dialog').waitFor();

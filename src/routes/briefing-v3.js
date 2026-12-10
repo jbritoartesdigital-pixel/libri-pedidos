@@ -1,3 +1,4 @@
+import {saveV3AccessLinks} from '../lib/v3-customer-access-links.js';
 import {customerReferral} from '../lib/v3-referrals.js';
 import {momentsEnabled,linkedV3MomentsOptions,linkV3MomentsAlbum,createV3MomentsUpgrade} from '../lib/v3-moments-upgrade.js';
 import {changeV3AdminLifecycle} from '../lib/v3-admin-lifecycle.js';
@@ -126,7 +127,7 @@ export async function handleCustomerBriefingV3Api(request,env,url){
 export async function handleAdminBriefingV3Api(request,env,url){
  const albumLink=url.pathname.match(/^\/api\/admin\/v2\/orders\/(LIBRI-\d{1,12})\/v3\/moments-link$/);
  if(albumLink){if(request.method!=='POST')return fail('Método não permitido.',405);try{const row=await env.DB.prepare('SELECT public_token FROM v2_orders WHERE order_code=?').bind(albumLink[1]).first();if(!row)return fail('Pedido não encontrado.',404);const result=await linkV3MomentsAlbum(env,row.public_token,await boundedJson(request));return json({ok:true,result,briefing:await getV3AdminBriefing(env.DB,row.public_token)});}catch(e){return errorResponse(e);}}
- const ops=url.pathname.match(/^\/api\/admin\/v2\/orders\/(LIBRI-\d{1,12})\/v3\/(customer-area|lifecycle|contracts(?:\/\d+\/(?:sign-libri|cancel|pdf))?|briefing-edit\/(?:shared|convite|identidade_visual|retrospectiva)(?:\/submit)?)$/);
+ const ops=url.pathname.match(/^\/api\/admin\/v2\/orders\/(LIBRI-\d{1,12})\/v3\/(customer-area|customer-access-links|lifecycle|contracts(?:\/\d+\/(?:sign-libri|cancel|pdf))?|briefing-edit\/(?:shared|convite|identidade_visual|retrospectiva)(?:\/submit)?)$/);
  if(ops){
   try{
    const [,code,op]=ops;
@@ -134,6 +135,11 @@ export async function handleAdminBriefingV3Api(request,env,url){
    if(!row)return fail('Pedido V3 não encontrado.',404);
    const token=row.public_token,ctx=await contextV3Briefing(env.DB,token);
    if(op==='customer-area'&&request.method==='GET')return new Response(null,{status:302,headers:{location:'/meu-pedido/'+token,'cache-control':'private, no-store','referrer-policy':'no-referrer'}});
+   if(op==='customer-access-links'&&request.method==='PATCH'){
+    const body=await boundedJson(request);
+    const result=await withV2PaymentLock(env.DB,row.id,async()=>saveV3AccessLinks(env.DB,await contextV3Briefing(env.DB,token),body));
+    return json({ok:true,result,briefing:await getV3AdminBriefing(env.DB,token)});
+   }
    if(op==='lifecycle'&&request.method==='POST'){const result=await changeV3AdminLifecycle(env,token,await boundedJson(request));return json({ok:true,result,...(result.deleted?{}:{briefing:await getV3AdminBriefing(env.DB,token)})});}
    if(op.startsWith('briefing-edit/')){
     const [,module,submit]=op.split('/');

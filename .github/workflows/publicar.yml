@@ -150,12 +150,7 @@ jobs:
       - name: Preparar as 42 capas aprovadas da loja
         run: python3 scripts/prepare-store-covers.py
 
-      - name: Instalar FFmpeg para miniaturas da galeria
-        run: |
-          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
-            sudo apt-get update && sudo apt-get install -y ffmpeg
-          fi
-      - name: Exigir os 21 clipes autorizados e gerar miniaturas reais
+      - name: Preparar os 21 vídeos Muse (sem FFmpeg)
         run: python3 scripts/prepare-store-gallery.py
 
       - name: Exigir migrations para a primeira publicação V3

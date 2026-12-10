@@ -1,6 +1,6 @@
 // Browser-only simulation. No requests to order, payment, upload or WhatsApp APIs.
 import {buildV3ModuleSchema} from './briefing-schema-v3.v119.js?v=127';
-import {startV3CustomerArea} from './client-v2-area-v3.js?v=148';
+import {startV3CustomerArea} from './client-v2-area-v3.js?v=149';
 export const SIM_TOKEN='ord_'+'0'.repeat(36);
 export const SIM_KEY='libriCustomerSimulationV1';
 export function beginCustomerSimulation({quote,eventType,form,window}){

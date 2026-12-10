@@ -1,5 +1,5 @@
 import {approvedCover} from './client-v3-shop.js?v=42';
-import {buildV3ModuleSchema} from './briefing-schema-v3.v119.js?v=127';
+import {buildV3ModuleSchema} from './briefing-schema-v3.v119.js?v=128';
 // V3 customer area is isolated from legacy single-product forms.
 const esc=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 const money=v=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(v/100);
@@ -72,10 +72,10 @@ export function uploadV3WithProgress(url,body,onProgress){
 export function renderV3Uploads(m,busy=false,uploadState=null){
  const files=m.uploads||[],rules=m.schema.uploadRules||[];
  if(!rules.length&&!files.length)return '';
- return '<section class="card"><h3>Imagens privadas</h3><p>JPG, PNG, WebP, HEIC ou HEIF, até 15 MB por imagem.</p>'+
- rules.map(r=>{const count=files.filter(x=>x.fieldKey===r.fieldKey).length,remaining=Math.max(0,r.max-count),state=uploadState?.fieldKey===r.fieldKey?uploadState:null;return '<div class="field full" data-v3-upload-field="'+esc(r.fieldKey)+'"><label>'+esc(r.label)+'</label><p>'+esc(r.help||('Até '+r.max+' imagens.'))+'</p>'+
- (r.requiresUploadAuthorization&&m.editable?'<small class="field-help">Ao enviar, você declara ter autorização da pessoa retratada ou de seu responsável legal para utilizar as imagens enviadas neste pedido.</small>':'')+(!r.authorized&&!r.requiresUploadAuthorization?'<p>Salve a autorização necessária antes do envio.</p>':m.editable?'<input type="file" multiple accept="image/jpeg,image/png,image/webp,image/heic,image/heif" data-v3-upload="'+esc(r.fieldKey)+'" '+(busy||!remaining?'disabled':'')+'>':'')+'<small class="field-help">'+count+' de '+r.max+' imagens • '+remaining+' disponíveis</small>'+(state?'<div class="v3-upload-progress" data-v3-upload-progress><progress max="100" value="'+esc(state.percent)+'" aria-label="Progresso do envio das imagens"></progress><small data-v3-upload-status role="status">'+esc(state.message)+'</small></div>':'')+'</div>';}).join('')+
- files.map(x=>'<div class="field full"><span>'+esc(x.originalFilename)+'</span>'+
+ return '<section class="private-upload-section"><p class="private-upload-intro">Envie as fotos que tiver. JPG, PNG, WebP, HEIC ou HEIF · até 15 MB por imagem.</p>'+
+ rules.map(r=>{const count=files.filter(x=>x.fieldKey===r.fieldKey).length,remaining=Math.max(0,r.max-count),state=uploadState?.fieldKey===r.fieldKey?uploadState:null;return '<div class="field full private-upload-card" data-v3-upload-field="'+esc(r.fieldKey)+'"><div class="private-upload-title"><strong>'+esc(r.label)+'</strong><small>'+ (r.min>0?'Obrigatória':'Opcional')+'</small></div><p>'+esc(r.help||('Até '+r.max+' imagens.'))+'</p>'+
+ (r.requiresUploadAuthorization&&m.editable?'<small class="field-help">Ao enviar, confirme a autorização de uso da imagem.</small>':'')+(!r.authorized&&!r.requiresUploadAuthorization?'<p>Salve a autorização necessária antes do envio.</p>':m.editable?'<label class="private-upload-picker'+(busy||!remaining?' disabled':'')+'"><span aria-hidden="true">＋</span> '+(count?'Adicionar fotos':'Selecionar fotos')+'<input type="file" multiple accept="image/jpeg,image/png,image/webp,image/heic,image/heif" data-v3-upload="'+esc(r.fieldKey)+'" '+(busy||!remaining?'disabled':'')+'></label>':'')+'<small class="field-help">'+count+' de '+r.max+' imagens • '+remaining+' disponíveis</small>'+(state?'<div class="v3-upload-progress" data-v3-upload-progress><progress max="100" value="'+esc(state.percent)+'" aria-label="Progresso do envio das imagens"></progress><small data-v3-upload-status role="status">'+esc(state.message)+'</small></div>':'')+'</div>';}).join('')+
+ files.map(x=>'<div class="field full private-upload-file"><span>'+esc(rules.find(r=>r.fieldKey===x.fieldKey)?.label||'Imagem enviada')+' · '+esc(x.originalFilename)+'</span>'+
  (rules.some(r=>r.fieldKey===x.fieldKey&&r.authorized)?'<a href="'+esc(x.contentPath)+'" target="_blank" rel="noopener noreferrer">Ver imagem</a>':'<span>Imagem sem autorização ativa</span>')+
  (m.editable?'<button type="button" class="btn secondary" data-v3-delete="'+esc(x.id)+'" '+(busy?'disabled':'')+'>Remover</button>':'')+'</div>').join('')+'</section>';
 }

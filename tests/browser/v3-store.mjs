@@ -157,7 +157,7 @@ async function checkout(p){
  if(await p.locator('.shop-checkout-editorial').count()){
   assert.equal(await p.locator('.shop-checkout-column').count(),2);
   assert.equal(await p.locator('#v3-unified-checkout>fieldset').evaluate(el=>getComputedStyle(el).overflowY),'visible');
-  assert.equal(await p.locator('#v3-coupon-details summary').innerText(),'Tenho um cupom de desconto');
+  assert.equal(await p.locator('#v3-coupon-details > strong').innerText(),'Tenho um cupom de desconto');assert.ok(await p.locator('#v3-coupon-details input[name="couponCode"]').isVisible());
   assert.ok(await p.locator('#v3-coupon-details').evaluate(el=>parseFloat(getComputedStyle(el).borderTopWidth)>0));
  }
  await p.locator('#v3c-eventDate').fill(day(65));
@@ -305,7 +305,7 @@ async function smoke(galleryOnly=false){
     await page.locator('#v3-unified-checkout').waitFor();
     assert.equal(await page.locator('.shop-checkout-column').count(),2);
     assert.equal(await page.locator('#v3-unified-checkout>fieldset').evaluate(el=>getComputedStyle(el).overflowY),'visible');
-    assert.equal(await page.locator('#v3-coupon-details summary').innerText(),'Tenho um cupom de desconto');
+    assert.equal(await page.locator('#v3-coupon-details > strong').innerText(),'Tenho um cupom de desconto');assert.ok(await page.locator('#v3-coupon-details input[name="couponCode"]').isVisible());
     await page.locator('#v3c-eventDate').fill(day(65));
     await page.locator('[name="deliveryWindow"]').first().waitFor();
     await page.screenshot({path:'artifacts/v3-browser/smoke-checkout-390.png'});

@@ -20,12 +20,23 @@ export function buildV3ModuleSchema(order,services,module,drafts={}){
   const data=drafts[module]||{};
   const invitation=services.find(s=>s.family==='convite');
   const addedInvite=!!invitation?.origin_supplement_id;
+  const honoreeCount=order.event_type==='birthday'&&Number.isInteger(invitation?.snapshot?.honoreeCountContracted)?invitation.snapshot.honoreeCountContracted:null;
   const inviteSchema=invitation?buildV2BriefingSimulationSchema({
     product:invitation.snapshot.product,eventType:order.event_type,addons:invitation.snapshot.addons||[],
     data:addedInvite?{...shared,...drafts.convite}:{...drafts.convite,...shared}
   }):null;
   if(module==='shared'){
-    if(inviteSchema&&!addedInvite)return {sections:inviteSchema.sections.filter(s=>s.id==='event'),uploadRules:[]};
+    if(inviteSchema&&!addedInvite){
+      const sections=inviteSchema.sections.filter(s=>s.id==='event');
+      if(honoreeCount){
+        for(const sec of sections){
+          sec.fields=sec.fields.filter(f=>!['joint_celebration','joint_honorees','age'].includes(f.key));
+          sec.fields.push(field('age','Idade do aniversariante principal','number',{required:true,min:1,max:120}));
+          for(let i=1;i<honoreeCount;i++)sec.fields.push(field('extra_honoree_name_'+i,'Nome do aniversariante adicional '+i,'text',{required:true}),field('extra_honoree_age_'+i,'Idade do aniversariante adicional '+i,'number',{required:true,min:1,max:120}));
+        }
+      }
+      return {sections,uploadRules:[]};
+    }
     const fields=[field('theme_or_style','Tema ou estilo da comemoração','text',{required:true})];
     if(order.event_type==='birthday'){
       fields.push(field('joint_celebration','A festa tem mais de um aniversariante?','choice',{required:true,options:[{value:'no',label:'Não'},{value:'yes',label:'Sim'}]}));
@@ -60,6 +71,7 @@ export function buildV3ModuleSchema(order,services,module,drafts={}){
     const personal=r=>({...r,authorized:data.private_photo_authorization==='sim',requiresUploadAuthorization:true});
     const uploadRules=[
       ...(person?[personal({...person,label:'Foto do rosto',help:'Uma foto nítida do aniversariante.',min:data.appearance_choice==='yes'?1:0}),personal({...person,fieldKey:'person_full_body',label:'Foto de corpo inteiro',help:'Opcional: uma foto em pé.',min:0,max:3}),personal({...outfit||person,fieldKey:outfit?'outfit_photos':'clothing_reference_photos',label:'Foto da roupa',help:'Opcional: envie a roupa desejada.',min:0,max:2})]:[]),
+      ...(person&&honoreeCount>1?Array.from({length:honoreeCount-1},(_,i)=>personal({...person,fieldKey:'extra_honoree_face_'+(i+1),label:'Rosto · '+(shared['extra_honoree_name_'+(i+1)]||'aniversariante adicional '+(i+1)),help:'Uma foto nítida do rosto.',min:data.appearance_choice==='yes'?1:0,max:5})):[]),
       {...refs,fieldKey:'decoration_photos',label:'Foto da decoração',help:'Opcional: cores, mesa ou decoração da festa.',min:0,max:4},
       {...refs,label:'Outras referências',help:'Opcional: inspirações que ajudem na criação.',min:0}
     ];

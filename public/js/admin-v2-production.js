@@ -28,7 +28,7 @@ const STATUS_OPTIONS = [
   ['waiting_customer', 'Aguardando cliente'],
   ['balance_pending', 'Saldo pendente'],
   ['ready_for_delivery', 'Prontos para entregar'],
-  ['finalized', 'Entregues'],
+  ['finalized', 'Finalizados'],
 ];
 
 export async function renderProduction(openOrder) {
@@ -157,12 +157,14 @@ export async function renderProduction(openOrder) {
     const late=stage!=='finalized'&&end&&end<today();
     const deadline=end?(start&&start!==end?dateBr(start)+' a '+dateBr(end):dateBr(end)):'A definir';
     const label=stages.find(([k])=>k===stage)?.[1]||'Acompanhamento';
+    const order=o;
+    const risk=!s&&order.risk?'<small class="risk-reason">Prazo: '+esc(order.risk.label)+(order.risk.reason?' · '+esc(order.risk.reason):'')+'</small>':'';
     const action=nextAction[stage]||'Abrir ficha';
     const meta=[theme,product,sceneCount?sceneCount+' cenas':''].filter(Boolean).join(' · ');
     return '<article class="'+(isBoard?'board-item':'order-card')+'" style="display:flex;flex-direction:column;align-items:stretch;gap:8px;min-width:0">'+
       '<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><small class="muted">'+esc(o.code)+' · '+esc(familyLabel)+'</small><h3 style="margin:3px 0;overflow-wrap:anywhere">'+esc(o.honoreeName||o.customerName||'Pedido')+'</h3></div><div style="text-align:right"><small class="muted">Entrega</small><br><strong>'+esc(deadline)+'</strong>'+(late?'<br><span class="risk-badge risk-high">Atrasada</span>':'')+'</div></div>'+
       '<div class="order-meta">'+esc(meta)+'<br>'+esc(o.customerName||'')+(o.eventDate?' · Festa '+esc(dateBr(o.eventDate)):'')+'</div>'+
-      (o.capacityReview?'<small class="risk-reason">Conferir disponibilidade na agenda</small>':'')+
+      risk+(o.capacityReview?'<small class="risk-reason">Conferir disponibilidade na agenda</small>':'')+
       '<button type="button" class="btn btn-secondary" data-open-order="'+esc(o.code)+'" data-open-family="'+esc(s?.family||'')+'">'+esc(action)+'</button>'+
       quickActions(o,s)+'</article>';
   }

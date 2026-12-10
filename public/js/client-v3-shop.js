@@ -72,98 +72,29 @@ function shopCompare(items){
  const visible=items.filter(x=>benefits[x.code]);if(visible.length<2)return '';
  return '<details class="shop-comparison"><summary>Comparar formatos</summary><div class="shop-compare-grid">'+visible.map(x=>'<article class="shop-compare-card"><div class="shop-compare-heading"><strong>'+e(x.name)+'</strong><b>'+e(x.price)+'</b></div><div class="shop-compare-features">'+formatFeatures[x.code].map((feature,i)=>'<span><small>'+['Experiência','Estrutura','Entrega'][i]+'</small>'+e(feature)+'</span>').join('')+'</div></article>').join('')+'</div></details>';
 }
-const faqGroups=[
+const faqItems=[
  [
-  "Sobre a contratação",
-  [
-   [
-    "Como faço meu pedido?",
-    "Escolha o serviço, o modelo e os adicionais desejados. Informe a data da celebração, confira a previsão de entrega e finalize o pagamento. Depois, preencha o briefing com todos os detalhes."
-   ],
-   [
-    "Os modelos são personalizados?",
-    "Sim! As imagens e os vídeos da loja são referências. Sua criação é produzida especialmente para sua celebração, considerando o tema e o modelo contratado."
-   ],
-   [
-    "Posso contratar mais de um serviço?",
-    "Sim! Você pode combinar convites, identidade visual e retrospectivas no mesmo pedido."
-   ]
-  ]
+  "Quando recebo minha criação?",
+  "A previsão de entrega dos convites é informada antes do pagamento, conforme a disponibilidade da agenda. Para identidade visual e retrospectivas, o prazo mínimo é de 15 dias corridos após a confirmação do pagamento e o recebimento de todas as informações e materiais necessários."
  ],
  [
-  "Convites digitais",
-  [
-   [
-    "Meu filho pode aparecer no convite animado?",
-    "Sim! Nos cinematográficos infantis, a criança pode ser representada como personagem de uma história animada, com cenas e falas de acordo com a proposta contratada."
-   ],
-   [
-    "Qual a diferença entre convite em vídeo e interativo?",
-    "O convite em vídeo é um arquivo para compartilhar. O interativo é acessado por um link e permite usar os recursos clicáveis contratados."
-   ],
-   [
-    "Preciso instalar algum aplicativo?",
-    "Não. Seus convidados podem assistir ao vídeo ou acessar o convite interativo diretamente pelo celular."
-   ]
-  ]
+  "Como é feito o pagamento?",
+  "O pagamento é realizado integralmente via Pix ou cartão de crédito. Você poderá conferir o valor final, incluindo os adicionais e descontos aplicáveis, antes de finalizar seu pedido."
  ],
  [
-  "Identidade visual e retrospectivas",
-  [
-   [
-    "A identidade visual inclui produtos impressos?",
-    "Não. A entrega é exclusivamente digital. As artes de papelaria contratadas são preparadas para impressão, que fica por conta da cliente."
-   ],
-   [
-    "Posso contratar uma identidade sem mascotinho?",
-    "Sim! As poses do mascotinho podem ser substituídas por variações de uma ilustração temática."
-   ],
-   [
-    "Como envio as fotos da retrospectiva?",
-    "Após a contratação, envie os materiais pelo WhatsApp, respeitando os limites do pacote escolhido."
-   ],
-   [
-    "Quanto tempo terá minha retrospectiva?",
-    "A duração depende das fotos, dos vídeos e da edição. Cada filme respeita o ritmo da história, sem duração final fixa."
-   ]
-  ]
+  "Quando envio as informações da festa?",
+  "Após a confirmação do pagamento, você terá acesso a um formulário para informar o tema, os dados da celebração, suas preferências e os demais detalhes necessários para a criação."
  ],
  [
-  "Prazos e pagamento",
-  [
-   [
-    "Qual é o prazo de entrega?",
-    "A previsão dos convites depende da agenda e do modelo escolhido. Identidades visuais e retrospectivas têm prazo mínimo de 15 dias corridos após pagamento, briefing e materiais necessários completos."
-   ],
-   [
-    "Minha festa está próxima. Posso contratar?",
-    "Entre em contato para verificar a possibilidade de encaixe urgente de convites. O encaixe depende de aprovação e possui adicional de 30% na condição padrão, informado antes do pagamento."
-   ],
-   [
-    "Quais são as formas de pagamento?",
-    "Pix ou cartão, com pagamento integral. O valor final é apresentado antes da confirmação do pedido."
-   ]
-  ]
+  "Posso pedir ajustes?",
+  "Sim! Você poderá solicitar ajustes pelo WhatsApp em até 7 dias corridos após receber a prévia, respeitando as condições do modelo contratado. Alterações que ultrapassem o escopo contratado poderão ter custo adicional."
  ],
  [
-  "Aprovação e entrega",
-  [
-   [
-    "Posso solicitar alterações?",
-    "Sim, respeitando as condições do modelo contratado. Os ajustes devem ser solicitados em até 7 dias corridos após o envio da prévia, pelo WhatsApp."
-   ],
-   [
-    "Como recebo minha criação?",
-    "A entrega é digital, por arquivo ou link, conforme o serviço contratado."
-   ],
-   [
-    "Por quanto tempo posso baixar meus arquivos?",
-    "Os arquivos finais ficam disponíveis para download por 90 dias após a entrega, conforme o serviço. Recomendamos baixá-los e guardá-los em local seguro. A validade dos convites interativos segue as condições contratadas."
-   ]
-  ]
+  "Os modelos vêm prontos para minha festa?",
+  "Não trabalhamos apenas com modelos prontos para trocar nome e data. Sua criação é personalizada de acordo com o tema da celebração, suas preferências e o formato escolhido. As imagens e os vídeos apresentados na loja são referências do nosso trabalho."
  ]
 ];
-function shopFaq(){return '<section class="shop-faq"><h2>Perguntas frequentes</h2>'+faqGroups.map(([title,items])=>'<section class="shop-faq-group"><h3>'+e(title)+'</h3>'+items.map(([q,a])=>'<details><summary>'+e(q)+'</summary><p>'+e(a)+'</p></details>').join('')+'</section>').join('')+btn('shop-contact','','Ainda tem dúvidas? Fale comigo pelo WhatsApp','shop-primary shop-faq-contact')+'</section>';}
+function shopFaq(){return '<section class="shop-faq"><h2>Perguntas frequentes</h2>'+faqItems.map(([q,a])=>'<details><summary>'+e(q)+'</summary><p>'+e(a)+'</p></details>').join('')+btn('shop-contact','','Ainda tem dúvidas? Fale comigo pelo WhatsApp','shop-primary shop-faq-contact')+'</section>';}
 
 function shopFooter(contact={}){const city=[contact.city,contact.state].filter(Boolean).join(', ')||'Luziânia, Goiás';const email=/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(contact.email||'')?contact.email:'';return shopFaq()+'<footer class="shop-footer"><div><span class="shop-kicker">Libri Convites</span><h2>Seu ateliê de celebrações</h2><p>'+e(city)+' · Atendimento digital</p>'+(contact.cnpj?'<p>CNPJ: '+e(contact.cnpj)+'</p>':'')+(contact.hours?'<p>'+e(contact.hours)+'</p>':'')+'</div><div>'+btn('shop-contact','','Conversar pelo WhatsApp','shop-link')+'<a href="https://www.instagram.com/libriconvites/" target="_blank" rel="noopener noreferrer">Instagram @libriconvites</a>'+(email?'<a href="mailto:'+e(email)+'">'+e(email)+'</a>':'')+'</div></footer>';}
 function shopDetailHelp(){return '<details class="shop-detail-help"><summary>Produção, pagamento e aprovação</summary><p>Pagamento integral no Pix ou cartão. Após o pagamento, preencha o briefing. Consulte prazos e condições antes de contratar.</p>'+btn('shop-contact','','Falar com o ateliê')+'</details>';}

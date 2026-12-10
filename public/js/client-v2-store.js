@@ -10,14 +10,14 @@ import {
   randomId,
   setSubtitle,
   showToast,
-} from './client-v2-core.js';
+} from './client-v2-core.js?v=114';
 
-import { inputHtml } from './client-v2-area.js?v=20261030-safari-retry-1';
+import { inputHtml } from './client-v2-area.js?v=20261124-v119&detail=147';
 import { prepareMercadoPagoTab, sendToMercadoPago, closeMercadoPagoTab, waitingCustomerAreaPath } from './client-v2-mercadopago-tab.js?v=20261027-mp-return-1';
 import { captureFieldViewport, restoreFieldViewport } from './client-v2-viewport.js';
 import { removeCouponFromCart, quoteWithCouponRecovery } from './client-v2-coupon.js';
 import { sceneLinkSelection } from './v2-scene-links.js?v=20261026-scene-links-1';
-import { compactManualAddonGroups, compactManualAddonsHtml, isMomentsPlan } from './client-v2-manual-addon-groups.js?v=20261110-confirmation-clear-1';
+import { compactManualAddonGroups, compactManualAddonsHtml, isMomentsPlan } from './client-v2-manual-addon-groups.js?v=20261210-private-2';
 import { openBlackLibriBeforePayment, openBlackLibriPrizeDetails } from './client-v2-black-libri.js?v=20261124-atelier-gift-v3';
 import { openBlackLibriDemo } from './black-libri-demo.js?v=20261124-atelier-gift-v3';
 

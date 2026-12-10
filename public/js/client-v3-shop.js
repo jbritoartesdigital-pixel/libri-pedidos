@@ -51,14 +51,20 @@ export function mountShopTestimonials(root){
  region.addEventListener('focusin',()=>{focused=true;});region.addEventListener('focusout',event=>{if(!region.contains(event.relatedTarget))focused=false;});
  reflect();timer=setInterval(()=>{if(!region.isConnected){clearInterval(timer);return;}const b=region.getBoundingClientRect();if(!paused&&!hover&&!focused&&!document.hidden&&Date.now()-lastTouch>8000&&b.top<innerHeight&&b.bottom>0)show(index+1);},6500);
 }
+const occasionArt={
+ birthday:'<path d="M7 16h26v13H7zM7 20c3 0 3-3 6-3s3 3 7 3 4-3 7-3 3 3 6 3M10 29v3m20-3v3M20 11v5M20 4c-4 4-2 7 0 7s4-3 0-7z"/><path d="M5 32h30"/>',
+ wedding:'<circle cx="15" cy="23" r="9"/><circle cx="25" cy="23" r="9"/><path d="m20 5 3-3 3 3-3 5-3-5zM10 7l-2-3m24 3 2-3"/>',
+ '15_years':'<path d="M7 15 11 25h18l4-10-8 5-5-9-5 9-8-5zM11 29h18M20 3v4M5 7l3 2m27-2-3 2"/><circle cx="7" cy="14" r="1.5"/><circle cx="33" cy="14" r="1.5"/>',
+ other:'<path d="M8 13h24v19H8zM6 10h28v6H6zM20 10v22M20 10C10 10 9 2 14 3c4 1 6 7 6 7s2-6 6-7c5-1 4 7-6 7z"/><path d="m34 3 1 3 3 1-3 1-1 3-1-3-3-1 3-1z"/>'
+};
+const occasionCopy={birthday:'Para os pequenos',wedding:'O grande dia','15_years':'Uma nova fase',other:'Todos os outros momentos'};
 export function shopEvents(family,events){
  const primary=['birthday','wedding','15_years'];
- const illustrations={birthday:'/images/store-covers/infantil/colecao.webp',wedding:'/images/store-covers/casamento/premium.webp','15_years':'/images/store-covers/15-anos/colecao.webp',other:'/images/store-covers/outras-celebracoes/colecao.webp'};
- const picture=code=>'<img class="shop-event-illustration" src="'+e(illustrations[code])+'" alt="" decoding="async">';
- const eventButton=([code,name])=>btn('shop-event',code,picture(code)+'<strong>'+e(labels[code]||name)+'</strong>','shop-event-card');
+ const tile=(code,title)=>'<span class="shop-occasion-emblem" aria-hidden="true"><svg viewBox="0 0 40 38" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">'+occasionArt[code]+'</svg></span><strong>'+e(title)+'</strong><small>'+e(occasionCopy[code])+'</small><span class="shop-occasion-chevron" aria-hidden="true">›</span>';
  const main=primary.flatMap(key=>events.filter(x=>x[0]===key));
  const others=events.filter(x=>!primary.includes(x[0]));
- return shopHeading(SHOP_FAMILIES.find(x=>x[0]===family)?.[1]||'Celebrações','O que vamos celebrar?')+'<div class="shop-event-grid shop-event-grid-illustrated">'+main.map(eventButton).join('')+(others.length?'<details class="shop-event-card shop-event-other"><summary>'+picture('other')+'<strong>Outras celebrações</strong></summary><div class="shop-event-other-options">'+others.map(([code,name])=>btn('shop-event',code,e(labels[code]||name),'shop-event-change')).join('')+'</div></details>':'')+'</div>';
+ const eventButton=([code,name])=>btn('shop-event',code,tile(code,code==='wedding'?'Casamento':labels[code]||name),'shop-event-card shop-occasion-tile');
+ return shopHeading(SHOP_FAMILIES.find(x=>x[0]===family)?.[1]||'Celebrações','O que vamos celebrar?')+'<div class="shop-event-grid shop-event-grid-editorial">'+main.map(eventButton).join('')+(others.length?'<details class="shop-event-card shop-event-other shop-occasion-tile"><summary>'+tile('other','Outras celebrações')+'</summary><div class="shop-event-other-options">'+others.map(([code,name])=>btn('shop-event',code,e(labels[code]||name),'shop-event-change')).join('')+'</div></details>':'')+'</div>';
 }
 const museSoundIcon='<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><g class="muse-muted"><path d="m16 9 6 6m0-6-6 6"/></g><g class="muse-audible"><path d="M15 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/></g></svg>';
 export function shopPortfolio(entries,{home=false,filtered=false}={}){

@@ -701,7 +701,9 @@ test('admin entry HTML has correctly quoted executable module import (regression
 });
 
 test('all migrations run in SQLite with V1, V2 and disabled V3 staging intact', () => {
-  const DB = database(); assert.equal(DB.migrationCount, 73);
+  const DB = database(); assert.equal(DB.migrationCount, 74);
+  assert.deepEqual(JSON.parse(DB.sqlite.prepare("SELECT value FROM v2_settings WHERE key='v3_referral_program'").get().value),{discountType:'percent',discountValue:5,maxUses:10});
+  assert.equal(DB.sqlite.prepare('SELECT admin_enabled FROM v2_black_libri_campaign_state WHERE id=1').get().admin_enabled,0);
   for(const name of ['v2_admin_auth_attempts','v2_admin_followups','v2_admin_followup_events','v2_admin_sensitive_audit'])assert.ok(DB.sqlite.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(name));
   assert.ok(DB.sqlite.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='v3_referral_coupons'").get());
   assert.ok(DB.sqlite.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='v3_calendar_feed'").get());

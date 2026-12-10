@@ -2409,3 +2409,5 @@ body:is(.libri-v3-area-body,.libri-manual-body,.libri-legacy-area,.libri-legacy-
 .private-other-sections{margin-top:0}
 .private-support{width:100%;justify-content:center;box-sizing:border-box}
 @media(max-width:420px){.private-order-progress li{font-size:10px}.libri-v3-area .private-wizard{padding:14px}.private-form-footer>.btn{font-size:12px}}
+
+.private-simulation-banner{padding:10px 16px;background:#e9d6d7;color:#392b30;font-size:12px;text-align:center;line-height:1.6}.private-simulation-banner a{color:inherit;text-decoration:underline;font-weight:700}.manual-quote-status{font-size:11px;margin:0;color:var(--private-muted)}

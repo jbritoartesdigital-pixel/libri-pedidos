@@ -1,3 +1,4 @@
+import {readV3AccessLinks} from './v3-customer-access-links.js';
 import {momentsUpgradeOptions} from './moments-upgrade-quote.js';
 import {loadV2Catalog} from './v2-catalog.js';
 import {getV3Cancellation} from './v3-paid-cancellation.js';
@@ -79,7 +80,7 @@ export async function getV3ModularBriefing(db,token,context=null){
   }
   const schemaContext={order:{event_type:order.event_type,honoree_display_name:order.honoree_display_name,event_date:order.event_date},services:services.map(s=>({family:s.family,product_code:s.product_code,origin_supplement_id:!!s.origin_supplement_id,snapshot:{product:{code:s.snapshot.product.code,name:s.snapshot.product.name},addons:(s.snapshot.addons||[]).map(a=>({code:a.code,name:a.name})),variant:{config:s.family==='identidade_visual'?{atelie:{contractedApplications:s.snapshot.variant?.config?.atelie?.contractedApplications||[],includedMascotPoses:s.snapshot.variant?.config?.atelie?.includedMascotPoses}}:s.family==='retrospectiva'?{retrospective:s.snapshot.variant?.config?.retrospective}:{}},v3Extras:(s.snapshot.v3Extras||[]).map(x=>({code:x.code,quantity:x.quantity})),blackLibri:s.snapshot.blackLibri?.gift?{gift:{name:s.snapshot.blackLibri.gift.name,config:{giftOnly:s.snapshot.blackLibri.gift.config?.giftOnly,blackLibriPrizeCode:s.snapshot.blackLibri.gift.config?.blackLibriPrizeCode}}}:null}}))};
   const [supplements,financial]=await Promise.all([listV3Supplements(db,order.id),getV3SupplementTotals(db,order.id,order.total_cents)]);
-  return {...base,modules,schemaContext,briefingWhatsappUrl,momentsUpgrades,supplements,financial};
+  return {...base,modules,schemaContext,briefingWhatsappUrl,momentsUpgrades,supplements,financial,customerAccessLinks:await readV3AccessLinks(db,ctx)};
 }
 function normalizeField(f,value){
   if(!filled(value))return f.type==='multi_choice'?[]:'';

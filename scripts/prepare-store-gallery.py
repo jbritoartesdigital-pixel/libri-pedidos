@@ -17,6 +17,7 @@ import hashlib
 root = pathlib.Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("source", nargs="?", type=pathlib.Path, default=root / "assets/store-gallery")
+parser.add_argument("--verify-prepared", action="store_true", help="Validate preprocessed gallery without FFmpeg.")
 parser.add_argument("--allow-partial", action="store_true", help="Homologation only; never for production.")
 args = parser.parse_args()
 source = args.source
@@ -24,6 +25,37 @@ registry_text = (root / "public/js/client-v3-shop-muse.js").read_text()
 registry = json.loads(re.search(r"Object.freeze\((\[.*?\])\.map\(Object.freeze\)\)", registry_text, re.S).group(1))
 ids = [row["id"] for row in registry]
 assert len(ids) == len(set(ids)) == 21
+# Cache identity is bound to the exact reviewed source bytes and registry.
+def digest_file(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+def source_fingerprint():
+    files = sorted(p for p in source.iterdir() if p.is_file() and re.fullmatch(r"[a-z0-9-]+\.mp4(?:\.part-\d+)?", p.name))
+    # Ignore reconstructed split files if original parts are present.
+    files = [p for p in files if not p.name.endswith(".mp4") or not (source / (p.name + ".part-00")).exists()]
+    return hashlib.sha256(json.dumps({"registry": registry, "sources": [(p.name,digest_file(p)) for p in files]}, sort_keys=True).encode()).hexdigest()
+
+fingerprint = source_fingerprint()
+if args.verify_prepared:
+    target = root / "public/images/store-gallery"
+    manifest = json.loads((target / "manifest.json").read_text())
+    assert manifest["ids"] == ids, "Prepared gallery registry mismatch"
+    integrity = json.loads((target / "integrity.json").read_text())
+    assert integrity["source_fingerprint"] == fingerprint, "Prepared gallery source mismatch"
+    expected = {name + ext for name in ids for ext in (".mp4", ".webp")}
+    assert set(integrity["files"]) == expected, "Prepared gallery file list mismatch"
+    assert {p.name for p in target.iterdir()} == expected | {"manifest.json", "integrity.json"}, "Unexpected gallery assets"
+    for name in expected:
+        path = target / name
+        assert path.is_file() and digest_file(path) == integrity["files"][name], "Prepared asset checksum mismatch: " + name
+        assert 0 < path.stat().st_size <= 12 * 1024 * 1024, "Invalid prepared asset size: " + name
+        if name.endswith(".webp"):
+            with path.open("rb") as file:
+                header = file.read(12)
+            assert header[:4] == b"RIFF" and header[8:12] == b"WEBP", name
+    print("21 prepared clips and posters verified; no FFmpeg installation.")
+    raise SystemExit(0)
+
 # Reassemble large reviewed clips transferred in byte-exact parts.
 # Verify full-file SHA-256 before ffmpeg sees the media.
 split_clips = {
@@ -72,5 +104,9 @@ with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
         subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-map", "0:v:0", "-map", "0:a:0?", "-map_metadata", "-1", "-map_chapters", "-1", "-c", "copy", "-movflags", "+faststart", str(out)], check=True)
         subprocess.run(["ffmpeg", "-v", "error", "-ss", str(min(1, duration / 2)), "-i", str(out), "-frames:v", "1", "-vf", "scale=640:-2", "-quality", "82", str(staging / (name + ".webp"))], check=True)
     (staging / "manifest.json").write_text(json.dumps({"ids": ids}, ensure_ascii=False, indent=2))
+    (staging / "integrity.json").write_text(json.dumps({
+        "source_fingerprint": fingerprint,
+        "files": {p.name: digest_file(p) for p in sorted(staging.iterdir()) if p.suffix in (".mp4", ".webp")}
+    }, sort_keys=True))
     shutil.move(str(staging), str(target))
 print(f"{len(ids)}/21 clips and matching real thumbnails prepared; visual approval remains mandatory.")

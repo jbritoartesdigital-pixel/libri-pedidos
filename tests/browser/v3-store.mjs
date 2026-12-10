@@ -257,6 +257,18 @@ async function smoke(galleryOnly=false){
     assert.equal(await page.locator('[data-cart-addon-index]:checked').count(),0);
     assert.equal(await page.locator('[data-cart-addon-index]').count(),0);
     assert.equal(await page.locator('#shop-bag-count').innerText(),'1');
+    // Restore a legacy saved birthday cart with stale wedding browsing and entry model.
+    const savedCart=await page.evaluate(()=>{const d=JSON.parse(localStorage.getItem('libriV3Draft'));delete d.cartCelebration;d.eventSubtype='';d.shopBrowseFilter='wedding';d.entryProductCode='premium';localStorage.setItem('libriV3Draft',JSON.stringify(d));return d.cartItems;});
+    await page.goto(origin+'/loja',{waitUntil:'domcontentloaded'});await page.locator('[data-shop-view="home"]').waitFor();
+    await click(page,'shop-family','invitation');await click(page,'shop-event','birthday');await page.locator('[data-shop-view="catalog"]').waitFor();
+    assert.equal(await page.locator('#shop-change-title').count(),0);
+    assert.equal(await page.locator('.shop-product [data-value="premium"]').count(),0);
+    await click(page,'shop-detail','interactive_essential');await page.locator('[data-shop-view="detail"]').waitFor();
+    assert.match(await page.locator('.shop-detail-title').innerText(),/Aniversário infantil/i);
+    assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('libriV3Draft')).cartItems),savedCart);
+    await page.reload();await page.locator('[data-shop-view="detail"]').waitFor();
+    assert.match(await page.locator('.shop-detail-title').innerText(),/Aniversário infantil/i);
+    await click(page,'shop-bag');await page.locator('[data-shop-view="cart"]').waitFor();assert.equal(await page.locator('#shop-bag-count').innerText(),'1');
     await click(page,'cart-unified-checkout');
     await page.locator('[data-shop-view="addons"]').waitFor();assert.equal(await page.locator('.shop-addon-product').count(),5);assert.equal(await page.locator('[data-cart-addon-index]:checked').count(),0);await page.locator('.shop-addon-art').first().scrollIntoViewIfNeeded();await page.waitForFunction(()=>[...document.querySelectorAll('.shop-addon-art')].every(img=>img.complete&&img.naturalWidth>0));await page.screenshot({path:'artifacts/v3-browser/smoke-addons-390.png',fullPage:true});
     await click(page,'shop-addons-continue');

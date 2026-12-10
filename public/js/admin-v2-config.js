@@ -26,8 +26,7 @@ import {
 import {
   renderStoreCombos,
   renderStoreCoupons,
-} from './admin-v2-store-commercial.js?v=151';
-import { renderBlackLibri } from './admin-v2-black-libri.js?v=20261124-v95';
+} from './admin-v2-store-commercial.js?v=152';
 import { renderAtelieStore } from './admin-v2-atelie.js?v=20261124-admin-v3-83';
 
 async function renderStoreHistory(panel,offset=0){
@@ -59,7 +58,7 @@ export async function renderStore() {
     data.config;
 
   viewRoot.innerHTML = `
-    <div class="store-simulation-action"><a class="btn btn-primary" href="/loja?simular=1" target="_blank" rel="noopener noreferrer">Simular pedido</a><p class="muted">Teste a loja e a Black sem criar pedidos, cobranças ou reservas.</p></div>
+    <div class="store-simulation-action"><a class="btn btn-primary" href="/loja?simular=1" target="_blank" rel="noopener noreferrer">Simular pedido</a><p class="muted">Teste a loja sem criar pedidos, cobranças ou reservas.</p></div>
     <div class="store-navigation admin-store-navigation" aria-label="Organização da loja">
       <div class="store-navigation-group">
         <span class="store-navigation-label">Catálogo e vitrine</span>
@@ -78,7 +77,7 @@ export async function renderStore() {
         <div class="store-navigation-buttons">
           <button type="button" class="settings-tab" data-store-tab="coupons">Cupons</button>
           <button type="button" class="settings-tab" data-store-tab="campaigns">Campanhas combinadas</button>
-          <button type="button" class="settings-tab" data-store-tab="black-libri">Black Libri</button>
+          <button type="button" class="settings-tab" data-store-tab="referrals">Indicações</button>
         </div>
       </div>
       <div class="store-navigation-group">
@@ -167,8 +166,8 @@ export async function renderStore() {
       }
 
       if(tab==='campaigns'){void renderV3Campaigns(panel);return;}
-      if (tab === 'black-libri') {
-        renderBlackLibri(panel);
+      if (tab === 'referrals') {
+        renderStoreCoupons(panel,config,renderStore,{referrals:true});
         return;
       }
 
@@ -213,7 +212,7 @@ export async function renderStore() {
 
   const availableTabs = new Set([
     'storefront', 'products', 'atelie', 'retrospectives', 'addons', 'combos', 'gallery',
-    'coupons', 'campaigns', 'black-libri', 'settings', 'terms', 'contracts', 'history',
+    'coupons', 'campaigns', 'referrals', 'settings', 'terms', 'contracts', 'history',
   ]);
   document.querySelectorAll('[data-store-tab]').forEach(button =>
     button.addEventListener('click', () => {

@@ -11,7 +11,7 @@ function safePayment(value){try{const u=new URL(value);return u.protocol==='http
 export function renderReferralCard(area){
  const r=area.referral;if(!r||area.locked||area.cancellation||!/^IND-[A-Z0-9]+$/.test(r.code||''))return '';
  const benefit=r.discountType==='percent'?r.discountValue+'%':money(r.discountValue);
- return '<section class="card v3-client-service"><h3>Indique a Libri 💕</h3><p>Compartilhe seu código com uma amiga. Ela recebe '+esc(benefit)+' de desconto nas condições do cupom.</p><p><strong style="letter-spacing:.06em;overflow-wrap:anywhere">'+esc(r.code)+'</strong></p><button type="button" class="btn secondary" data-copy-referral>Copiar código</button></section>';
+ return '<section class="card v3-client-service"><h3>Indique a Libri 💕</h3><p>Compartilhe seu código com uma amiga. Ela recebe '+esc(benefit)+' de desconto nas condições do cupom.</p><p><strong style="letter-spacing:.06em;overflow-wrap:anywhere">'+esc(r.code)+'</strong></p>'+(r.validUntil?'<p>Válido até '+esc(new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo'}).format(new Date(r.validUntil)))+'.</p>':'')+'<button type="button" class="btn secondary" data-copy-referral>Copiar código</button></section>';
 }
 export function renderMomentsUpgrades(area){
   if(area.locked||area.cancellation)return '';

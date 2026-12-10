@@ -2274,3 +2274,12 @@ body{background:radial-gradient(ellipse at 80% 0,var(--studio-halo),transparent 
 #financeMovementTabs[hidden],#orderContractedDetails[hidden],#orderProductionQuick[hidden],#atelieArtProduction[hidden],#orderPaymentDetails[hidden],#orderBriefingPanel[hidden],#orderHistoryDetails[hidden],#orderContractDetails[hidden],#v3AdminOrder [data-v3-admin-page][hidden]{display:none!important}
 .order-section-nav-links [aria-pressed=true]{background:#4a3339;color:#fff;border-color:#4a3339}
 @media(max-width:620px){.order-section-nav-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.order-section-nav-links button{width:100%}.finance-tabs button{flex:1 1 42%}#financeMovementTabs button{flex:1 1 auto}.order-overview-grid{grid-template-columns:minmax(0,1fr)}}
+
+/* Ações de serviço: não comprimir dois botões longos ao lado dos dados. */
+#v3AdminOrder .v3-admin-mini-service{display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:12px}
+#v3AdminOrder .v3-mini-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:8px;min-width:0;align-items:stretch}
+#v3AdminOrder .v3-mini-actions:empty{display:none}
+#v3AdminOrder .v3-mini-actions>button,#v3AdminOrder .v3-delivery-message-shortcut>button{width:100%;max-width:none;min-width:0;min-height:44px;height:auto;white-space:normal;overflow-wrap:anywhere;line-height:1.25;margin:0;padding:10px 12px}
+#v3AdminOrder .v3-admin-mini-service>div:first-child{min-width:0;overflow-wrap:anywhere}
+#v3AdminOrder .v3-delivery-message-shortcut{margin:12px 0}
+@media(max-width:620px){#v3AdminOrder .v3-mini-actions{grid-template-columns:minmax(0,1fr)}.order-main-actions{grid-template-columns:minmax(0,1fr)}.order-main-actions>.btn{width:100%;min-width:0;min-height:44px;height:auto;white-space:normal;line-height:1.25}}

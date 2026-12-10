@@ -9,7 +9,7 @@ import {
 } from './admin-v2-core.js';
 
 import { initAdminDiagnostics } from './admin-v2-diagnostics.js';
-import { initAdminFeatureFinder } from './admin-v2-find.js?v=153';
+import { initAdminFeatureFinder } from './admin-v2-find.js?v=154';
 
 import {
   ensureAuth,
@@ -26,7 +26,7 @@ import {
 
 import {
   openOrder,
-} from './admin-v2-order.js?v=20261124-admin-v3-83&detail=155';
+} from './admin-v2-order.js?v=20261124-admin-v3-83&detail=156';
 
 import {
   renderAgenda,
@@ -42,7 +42,7 @@ import {
 
 import {
   renderStore,
-} from './admin-v2-config.js?v=157';
+} from './admin-v2-config.js?v=158';
 
 import {
   refreshBell,

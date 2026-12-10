@@ -112,7 +112,7 @@ export async function renderProduction(openOrder) {
   const stages=[
     ['ready_for_production','Próximos a produzir'],
     ['in_production','Em produção'],
-    ['ready_for_delivery','Prontos para entregar'],
+    ['ready_for_delivery','Aprovados e prontos para entregar'],
     ['waiting_customer','Aguardando cliente'],
     ['briefing_pending','Aguardando dados'],
     ['balance_pending','Saldo pendente'],

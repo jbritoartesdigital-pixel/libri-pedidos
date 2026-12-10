@@ -10,7 +10,8 @@ with sqlite3.connect(":memory:") as db:
         print("Validando", path.name)
         db.executescript(path.read_text(encoding="utf-8"))
     checks = [
-        ("Catálogo V2", "SELECT COUNT(*) FROM v2_products", 7),
+        ("Catálogo V2", "SELECT COUNT(*) FROM v2_products", 8),
+        ("Premium casamento", "SELECT price_cents FROM v2_product_variants WHERE code='premium_default'", 19000),
         ("Pacotes Ateliê", "SELECT COUNT(*) FROM v3_atelie_packages", 3),
         ("Termos gerais ativos", "SELECT COUNT(*) FROM v2_terms_versions WHERE active=1 AND length(trim(body))>0", 1),
     ]

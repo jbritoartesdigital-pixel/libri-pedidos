@@ -974,7 +974,7 @@ function renderShop(){
  else if(shopView==='browse')html=shopBrowse(SHOP_EVENTS,shopBrowseFilter,shopFormatOrder.slice().sort(shopPriceOrder).flatMap(code=>{const p=getProduct(code);const event=shopBrowseFilter||SHOP_EVENTS.find(([key])=>shopEventAllowed(code,key))?.[0];if(!p?.variants.length||!event||!shopEventAllowed(code,event))return [];const prices=p.variants.map(v=>Number(v.priceCents));return [{code,event,name:PRODUCTS[code].title,description:formatShort[code],price:prices.length>1?startingPrice(prices):money(prices[0])}];}),visibleShopPortfolio(shopBrowseFilter));
  else if(shopView==='events')html=shopEvents(shopFamily,shopEntry?SHOP_EVENTS.filter(x=>shopEventAllowed(shopEntry,x[0])):SHOP_EVENTS);
  else if(shopView==='subtype'){
- const choices=state.eventType==='other'&&(!shopEntry||shopEventAllowed(shopEntry,'birthday_adult'))?[['birthday_adult','Aniversário adulto'],...(EVENT_SUBTYPES.other||[])]:EVENT_SUBTYPES[state.eventType]||[];
+ const choices=state.eventType==='other'?[...(!shopEntry||shopEventAllowed(shopEntry,'birthday_adult')?[['birthday_adult','Aniversário adulto']]:[]),...(!shopEntry||shopEventAllowed(shopEntry,'celebration')?EVENT_SUBTYPES.celebration.map(([value,label])=>['celebration:'+value,label]):[]),...EVENT_SUBTYPES.other]:EVENT_SUBTYPES[state.eventType]||[];
  html=shopHeading(labelForEvent(),'Qual é a celebração?')+'<div class="shop-options">'+choices.map(x=>'<button class="shop-option" data-action="shop-subtype" data-value="'+clean(x[0])+'">'+clean(x[1])+' <span>›</span></button>').join('')+'</div>';
  }
  else if(shopView==='catalog')html=shopCatalogue(shopFamily,activeShopEvent(),shopItems())+(shopFamily==='invitation'?visibleShopPortfolio(activeShopEvent()):'');
@@ -1069,8 +1069,12 @@ async function handleShopAction(action,value){
  if(action==='shop-feature'){shopReturnView=shopView==='browse'?'browse':'catalog';if(!PRODUCTS[value]||!getProduct(value)?.variants.length)return true;shopFamily='invitation';shopEntry=value;if(shopView==='browse'&&shopBrowseFilter&&shopEventAllowed(value,shopBrowseFilter)){await shopChooseCategory(shopBrowseFilter);return true;}if(shopView!=='browse'&&state.eventType&&shopEventAllowed(value,activeShopEvent())){shopEntry='';await openShopDetail(value);}else shopNavigate('events');return true;}
  if(action==='shop-family'){shopReturnView='catalog';if(value==='invitation'){restoreCartCelebration();shopFamily='invitation';shopEntry='';state.entryProductCode='';state.entryViewExamples=false;shopBrowseFilter='';shopNavigate('events');return true;}if(!['identity','retrospective'].includes(value))return true;shopFamily=value;shopEntry='';if(state.eventType)shopNavigate('catalog');else shopNavigate('events');return true;}
  if(action==='shop-events'){shopNavigate('events');return true;}
- if(action==='shop-event'){if(shopEventDef(value)&&(!shopEntry||shopEventAllowed(shopEntry,value)))await shopChooseCategory(value);return true;}
- if(action==='shop-subtype'){if(value==='birthday_adult'&&state.eventType==='other'&&(!shopEntry||shopEventAllowed(shopEntry,value)))await shopChooseCategory(value);else if((EVENT_SUBTYPES[state.eventType]||[]).some(x=>x[0]===value))await shopEventChosen(state.eventType,value);return true;}
+ if(action==='shop-event'){if(value==='other'&&(!shopEntry||shopEventAllowed(shopEntry,value)))await shopEventChosen('other','','other');else if(shopEventDef(value)&&(!shopEntry||shopEventAllowed(shopEntry,value)))await shopChooseCategory(value);return true;}
+ if(action==='shop-subtype'){
+ if(value==='birthday_adult'&&state.eventType==='other'&&(!shopEntry||shopEventAllowed(shopEntry,value)))await shopChooseCategory(value);
+ else if(state.eventType==='other'&&value.startsWith('celebration:')&&(!shopEntry||shopEventAllowed(shopEntry,'celebration'))&&EVENT_SUBTYPES.celebration.some(x=>x[0]===value.slice(12)))await shopEventChosen('celebration',value.slice(12),'celebration');
+ else if((EVENT_SUBTYPES[state.eventType]||[]).some(x=>x[0]===value))await shopEventChosen(state.eventType,value);return true;
+ }
  if(action==='shop-catalog'){shopNavigate(shopReturnView);return true;}
  if(action==='shop-detail'){shopReturnView='catalog';await openShopDetail(value);return true;}
  if(action==='shop-addon'){if(!currentVariant()||!availableGroups().some(g=>g[0]===value))return true;const options=catalog.addons.filter(a=>a.group===value);if(options.length===1)await advanceGuided(value,hasGroup(value)?null:options[0].code);else openAddonGroup(value,true);return true;}

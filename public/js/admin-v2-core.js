@@ -256,7 +256,7 @@ export function setViewMeta(title, eyebrow) {
 
 export function loading(label = 'Carregando...') {
   viewRoot.innerHTML = `
-    <div class="card admin-loading" role="status"><img src="/images/libri-emblem.png" alt="" width="44" height="44"><strong>${esc(label==='Carregando...'?'Preparando seu painel':label)}</strong><span class="admin-loading-line" aria-hidden="true"></span></div>
+    <div class="admin-loading" role="status" aria-label="${esc(label)}"><span class="admin-spinner" aria-hidden="true"></span></div>
   `;
 }
 

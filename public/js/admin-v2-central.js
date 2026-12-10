@@ -19,6 +19,7 @@ const SEARCH_MODEL_TYPES = [
   ['interactive_gif', 'Interativo GIF'],
   ['book', 'Livro digital'],
   ['infinite', 'Convite infinito'],
+  ['premium', 'Premium'],
   ['atelie_essencia', 'Identidade Visual · Essência'],
   ['atelie_encanto', 'Identidade Visual · Encanto'],
   ['atelie_universo', 'Identidade Visual · Universo'],
@@ -187,50 +188,58 @@ export async function renderCentral(openOrder,{ordersOnly=false}={}) {
     const existing=todayMap.get(item.code);
     const text=String(reason||item.statusLabel||'Conferir pedido');
     if(!existing){todayMap.set(item.code,{...item,reasons:[text],due,priority});return;}
+    if(!existing.quickWhatsappUrl&&item.quickWhatsappUrl)existing.quickWhatsappUrl=item.quickWhatsappUrl;
     if(!existing.reasons.includes(text))existing.reasons.push(text);
     if(due&&(!existing.due||due<existing.due))existing.due=due;
     if(priority<existing.priority){existing.priority=priority;existing.status=item.status||existing.status;existing.statusLabel=item.statusLabel||existing.statusLabel;}
   }
   for(const item of exceptions)addToday(item,item.attentionReason,'',0);
-  for(const item of attentionItems)addToday(item,item.attentionReason||item.nextAction,item.deliveryWindow?.end||item.deliveryEnd||'',1);
-  for(const item of newOrders)addToday(item,item.nextAction||'Iniciar produção',item.deliveryWindow?.end||'',2);
+  for(const item of attentionItems){
+    if(!ordersOnly&&['waiting_customer','adjustments'].includes(item.status))continue;
+    addToday(item,item.attentionReason||item.nextAction,item.deliveryWindow?.end||item.deliveryEnd||'',1);
+  }
+  const readyOrders=newOrders.filter(o=>!o.services||o.services.some(s=>s.productionStatus==='ready')).filter(o=>o.services||o.status==='ready_for_production');
+  const readyCodes=new Set(readyOrders.map(o=>o.code));
+  for(const item of (ordersOnly?newOrders:readyOrders))addToday(item,'Iniciar produção',item.deliveryWindow?.end||'',2);
+  if(!ordersOnly){for(const item of pendingPayments)addToday(item,item.statusLabel||'Pagamento pendente','',3);
+    for(const item of (c.modularQueues?.recoverable||[]))addToday(item,'Possível retomada da compra','',3);
+    for(const item of newOrders.filter(o=>o.services&&o.services.some(s=>s.productionStatus==='pending'))){addToday(item,'Conferir dados e disponibilidade','',2);}
+  }
   for(const item of active.filter(x=>x.deliveryWindow?.end&&x.deliveryWindow.end<=c.today))addToday(item,(item.productName||'Serviço')+' · entrega '+dateBr(item.deliveryWindow.end),item.deliveryWindow.end,1);
   for(const item of (c.workload?.orders||[]).filter(x=>x.end&&x.end<=c.today))addToday(item,'Entrega '+dateBr(item.end),item.end,1);
   let followups=[];let followupsUnavailable=false;try{followups=(await api('/api/admin/v2/followups')).followups||[];}catch{followupsUnavailable=true;}
   for(const item of followups.filter(x=>x.nextContactDay&&x.nextContactDay<=c.today))addToday(item,'Retorno: '+(item.purpose||'Conferir contato'),item.nextContactDay,2);
   const followupByCode=new Map(followups.map(x=>[x.code,x]));
-  const followupAction=item=>{const f=followupByCode.get(item.code);return '<div class="followup-line"><small>'+(f?.lastContactAt?'Último contato: '+esc(dateBr(f.lastContactAt.slice(0,10))):'Sem contato registrado')+(f?.nextContactDay?' · Retorno '+esc(dateBr(f.nextContactDay)):'')+'</small><button type="button" class="btn btn-ghost btn-small" data-followup="'+esc(item.code)+'">Registrar contato / retorno</button></div>';};
-  const todayItems=[...todayMap.values()].sort((a,b)=>a.priority===0&&b.priority!==0?-1:b.priority===0&&a.priority!==0?1:(a.due||'9999').localeCompare(b.due||'9999')||a.priority-b.priority||a.code.localeCompare(b.code)).map(x=>({...x,attentionReason:[...x.reasons,...(x.due?['Prazo '+dateBr(x.due)]:[])].join(' · '),statusLabel:x.statusLabel||'Entrega a conferir'}));
+  const recoverableCodes=new Set((c.modularQueues?.recoverable||[]).map(x=>x.code));
+  const paymentCodes=new Set(pendingPayments.map(x=>x.code));
+  const dueCodes=new Set([...active.filter(x=>x.deliveryWindow?.end&&x.deliveryWindow.end<=c.today),...(c.workload?.orders||[]).filter(x=>x.end&&x.end<=c.today),...attentionItems.filter(x=>x.deliveryWindow?.end&&x.deliveryWindow.end<=c.today)].map(x=>x.code));
+  const returnCodes=new Set(followups.filter(x=>x.nextContactDay&&x.nextContactDay<=c.today).map(x=>x.code));
+  const followupAction=item=>{const f=followupByCode.get(item.code);if(!ordersOnly&&!f?.nextContactDay&&!['briefing_pending','awaiting_payment','balance_pending'].includes(item.status)&&!recoverableCodes.has(item.code))return '';return '<div class="followup-line"><small>'+(f?.lastContactAt?'Último contato: '+esc(dateBr(f.lastContactAt.slice(0,10))):'Sem contato registrado')+(f?.nextContactDay?' · Retorno '+esc(dateBr(f.nextContactDay)):'')+'</small><button type="button" class="btn btn-ghost btn-small" data-followup="'+esc(item.code)+'">Registrar contato / retorno</button></div>';};
+  const todayItems=[...todayMap.values()].sort((a,b)=>a.priority===0&&b.priority!==0?-1:b.priority===0&&a.priority!==0?1:(a.due||'9999').localeCompare(b.due||'9999')||a.priority-b.priority||a.code.localeCompare(b.code)).map(x=>({...x,attentionReason:[...x.reasons,...(x.due?['Prazo '+dateBr(x.due)]:[])].join(' · '),statusLabel:!ordersOnly&&['adjustments','waiting_customer'].includes(x.status)?'Em acompanhamento':x.statusLabel||'Entrega a conferir'}));
+  const filters=[['all','Todas',null],['due','Entregas até hoje',dueCodes],['ready','Prontos para produzir',readyCodes],['returns','Retornos devidos',returnCodes],['payment','Pagamentos pendentes',paymentCodes],['recovery','Recuperar vendas',recoverableCodes]];
+  const filterButtons=filters.map(([key,label,codes])=>'<button type="button" class="central-focus-filter" data-central-filter="'+key+'" aria-pressed="'+(key==='all')+'"><strong>'+todayItems.filter(x=>!codes||codes.has(x.code)).length+'</strong><span>'+label+'</span></button>').join('');
   viewRoot.innerHTML = `
-    ${!ordersOnly?`<section class="admin-hero" aria-label="Resumo executivo"><div class="admin-hero-copy"><span class="hero-kicker">LIBRI / ESTÚDIO EM MOVIMENTO</span><h2>Seu dia, em ordem.</h2><p>${esc(dateBr(c.today))} · Visão da operação</p></div><div class="hero-revenue"><small>Recebido neste mês</small><strong>${money(c.finance.cashCents)}</strong><span>Vendas: ${money(c.finance.salesCents)} · A receber: ${money(c.finance.receivableCents)}</span></div><img class="hero-emblem" src="/images/libri-emblem.png" alt=""></section>`:''}
-    <div class="central-quick-summary" aria-label="Resumo operacional">
-      <a href="#central-new" class="central-quick-item"><small>Novos pedidos</small><strong>${newOrders.length}</strong><span>Iniciar produção</span></a>
-      <a href="#central-payments" class="central-quick-item"><small>Pagamentos pendentes</small><strong>${pendingPayments.length}</strong><span>Entradas e saldos</span></a>
-      <a href="#central-ongoing" class="central-quick-item"><small>Pedidos integrados em andamento</small><strong>${modular.length}</strong><span>Serviços ativos</span></a>
-      <a href="#central-deadlines" class="central-quick-item"><small>Prazos próximos</small><strong>${soon.length}</strong><span>Até 7 dias</span></a>
-    </div>
-    <div class="recovery-quick"><a href="#central-recovery" class="central-recovery-link"><span><strong>Recuperar vendas</strong><small>${(c.modularQueues?.recoverable||[]).length?`${(c.modularQueues?.recoverable||[]).length} oportunidades para conferir`:"Nenhuma oportunidade elegível agora"}</small></span><span aria-hidden="true">›</span></a></div>
+    ${!ordersOnly?`<section class="central-greeting" aria-label="Resumo do dia"><div><h2>Seu dia, em ordem.</h2><p>${esc(dateBr(c.today))}</p></div></section>`:''}
+    ${ordersOnly?`<div class="recovery-quick"><a href="#central-recovery" class="central-recovery-link"><span><strong>Recuperar vendas</strong><small>${(c.modularQueues?.recoverable||[]).length} oportunidades para conferir</small></span><span aria-hidden="true">›</span></a></div>`:''}
     ${ordersOnly&&exceptions.length?`<section class="card admin-critical-alerts" style="margin-top:14px"><div class="section-title"><h2>Conferências necessárias</h2><span class="status">${exceptions.length}</span></div><div class="list">${exceptions.map(attentionRow).join('')}</div></section>`:''}
     <section class="card attention-center">
       <div class="section-title">
         <div>
-          <span class="eyebrow">Prioridade</span>
-          <h2 style="margin:4px 0 0">Hoje</h2><small class="muted">Hoje precisa da sua atenção. Uma fila por pedido, com prazos prioritários.</small>
+          <h2>Precisa da sua atenção</h2>
         </div>
-        <span class="status">${todayItems.length} pedidos</span>
+        <span class="status" id="central-visible-count">${todayItems.length} pedidos</span>
       </div>
 
-      <div class="list">
-        ${
-          todayItems.length
-            ? todayItems.map(item=>attentionRow(item)+followupAction(item)).join('')
-            : empty('Nenhuma pendência prioritária agora.')
-        }
+      ${!ordersOnly?'<div class="central-focus-filters" aria-label="Filtrar prioridades">'+filterButtons+'</div>':''}
+      <div class="list central-priority-list">
+        ${todayItems.map(item=>'<article class="central-priority-card" data-central-priority="'+esc(item.code)+'">'+attentionRow(item)+followupAction(item)+'</article>').join('')}
+        <p id="central-priority-empty" class="muted" ${todayItems.length?'hidden':''}>Nenhuma pendência nesta fila.</p>
       </div>
     </section>
 
     <section class="card admin-order-search" id="advancedOrderSearch">
-      <div class="section-title"><h2>${ordersOnly?'Todos os pedidos':'Encontrar um pedido'}</h2></div>
+      <div class="section-title"><h2>${ordersOnly?'Seus pedidos':'Encontrar um pedido'}</h2></div>
+      ${ordersOnly?'<p class="muted orders-list-note">Cancelados e arquivados ficam ocultos por padrão.</p>':''}
       <div class="field">
         <label for="advOrderQuery">Nome, WhatsApp ou código</label>
         <input class="input" id="advOrderQuery" type="search"
@@ -241,7 +250,7 @@ export async function renderCentral(openOrder,{ordersOnly=false}={}) {
         <p class="muted" style="font-size:12px;margin:8px 0">A busca também encontra pedidos arquivados.</p>
         <div class="form-grid">
         <div class="field"><label for="advOrderStatus">Situação</label><select class="select" id="advOrderStatus">
-          <option value="">Todas</option>
+          <option value="">${ordersOnly?'Todas, exceto cancelados':'Todas'}</option>
           ${[['awaiting_payment','Aguardando pagamento'],['briefing_pending','Dados pendentes'],
             ['ready_for_production','Pronto para produção'],['in_production','Em produção'],
             ['waiting_customer','Aguardando cliente'],['adjustments','Ajustes'],
@@ -522,30 +531,31 @@ export async function renderCentral(openOrder,{ordersOnly=false}={}) {
   `;
 
   // Keep search and critical exceptions visible. Other existing sections remain accessible in tabs.
-  const sections=[['today','Hoje'],['orders','Pedidos'],['agenda','Agenda'],['numbers','Indicadores']];
-  const nav=document.createElement('nav');nav.className='central-section-tabs';nav.setAttribute('aria-label','Seções da Central');
-  nav.innerHTML=sections.map(([id,label])=>'<button type="button" data-central-section="'+id+'" aria-pressed="false">'+label+'</button>').join('');
-  viewRoot.querySelector('#advancedOrderSearch')?.after(nav);
-  const panels={};
-  for(const [id,label] of sections){const el=document.createElement('section');el.className='central-section-page';el.dataset.centralPage=id;el.setAttribute('aria-label',label);viewRoot.append(el);panels[id]=el;}
-  const move=(selector,id)=>{const el=viewRoot.querySelector(selector);if(el)panels[id].append(el);};
-  move('#central-recovery','orders');move('#central-new','orders');move('#central-payments','orders');move('#central-ongoing','orders');
-  move('#central-schedule-grid','agenda');move('#central-workload','agenda');move('#central-capacity','agenda');
-  move('.monthly-goal-card','numbers');move('#central-finance-kpis','numbers');move('.central-analytics','numbers');move('.central-shortcut-fold','numbers');
-  move('.attention-center','today');move('#central-parties-today','today');
-  if(!ordersOnly){const timeline=[...active.filter(s=>s.deliveryWindow?.end).map(s=>({code:s.code,title:s.honoreeName+' · '+s.productName,day:s.deliveryWindow.end,label:'Entrega',key:s.code+'|'+s.family})),...(c.workload?.orders||[]).map(s=>({code:s.code,title:s.honoreeName,day:s.end,label:'Entrega',key:s.code+'|legacy'})),...(c.partiesUpcoming||[]).map(s=>({code:s.code,title:s.honoreeName,day:s.eventDate,label:'Festa',key:s.code+'|party'}))].filter(x=>x.day).sort((a,b)=>a.day.localeCompare(b.day));const unique=[...new Map(timeline.map(x=>[x.key,x])).values()].slice(0,8);const el=document.createElement('section');el.className='card admin-day-timeline';el.innerHTML='<div class="section-title"><h2>Próximos compromissos</h2></div><div class="timeline-list">'+(unique.map(x=>'<button type="button" class="timeline-item" data-open-order="'+esc(x.code)+'"><span>'+dateBr(x.day)+'</span><div><strong>'+esc(x.title)+'</strong><small>'+esc(x.label)+'</small></div></button>').join('')||empty('Nenhum compromisso previsto.'))+'</div>';panels.today.append(el);}
-  function showSection(id){if(!panels[id])return;for(const [k,el] of Object.entries(panels))el.hidden=k!==id;for(const b of nav.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.centralSection===id));}
-  nav.addEventListener('click',e=>{const b=e.target.closest('[data-central-section]');if(b)showSection(b.dataset.centralSection);});
-  for(const link of viewRoot.querySelectorAll('.central-quick-summary a,.central-recovery-link'))link.addEventListener('click',e=>{e.preventDefault();showSection('orders');const target=viewRoot.querySelector(link.getAttribute('href'));if(target?.tagName==='DETAILS')target.open=true;target?.scrollIntoView({block:'start'});});
+  // Preserve the separate Orders screen while making Central an action-focused dashboard.
   if(ordersOnly){
-    viewRoot.querySelector('.central-quick-summary')?.remove();
-    panels.orders.classList.add('admin-orders-page');
-    for(const id of ['today','agenda','numbers'])panels[id].remove();
-    nav.remove();
-    const exception=viewRoot.querySelector(':scope > .card:not(#advancedOrderSearch)');
-    if(exception)panels.orders.prepend(exception);
-    showSection('orders');
-  }else showSection('today');
+    // One authoritative paginated search list. Financial/operational queues belong to Central.
+    for(const selector of ['.admin-critical-alerts','.recovery-quick','.attention-center','#central-schedule-grid','#central-workload','#central-capacity','#central-ongoing','.monthly-goal-card','#central-finance-kpis','.central-analytics','.central-shortcut-fold'])viewRoot.querySelector(selector)?.remove();
+    const search=viewRoot.querySelector('#advancedOrderSearch');search?.classList.add('orders-only-search');
+    const tabs=document.createElement('div');tabs.className='orders-quick-filters';tabs.setAttribute('aria-label','Filtrar pedidos');
+    tabs.innerHTML=[['','Todos'],['awaiting_payment','Pagamento pendente'],['in_production','Em produção'],['finalized','Entregues'],['cancelled','Cancelados']].map(([code,label])=>'<button type="button" data-orders-status="'+code+'" aria-pressed="'+(!code)+'">'+label+'</button>').join('');
+    search?.querySelector('#advancedOrderResults')?.before(tabs);
+    const statusControl=search?.querySelector('#advOrderStatus');
+    tabs.addEventListener('click',e=>{const button=e.target.closest('[data-orders-status]');if(!button||!statusControl)return;statusControl.value=button.dataset.ordersStatus;statusControl.dispatchEvent(new Event('change'));});
+    statusControl?.addEventListener('change',()=>tabs.querySelectorAll('button').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.ordersStatus===statusControl.value))));
+  }else{
+    const nav=document.createElement('nav');nav.className='central-section-tabs central-focus-tabs';nav.setAttribute('aria-label','Seções da Central');
+    nav.innerHTML='<button type="button" data-central-section="today" aria-pressed="true">Hoje</button><button type="button" data-central-section="numbers" aria-pressed="false">Indicadores</button>';
+    const todayPanel=document.createElement('section'),numbers=document.createElement('section');
+    todayPanel.className='central-section-page central-focus-today';todayPanel.dataset.centralPage='today';todayPanel.setAttribute('aria-label','Hoje');
+    numbers.className='central-section-page';numbers.dataset.centralPage='numbers';numbers.setAttribute('aria-label','Indicadores');numbers.hidden=true;
+    for(const selector of ['.attention-center','#central-parties-today']){const el=viewRoot.querySelector(selector);if(el)todayPanel.append(el);}
+    for(const selector of ['.monthly-goal-card','.central-analytics']){const el=viewRoot.querySelector(selector);if(el)numbers.append(el);}
+    for(const selector of ['#central-schedule-grid','#central-workload','#central-capacity','#central-ongoing','#central-finance-kpis','.central-shortcut-fold'])viewRoot.querySelector(selector)?.remove();
+    viewRoot.querySelector('#advancedOrderSearch')?.classList.add('central-compact-search');
+    viewRoot.append(nav,todayPanel,numbers);
+    nav.addEventListener('click',e=>{const b=e.target.closest('[data-central-section]');if(!b)return;const isToday=b.dataset.centralSection==='today';todayPanel.hidden=!isToday;numbers.hidden=isToday;nav.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));});
+    todayPanel.querySelectorAll('[data-central-filter]').forEach(b=>b.addEventListener('click',()=>{const def=filters.find(x=>x[0]===b.dataset.centralFilter),codes=def?.[2];let shown=0;todayPanel.querySelectorAll('[data-central-priority]').forEach(el=>{el.hidden=!!codes&&!codes.has(el.dataset.centralPriority);if(!el.hidden)shown++;});todayPanel.querySelectorAll('[data-central-filter]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));todayPanel.querySelector('#central-visible-count').textContent=shown+' '+(shown===1?'pedido':'pedidos');todayPanel.querySelector('#central-priority-empty').hidden=shown!==0;}));
+  }
 
   const searchButton = document.getElementById('runAdvancedOrderSearch');
   const quickSearch = document.getElementById('advOrderQuery');
@@ -571,6 +581,14 @@ export async function renderCentral(openOrder,{ordersOnly=false}={}) {
       ? 'Mostrar mais filtros • ativos' : 'Mostrar mais filtros';
   };
 
+  function orderListCard(item){
+    const labels={awaiting_payment:'Aguardando pagamento',briefing_pending:'Dados pendentes',ready_for_production:'Pronto para produção',in_production:'Em produção',waiting_customer:'Em acompanhamento',adjustments:'Em acompanhamento',approved:'Aprovado',balance_pending:'Saldo pendente',ready_for_delivery:'Pronto para entrega',finalized:'Entregue',capacity_review:'Agenda em revisão',cancellation_review:'Cancelamento em revisão',cancelled:'Cancelado',awaiting_urgency_decision:'Encaixe em análise',urgency_approved:'Encaixe aprovado'};
+    const services=item.modular?(item.services||[]):[{productName:item.productName||SEARCH_MODEL_LABELS[item.productCode]||item.productCode||'Modelo não informado',sceneCount:item.sceneCount,deliveryEnd:item.deliveryEnd}];
+    const payment=item.totalCents==null?'Valor não informado':'Recebido '+money(item.receivedCents)+' · Total '+money(item.totalCents);
+    const serviceRows=services.map(service=>'<span class="orders-service"><strong>'+esc(service.productName||SEARCH_MODEL_LABELS[service.productCode]||service.productCode||'Serviço')+'</strong>'+(Number(service.sceneCount)>0?' · '+Number(service.sceneCount)+' '+(Number(service.sceneCount)===1?'cena':'cenas'):'')+(service.deliveryEnd?' <small>Entrega '+dateBr(service.deliveryEnd)+'</small>':'')+'</span>').join('');
+    return '<button class="row-card orders-list-card" type="button" data-searched-order="'+esc(item.code)+'"><span class="orders-card-top"><small>'+esc(item.code)+'</small><span class="status '+statusClass(item.status)+'">'+esc(labels[item.status]||item.status)+(item.archived?' · Arquivado':'')+'</span></span><strong class="orders-honoree">'+esc(item.honoreeName)+'</strong><small>'+esc(item.customerName)+' · Festa '+dateBr(item.eventDate)+'</small><span class="orders-services">'+serviceRows+'</span><span class="orders-card-bottom"><small>'+esc(payment)+'</small><span aria-hidden="true">›</span></span></button>';
+  }
+
   async function runOrderSearch(page=0) {
     if(!searchResults.isConnected)return;
     searchPage=Number.isInteger(page)?Math.max(0,page):0;
@@ -591,7 +609,7 @@ export async function renderCentral(openOrder,{ordersOnly=false}={}) {
     ];
     const params = new URLSearchParams(values.map(([key,id]) =>
       [key, document.getElementById(id).value.trim()]));
-    if(ordersOnly){params.set('limit',String(pageSize));params.set('offset',String(searchPage*pageSize));}
+    if(ordersOnly){params.set('hideCancelled','1');params.set('limit',String(pageSize));params.set('offset',String(searchPage*pageSize));}
     const results = searchResults;
     searchButton.disabled = true;
     results.innerHTML = '<small>Buscando...</small>';
@@ -599,7 +617,7 @@ export async function renderCentral(openOrder,{ordersOnly=false}={}) {
       const data = await api('/api/admin/v2/orders/search?' + params);
       if (revision !== searchRevision || !results.isConnected) return;
       const all=data.orders||[],rows=ordersOnly?all.slice(0,pageSize):all,total=Number(data.total??all.length);
-      results.innerHTML = rows.map(item => `
+      results.innerHTML = rows.map(item => ordersOnly?orderListCard(item):`
         <button class="row-card" type="button" data-searched-order="${esc(item.code)}"
           style="text-align:left;cursor:pointer">
           <strong>${esc(item.code)} • ${esc(item.honoreeName)}</strong>
@@ -667,6 +685,7 @@ export async function renderCentral(openOrder,{ordersOnly=false}={}) {
   document.getElementById('clearAdvancedOrderSearch')?.addEventListener('click', () => {
     for (const id of filterIds) document.getElementById(id).value = '';
     document.getElementById('advOrderArchived').value = defaultArchived;
+    viewRoot.querySelectorAll('[data-orders-status]').forEach(b=>b.setAttribute('aria-pressed',String(!b.dataset.ordersStatus)));
     refreshFilterIndicator();
     void runOrderSearch();
   });

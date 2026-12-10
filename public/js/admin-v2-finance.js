@@ -162,11 +162,12 @@ export async function renderFinance(openOrderDetail = null) {
         class="btn btn-primary"
         type="button"
       >
-        Adicionar lançamento
+        + Registrar recebimento
       </button>
     </div>
 
-    <nav class="admin-segmented finance-tabs" aria-label="Seções financeiras">${[['summary','Resumo'],['movements','Movimentações'],['receivables','A receber'],['supplements','Complementos'],['refunds','Devoluções'],['performance','Desempenho']].map(([id,label])=>`<button type="button" data-finance-tab="${id}" aria-pressed="false">${label}</button>`).join('')}</nav>
+    <nav class="admin-segmented finance-tabs" aria-label="Seções financeiras">${[['summary','Resumo'],['movements','Movimentações'],['receivables','A receber'],['performance','Desempenho']].map(([id,label])=>`<button type="button" data-finance-tab="${id}" aria-pressed="false">${label}</button>`).join('')}</nav>
+    <nav id="financeMovementTabs" class="admin-segmented" aria-label="Tipos de movimentação" hidden>${[['movements','Lançamentos'],['supplements','Complementos'],['refunds','Devoluções']].map(([id,label])=>`<button type="button" data-finance-subtab="${id}" aria-pressed="false">${label}</button>`).join('')}</nav>
     <div id="financeContent"></div>
   `;
 
@@ -177,10 +178,24 @@ export async function renderFinance(openOrderDetail = null) {
       );
 
   const financeTabs=[...viewRoot.querySelectorAll('[data-finance-tab]')];
+  const movementTabs=[...viewRoot.querySelectorAll('[data-finance-subtab]')];
+  const movementPages=new Set(['movements','supplements','refunds']);
   let activeFinanceTab=new URLSearchParams(location.search).get('financeTab')||'summary';
-  if(!financeTabs.some(b=>b.dataset.financeTab===activeFinanceTab))activeFinanceTab='summary';
-  function showFinanceTab(tab){activeFinanceTab=tab;financeTabs.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.financeTab===tab)));content.querySelectorAll('[data-finance-page]').forEach(el=>el.hidden=el.dataset.financePage!==tab);}
-  financeTabs.forEach(b=>b.addEventListener('click',()=>{showFinanceTab(b.dataset.financeTab);const url=new URL(location.href);url.searchParams.set('financeTab',activeFinanceTab);history.replaceState({},'',url.pathname+url.search+url.hash);}));
+  if(!financeTabs.some(b=>b.dataset.financeTab===activeFinanceTab)&&!movementPages.has(activeFinanceTab))activeFinanceTab='summary';
+  function showFinanceTab(tab){
+    activeFinanceTab=tab;
+    const isMovement=movementPages.has(tab);
+    financeTabs.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.financeTab===(isMovement?'movements':tab))));
+    document.getElementById('financeMovementTabs').hidden=!isMovement;
+    movementTabs.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.financeSubtab===tab)));
+    content.querySelectorAll('[data-finance-page]').forEach(el=>el.hidden=el.dataset.financePage!==tab);
+  }
+  function navigateFinance(tab){
+    showFinanceTab(tab);
+    const url=new URL(location.href);url.searchParams.set('financeTab',tab);history.replaceState({},'',url.pathname+url.search+url.hash);
+  }
+  financeTabs.forEach(b=>b.addEventListener('click',()=>navigateFinance(b.dataset.financeTab)));
+  movementTabs.forEach(b=>b.addEventListener('click',()=>navigateFinance(b.dataset.financeSubtab)));
   showFinanceTab(activeFinanceTab);
   const preset =
     document
@@ -301,12 +316,10 @@ export async function renderFinance(openOrderDetail = null) {
           'Carregando financeiro...',
         );
 
-      const data =
-        await api(
-          `/api/admin/v2/finance?${
-            params
-          }`,
-        );
+      let data;
+      try {data=await api(`/api/admin/v2/finance?${params}`);}
+      catch(error){if(content.isConnected)content.innerHTML=empty('Não foi possível carregar o financeiro. '+(error.message||''));return;}
+      if(!content.isConnected)return;
 
       const finance =
         data.finance
@@ -326,77 +339,31 @@ export async function renderFinance(openOrderDetail = null) {
         || [];
 
       const sales=Number(summary.salesCents||0),received=Number(summary.cashInCents||0),refunds=Number(summary.refundsCents||0),count=Number(summary.salesCount||0),ticket=count>0?Math.round(sales/count):null;
-      const graphValues=[['Vendas',sales],['Recebido bruto',received],['Devoluções',refunds]],max=Math.max(1,...graphValues.map(x=>Math.abs(x[1])));
       const productRows=finance.breakdown?.byProduct||[],productMax=Math.max(1,...productRows.map(p=>Math.abs(Number(p.salesCents||0))));
       content.innerHTML = `
-        <div data-finance-page="summary" class="finance-page"><div class="finance-visual-grid"><section class="finance-hero"><span class="hero-kicker">LIBRI / CAIXA</span><small>Recebido bruto no período</small><strong>${money(received)}</strong><div class="finance-hero-facts"><div><span>Vendas</span><b>${money(sales)}</b></div><div><span>Ticket médio das vendas</span><b>${ticket===null?'Sem vendas':money(ticket)}</b></div></div><small>Recebimentos e vendas são medidos por datas diferentes.</small></section><section class="card finance-compare"><h2>Visão do período</h2>${graphValues.map(([label,value])=>`<div class="financial-bar-row"><span>${esc(label)}</span><strong>${money(value)}</strong><div class="financial-bar-track"><i style="width:${Math.min(100,100*Math.abs(value)/max)}%"></i></div></div>`).join('')}<small class="muted">Valores independentes, não somados. Devoluções são saídas.</small></section></div><div class="kpi-grid">
-          <article class="kpi">
-            <span>Vendas realizadas</span>
-            <strong>
-              ${money(summary.salesCents)}
-            </strong>
-          </article>
-
-          <article class="kpi">
-            <span>Entrou no caixa (bruto)</span>
-            <strong>
-              ${money(summary.cashInCents)}
-            </strong>
-          </article>
-
-          <article class="kpi">
-            <span>A receber • vendas do período</span>
-            <strong>
-              ${money(summary.receivableCents)}
-            </strong>
-          </article>
-
-          <article class="kpi">
-            <span>A receber • total aberto</span>
-            <strong>
-              ${money(summary.openReceivableAllCents)}
-            </strong>
-          </article>
-        </div>
-
-        <div class="kpi-grid" style="margin-top:12px">
-          <article class="kpi">
-            <span>Taxas e descontos Mercado Pago</span>
-            <strong>
-              ${summary.mercadoPagoFeesComplete
-                ? money(summary.mercadoPagoFeeCents)
-                : 'A conciliar'}
-            </strong>
-            <small>Diferença entre o valor bruto e o valor líquido creditado.</small>
-            ${summary.mercadoPagoFeesComplete
-              ? ''
-              : `<small>${Number(summary.mercadoPagoFeePendingCount || 0)} pagamento(s)</small>`}
-          </article>
-
-          <article class="kpi">
-            <span>Descontos</span>
-            <strong>
-              ${money(summary.discountsCents)}
-            </strong>
-          </article>
-
-          <article class="kpi">
-            <span>Urgência</span>
-            <strong>
-              ${money(summary.urgencyAmountCents)}
-            </strong>
-          </article>
-
-          <article class="kpi">
-            <span>Movimento líquido</span>
-            <strong>
-              ${summary.netCashMovementComplete
-                ? money(summary.netCashMovementCents)
-                : 'A conciliar'}
-            </strong>
-          </article>
-        </div>
-
+        <div data-finance-page="summary" class="finance-page">
+          <section class="finance-hero">
+            <small>Recebimentos brutos no período</small>
+            <strong>${money(received)}</strong>
+            <div class="finance-hero-facts" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">
+              <div><span>Vendas no período</span><b>${money(sales)}</b></div>
+              <div><span>Movimento líquido</span><b>${summary.netCashMovementComplete?money(summary.netCashMovementCents):'A conciliar'}</b></div>
+              <div><span>Total a receber (todos os períodos)</span><b>${money(summary.openReceivableAllCents)}</b></div>
+              <div><span>Vendas realizadas</span><b>${count}</b></div>
+            </div>
+            <small>Vendas e recebimentos são medidos por datas diferentes.</small>
+          </section>
+          <details class="card" style="margin-top:12px">
+            <summary>Detalhes do período e conciliação</summary>
+            <div class="kpi-grid" style="margin-top:12px">
+              <article class="kpi"><span>Ticket médio das vendas</span><strong>${ticket===null?'Sem vendas':money(ticket)}</strong></article>
+              <article class="kpi"><span>A receber das vendas do período</span><strong>${money(summary.receivableCents)}</strong></article>
+              <article class="kpi"><span>Taxas e descontos Mercado Pago</span><strong>${summary.mercadoPagoFeesComplete?money(summary.mercadoPagoFeeCents):'A conciliar'}</strong><small>Diferença entre bruto e líquido creditado.</small>${summary.mercadoPagoFeesComplete?'':`<small>${Number(summary.mercadoPagoFeePendingCount||0)} pagamento(s)</small>`}</article>
+              <article class="kpi"><span>Devoluções</span><strong>${money(refunds)}</strong></article>
+              <article class="kpi"><span>Descontos comerciais</span><strong>${money(summary.discountsCents)}</strong></article>
+              <article class="kpi"><span>Urgência</span><strong>${money(summary.urgencyAmountCents)}</strong></article>
+            </div>
+          </details>
         </div><section class="card" data-finance-page="performance">
           <div class="section-title">
             <div><h2>Produtos mais vendidos e margem estimada</h2>
@@ -445,63 +412,33 @@ export async function renderFinance(openOrderDetail = null) {
             ${
               rows.length
                 ? `
-                  <div style="overflow:auto">
-                    <table class="finance-table">
-                      <thead>
-                        <tr>
-                          <th>Pedido</th>
-                          <th>Cliente</th>
-                          <th>Data</th>
-                          <th>Tipo</th>
-                          <th>Método</th>
-                          <th>Bruto</th>
-                          <th>Taxa</th>
-                          <th>Líquido</th>
-                          <th></th>
-                        </tr>
-                      </thead>
-
-                      <tbody>
-                        ${rows.map(
-                          (row) => `
-                            <tr>
-                              <td>${esc(row.orderCode || '')}</td>
-                              <td>${esc(row.customerName || '')}</td>
-                              <td>${esc(dateBr(row.paidAt || ''))}</td>
-                              <td>
-                                ${esc(movementLabel(row))}
-                                ${row.note ? `<small style="display:block;margin-top:3px">${esc(row.note)}</small>` : ''}
-                              </td>
-                              <td>${esc(row.method || row.provider || '')}</td>
-                              <td>${money(row.amountCents)}</td>
-                              <td>${row.feeKnown ? money(row.feeCents) : 'A conciliar'}
-                                ${feeBreakdownHtml(row)}
-                              </td>
-                              <td>${row.netKnown ? money(row.netCents) : 'A conciliar'}</td>
-                              <td>
-                                <div class="finance-movement-actions">
-                                  <button type="button" class="btn btn-secondary btn-small"
-                                    data-finance-open-order="${esc(row.orderCode || '')}">Abrir pedido</button>
-                                  ${
-                                    row.editable
-                                      ? `<button class="btn btn-ghost btn-small" type="button"
-                                          data-edit-payment="${Number(row.id)}"
-                                          data-amount-cents="${Number(row.amountCents || 0)}"
-                                          data-paid-date="${esc(String(row.paidAt || '').slice(0, 10))}"
-                                          data-payment-type="${esc(row.paymentType || 'deposit')}">Editar</button>
-                                        <button class="btn btn-ghost btn-small" type="button"
-                                          data-void-payment="${Number(row.id)}"
-                                          data-void-code="${esc(row.orderCode || '')}"
-                                          data-void-amount="${Number(row.amountCents || 0)}">Anular erro</button>`
-                                      : ''
-                                  }
-                                </div>
-                              </td>
-                            </tr>
-                          `,
-                        ).join('')}
-                      </tbody>
-                    </table>
+                  <div class="list" aria-label="Lançamentos financeiros">
+                    ${rows.map(row=>`
+                      <article class="row-card" style="display:grid;gap:8px;min-width:0">
+                        <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap">
+                          <div><strong>${esc(row.customerName||row.orderCode||'Lançamento')}</strong><br><small>${esc(row.orderCode||'')} · ${esc(dateBr(row.paidAt||''))}</small></div>
+                          <div style="text-align:right"><small>Bruto</small><br><strong>${money(row.amountCents)}</strong></div>
+                        </div>
+                        <small>${esc(movementLabel(row))} · ${esc(row.method||row.provider||'')}${row.note?' · '+esc(row.note):''}</small>
+                        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
+                          <div><small>Taxa</small><br><strong>${row.feeKnown?money(row.feeCents):'A conciliar'}</strong></div>
+                          <div><small>Líquido</small><br><strong>${row.netKnown?money(row.netCents):'A conciliar'}</strong></div>
+                        </div>
+                        ${feeBreakdownHtml(row)}
+                        <div class="finance-movement-actions" style="display:flex;flex-wrap:wrap;gap:6px">
+                          <button type="button" class="btn btn-secondary btn-small" data-finance-open-order="${esc(row.orderCode||'')}">Abrir pedido</button>
+                          ${row.editable?`<button class="btn btn-ghost btn-small" type="button"
+                              data-edit-payment="${Number(row.id)}"
+                              data-amount-cents="${Number(row.amountCents||0)}"
+                              data-paid-date="${esc(String(row.paidAt||'').slice(0,10))}"
+                              data-payment-type="${esc(row.paymentType||'deposit')}">Editar</button>
+                            <button class="btn btn-ghost btn-small" type="button"
+                              data-void-payment="${Number(row.id)}"
+                              data-void-code="${esc(row.orderCode||'')}"
+                              data-void-amount="${Number(row.amountCents||0)}">Anular erro</button>`:''}
+                        </div>
+                      </article>
+                    `).join('')}
                   </div>
                 `
                 : empty(
@@ -535,13 +472,13 @@ export async function renderFinance(openOrderDetail = null) {
                         <small>${item.saleAt?'Entrada em '+dateTimeBr(item.saleAt)+' · '+Math.max(0,Math.floor((Date.parse(todaySaoPaulo()+'T12:00:00-03:00')-Date.parse(item.saleAt))/86400000))+' dias desde o recebimento':'Data da entrada não disponível'} · ${item.deliveryWindow?.end?'Entrega prevista '+dateBr(item.deliveryWindow.end):'Sem prazo registrado'}</small>
 
                         <div style="margin-top:10px">
-                          <button class="btn btn-ghost btn-small" data-finance-open-order="${esc(item.orderCode)}">Abrir pedido e cobrar</button>
+                          <button class="btn btn-ghost btn-small" data-finance-open-order="${esc(item.orderCode)}">Abrir pedido</button>
                           <button
                             class="btn btn-secondary btn-small"
                             type="button"
                             data-receive-balance="${esc(item.orderCode)}"
                           >
-                            Marcar saldo recebido
+                            Registrar saldo recebido
                           </button>
                         </div>
                       </div>

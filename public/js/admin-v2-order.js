@@ -649,14 +649,12 @@ export async function openOrder(code, onChanged = null, initialView = {}) {
       `${detail.order.code} · ${detail.order.honoreeName}`,
       `
         <nav class="order-section-nav" aria-label="Ir para uma seção do pedido">
-          <span class="order-section-nav-label">Ir direto para</span>
+          <span class="order-section-nav-label">Ficha do pedido</span>
           <div class="order-section-nav-links">
             <button type="button" data-order-jump="summary">Resumo</button>
-            <button type="button" data-order-jump="briefing">Dados e fotos</button>
-            <button type="button" data-order-jump="payment">Pagamentos</button>
-            <button type="button" data-order-jump="contract">Contrato</button>
+            <button type="button" data-order-jump="briefing">Briefing</button>
+            <button type="button" data-order-jump="payment">Financeiro</button>
             <button type="button" data-order-jump="history">Histórico</button>
-            <button type="button" data-order-jump="actions">Outras ações</button>
           </div>
         </nav>
         <div class="section-grid order-overview-grid">
@@ -688,6 +686,8 @@ export async function openOrder(code, onChanged = null, initialView = {}) {
             </h2>
 
             <div class="order-meta">
+              ${detail.briefing?.data?.theme_or_style ? `<strong>${esc(detail.briefing.data.theme_or_style)}</strong><br>` : ''}
+              ${detail.contractedSummary?.product?.name ? `<strong>${esc(detail.contractedSummary.product.name)}${detail.contractedSummary.product.sceneCount ? ' · '+Number(detail.contractedSummary.product.sceneCount)+' cenas' : ''}</strong><br>` : ''}
               Cliente: ${esc(detail.order.customerName)}<br>
               WhatsApp: ${esc(whatsappBr(detail.order.whatsapp))}<br>
               Festa: ${dateBr(detail.order.eventDate)}<br>
@@ -747,6 +747,7 @@ export async function openOrder(code, onChanged = null, initialView = {}) {
               <a class="btn btn-secondary"
                 href="https://wa.me/${esc(String(detail.order.whatsapp || '').replace(/\D/g,''))}"
                 target="_blank" rel="noopener">WhatsApp</a>
+              <a class="btn btn-secondary" href="/api/admin/v2/orders/${esc(detail.order.code)}/download-folder" download>Baixar ZIP</a>
             </div>
 
             ${(detail.order.canReconcileManualPix || canAdjustLegacyPrice || canRegisterManualPix) ? `
@@ -910,14 +911,10 @@ export async function openOrder(code, onChanged = null, initialView = {}) {
             <summary>Pagamento e saldo</summary>
             ${paymentBlock(detail)}
           </details>
-          <details class="order-optional card" id="orderContractedDetails">
+          <details class="order-optional card" id="orderContractedDetails" open>
             <summary>O que foi contratado e arquivos</summary>
             ${contractedBlock(detail)}
             <div class="order-quick-actions">
-              <a class="btn btn-ghost"
-                href="/api/admin/v2/orders/${esc(detail.order.code)}/download-folder">
-                Baixar pasta ZIP
-              </a>
               <a class="btn btn-ghost" href="${esc(detail.order.customerAreaPath || '#')}"
                 target="_blank" rel="noopener">Área da cliente</a>
             </div>
@@ -953,7 +950,7 @@ export async function openOrder(code, onChanged = null, initialView = {}) {
 
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               ${(detail.allowedActions || [])
-                .filter(action => !['finalize','balance_received','start_production'].includes(action))
+                .filter(action => !['finalize','balance_received','start_production'].includes(action)&&action!=='adjustments')
                 .map(
                 (action) => `
                   <button
@@ -1087,24 +1084,34 @@ export async function openOrder(code, onChanged = null, initialView = {}) {
       `,
     );
 
-  // Atalhos só abrem os painéis existentes. Não fazem ações financeiras.
-  const jumpSections = Object.freeze({
-    summary:'orderSummary', briefing:'orderBriefingPanel',
-    payment:'orderPaymentDetails',
-    contract:'orderContractDetails', history:'orderHistoryDetails',
-    actions:'orderMoreActions'
-  });
-  document.querySelectorAll('[data-order-jump]').forEach(button => {
-    button.addEventListener('click', () => {
-      const target = document.getElementById(jumpSections[button.dataset.orderJump]);
-      if (!target) return;
-      if (button.dataset.orderJump === 'briefing' && target.classList.contains('hidden')) {
-        document.getElementById('toggleOrderBriefing')?.click();
-      }
-      if (target.tagName === 'DETAILS') target.open = true;
-      target.scrollIntoView({behavior:'smooth',block:'start'});
-    });
-  });
+  // Four focused views; existing forms and their IDs are preserved.
+  const byId=id=>document.getElementById(id);
+  const summary=byId('orderSummary');
+  const payment=byId('orderPaymentDetails');
+  const briefingPanel=byId('orderBriefingPanel');
+  const contracted=byId('orderContractedDetails');
+  const production=byId('atelieArtProduction')||byId('orderProductionQuick');
+  const history=byId('orderHistoryDetails');
+  const contract=byId('orderContractDetails');
+  const actions=byId('orderMoreActions')?.closest('section');
+  const jumps=[...document.querySelectorAll('[data-order-jump]')];
+  if(payment&&summary){
+    for(const el of [summary.querySelector('.order-finance-action-group'),byId('legacyNegotiatedPricePanel'),byId('orderPixReceiptPanel')])if(el)payment.append(el);
+  }
+  function selectOrderPage(key,scroll=false){
+    for(const el of [contracted,production])if(el)el.hidden=key!=='summary';
+    if(payment){payment.hidden=key!=='payment';if(key==='payment')payment.open=true;}
+    for(const el of [history,contract,actions])if(el)el.hidden=key!=='history';
+    if(history&&key==='history')history.open=true;
+    if(briefingPanel){briefingPanel.hidden=key!=='briefing';briefingPanel.classList.toggle('hidden',key!=='briefing');}
+    const toggle=byId('toggleOrderBriefing');
+    if(toggle){toggle.setAttribute('aria-expanded',String(key==='briefing'));toggle.textContent=key==='briefing'?'Fechar briefing':'Abrir briefing';}
+    jumps.forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.orderJump===key)));
+    const target={summary:contracted||summary,briefing:briefingPanel,payment,history}[key];
+    if(scroll)target?.scrollIntoView({behavior:'smooth',block:'start'});
+  }
+  jumps.forEach(btn=>btn.addEventListener('click',()=>selectOrderPage(btn.dataset.orderJump,true)));
+  selectOrderPage(initialView.tab==='finance'?'payment':'summary');
 
   if (atelieOrder) {
     void mountAtelieProduction(document.getElementById('atelieArtProduction'), detail.order.code);
@@ -1142,11 +1149,8 @@ export async function openOrder(code, onChanged = null, initialView = {}) {
   briefingToggle?.addEventListener('click', () => {
     const panel = document.getElementById('orderBriefingPanel');
     if (!panel) return;
-    const opening = panel.classList.contains('hidden');
-    panel.classList.toggle('hidden', !opening);
-    briefingToggle.setAttribute('aria-expanded', String(opening));
-    briefingToggle.textContent = opening ? 'Fechar briefing' : 'Abrir briefing';
-    if (opening) panel.scrollIntoView({behavior: 'smooth', block: 'start'});
+    const opening = panel.classList.contains('hidden')||panel.hidden;
+    selectOrderPage(opening?'briefing':'summary',opening);
   });
   bindOrderGallery(document.getElementById('modalRoot'), detail.uploads?.uploads || [], file => legacyGalleryPath(file, detail.order.code));
 

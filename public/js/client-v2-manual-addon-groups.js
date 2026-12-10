@@ -47,6 +47,7 @@ export function compactManualAddonGroups(available = []) {
 
 export function compactManualAddonsHtml(available, selected, contractedCodes, money, esc) {
   const groupHtml = compactManualAddonGroups(available).map(group => {
+    const art=groupOrder.includes(group.key)?`<img class="private-addon-art" src="/images/store-covers/adicionais/${esc(group.key)}.webp" alt="" loading="lazy">`:'';
     const ownedMoments = contractedCodes.some(isMomentsPlan);
     const isExtra = group.key === 'moments_extra';
     if (group.options.length === 1) {
@@ -56,7 +57,7 @@ export function compactManualAddonsHtml(available, selected, contractedCodes, mo
           <input type="checkbox" data-manual-addon="1" value="${esc(item.code)}"
             aria-describedby="manualConfirmationExplanation"
             ${selected.includes(item.code) ? 'checked' : ''}>
-          <span class="manual-addon-copy">
+          ${art}<span class="manual-addon-copy">
             <strong class="manual-addon-label">Confirmação de Presença Libri <small>(opcional)</small></strong>
             <span class="manual-addon-explanation" id="manualConfirmationExplanation">
               Seu convite interativo pode ter confirmação simples de presença sem este adicional.
@@ -71,7 +72,7 @@ export function compactManualAddonsHtml(available, selected, contractedCodes, mo
           ${isExtra ? 'id="manualMomentsExtraRow"' : ''}>
         <input type="checkbox" data-manual-addon="1" value="${esc(item.code)}"
           ${selected.includes(item.code) ? 'checked' : ''}>
-        <span class="manual-addon-label">${esc(group.label)}</span>
+        ${art}<span class="manual-addon-label">${esc(group.label)}</span>
         <strong class="manual-addon-price">+${money(item.priceCents)}</strong>
       </label>`;
     }
@@ -82,7 +83,7 @@ export function compactManualAddonsHtml(available, selected, contractedCodes, mo
     return `<details class="manual-addon-group" data-manual-addon-group="${esc(group.key)}"
       ${chosen ? 'open' : ''}>
       <summary>
-        <span class="manual-addon-title">${esc(group.label)}
+        ${art}<span class="manual-addon-title">${esc(group.label)}
           <small data-addon-choice>${chosen ? esc(shortNames[chosen.code] || chosen.name) : 'Toque para escolher'}</small>
         </span>
         <strong data-addon-price class="manual-addon-price">${chosen ? money(chosen.priceCents) : 'A partir de ' + money(group.minPriceCents)}</strong>

@@ -79,9 +79,9 @@ export function renderV3Uploads(m,busy=false,uploadState=null){
  (rules.some(r=>r.fieldKey===x.fieldKey&&r.authorized)?'<a href="'+esc(x.contentPath)+'" target="_blank" rel="noopener noreferrer">Ver imagem</a>':'<span>Imagem sem autorização ativa</span>')+
  (m.editable?'<button type="button" class="btn secondary" data-v3-delete="'+esc(x.id)+'" '+(busy?'disabled':'')+'>Remover</button>':'')+'</div>').join('')+'</section>';
 }
-export async function startV3CustomerArea(root,{token,initial,api}){
+export async function startV3CustomerArea(root,{token,initial,api,upload=uploadV3WithProgress,simulation=false}){
   if(initial.locked&&initial.revision?.kind==='manual'&&!initial.cancellation&&['configuring','awaiting_payment'].includes(initial.orderStatus)){
-    const {startV3ManualCheckout}=await import('./client-v3-manual-checkout.js?v=134');
+    const {startV3ManualCheckout}=await import('./client-v3-manual-checkout.js?v=135');
     return startV3ManualCheckout(root,{token,api});
   }
   root.classList.add('libri-v3-area');document.body.classList.add('libri-v3-area-body');
@@ -165,7 +165,7 @@ export async function startV3CustomerArea(root,{token,initial,api}){
     const description=next?'Preencha os detalhes da sua celebração. Você pode continuar de onde parou.':complete?(producing?'Confira a situação de cada serviço abaixo.':'Seus dados foram enviados. A Libri fará a conferência para seguir com a criação.'):'Consulte seus serviços e as atualizações do pedido.';
     return '<section class="v3-client-next"><span class="v3-client-kicker">ACOMPANHAMENTO</span><h2>'+title+'</h2><p>'+description+'</p>'+(next?'<button type="button" class="btn primary" data-v3-start="'+esc(next.module)+'">'+(next.revision?'Continuar preenchimento':'Preencher meus dados')+'</button>':'')+'<ol class="private-order-progress">'+progress.map(([label,done])=>'<li class="'+(done?'done':'')+'"><span aria-hidden="true">'+(done?'✓':'○')+'</span>'+label+'</li>').join('')+'</ol>'+(next?'<div class="v3-client-progress"><progress aria-label="Serviços com dados enviados" value="'+count+'" max="'+Math.max(total,1)+'"></progress><small>'+count+' de '+total+' serviços com dados enviados</small></div>':'')+'</section>';
   }
-  function supportLink(){const complete=!area.locked&&!area.cancellation&&area.services.length&&area.services.every(s=>s.briefingStatus==='completed'&&['pending','ready'].includes(s.productionStatus));const url=safeWhatsApp(complete?area.briefingWhatsappUrl:area.supportWhatsappUrl)||safeWhatsApp(area.supportWhatsappUrl);return url?'<a class="btn secondary private-support" '+(complete?'data-v3-briefing-whatsapp ':'')+'href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">Falar com a Libri no WhatsApp</a>':'';}
+  function supportLink(){if(simulation)return '<button type="button" class="btn secondary private-support" data-v3-action="simulate-support">Falar com a Libri no WhatsApp</button>';const complete=!area.locked&&!area.cancellation&&area.services.length&&area.services.every(s=>s.briefingStatus==='completed'&&['pending','ready'].includes(s.productionStatus));const url=safeWhatsApp(complete?area.briefingWhatsappUrl:area.supportWhatsappUrl)||safeWhatsApp(area.supportWhatsappUrl);return url?'<a class="btn secondary private-support" '+(complete?'data-v3-briefing-whatsapp ':'')+'href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">Falar com a Libri no WhatsApp</a>':'';}
   function optionalCard(title,body){return body?'<details class="card private-disclosure"><summary>'+esc(title)+'</summary><div style="margin-top:10px">'+body+'</div></details>':'';}
   function sectionLinks(){
     const links=(!area.locked?area.modules.map(x=>'<button type="button" class="private-section-link" aria-current="'+(active===x.module?'page':'false')+'" data-v3-tab="'+esc(x.module)+'"><span>'+esc(labels[x.module])+'</span><span aria-hidden="true">›</span></button>').join(''):'')+'<button type="button" class="private-section-link" data-v3-tab="contracts" aria-current="'+(active==='contracts'?'page':'false')+'"><span>Meus documentos</span><span aria-hidden="true">›</span></button>';
@@ -352,7 +352,7 @@ export async function startV3CustomerArea(root,{token,initial,api}){
           if(rule.requiresUploadAuthorization)body.append('authorizationAccepted','true');
           const prefix='Enviando '+(confirmed+1)+' de '+selected.length;
           updateUploadProgress(Math.floor(100*confirmedBytes/total),prefix+'…');
-          await uploadV3WithProgress(endpoint+'/'+m.module+'/uploads',body,fraction=>{
+          await upload(endpoint+'/'+m.module+'/uploads',body,fraction=>{
             const percent=Math.min(99,Math.floor(100*(confirmedBytes+file.size*fraction)/total));
             updateUploadProgress(percent,fraction===1?'Salvando imagem '+(confirmed+1)+' de '+selected.length+'…':prefix+' • '+percent+'%');
           });
@@ -466,7 +466,7 @@ export async function startV3CustomerArea(root,{token,initial,api}){
     if(action==='accept-revision'&&!busy&&area.revision){
       if(!root.querySelector('[data-revision-terms]')?.checked){error='Leia e aceite as condições da proposta.';render();return;}
       const r=area.revision;
-      if(!upsellSeen&&area.manualUpsell){upsellSeen=true;const u=area.manualUpsell;const {modal}=await import('./client-v2-core.js');const close=modal(u.title,'<div class="manual-upsell-card"><p>'+esc(u.description)+'</p><div class="manual-upsell-delta"><small>Por apenas mais</small><strong>'+money(u.increaseCents)+'</strong></div><p>Novo total: '+money(u.totalCents)+'</p>'+(u.depositPercent===50?'<p>Entrada: '+money(u.depositCents)+' · Saldo: '+money(u.balanceCents)+'</p>':'')+'<div class="action-row"><button id="v3ManualUpsellSkip" class="btn btn-ghost">Agora não</button><button id="v3ManualUpsellAccept" class="btn btn-primary">Quero adicionar</button></div></div>');document.getElementById('v3ManualUpsellSkip').onclick=()=>{close();root.querySelector('[data-v3-action="accept-revision"]')?.click();};document.getElementById('v3ManualUpsellAccept').onclick=()=>{close();acceptedUpsell=u;render();notice='Sugestão escolhida. Confira o novo valor e aceite a proposta.';render();};return;}
+      if(!upsellSeen&&area.manualUpsell){upsellSeen=true;const u=area.manualUpsell;const {modal}=await import('./client-v2-core.js');const close=modal(u.title,'<div class="manual-upsell-card"><p>'+esc(u.description)+'</p><div class="manual-upsell-delta"><small>Por apenas mais</small><strong>'+money(u.increaseCents)+'</strong></div><p>Novo total: '+money(u.totalCents)+'</p>'+(u.depositPercent===50?'<p>Entrada: '+money(u.depositCents)+' · Saldo: '+money(u.balanceCents)+'</p>':'')+'<div class="action-row"><button id="v3ManualUpsellSkip" class="btn btn-ghost">Continuar sem este adicional</button><button id="v3ManualUpsellAccept" class="btn btn-primary">Quero adicionar</button></div></div>');document.getElementById('v3ManualUpsellSkip').onclick=()=>{close();root.querySelector('[data-v3-action="accept-revision"]')?.click();};document.getElementById('v3ManualUpsellAccept').onclick=()=>{close();acceptedUpsell=u;render();notice='Sugestão escolhida. Confira o novo valor e aceite a proposta.';render();};return;}
       busy=true;error='';render();
       try{const res=await api('/api/v2/customer-area/'+encodeURIComponent(token)+'/v3/revision/accept',{method:'POST',body:JSON.stringify({id:r.id,confirmed:true,termsAccepted:true,expectedTotalCents:acceptedUpsell?.totalCents??r.totalCents,upsellKey:acceptedUpsell?.key})});area=res.briefing;acceptedUpsell=null;notice='Proposta aceita. Confira o pagamento atualizado.';}catch(e){error=e.message;}finally{busy=false;render();}
       if(!area.revision)await verify();return;
@@ -474,6 +474,7 @@ export async function startV3CustomerArea(root,{token,initial,api}){
     if(action==='all-sections'&&!busy){allSections=!allSections;render();window.scrollTo(0,0);return;}
     if(action==='step-prev'&&!busy){step=Math.max(0,step-1);render();window.scrollTo(0,0);return;}
     if(action==='step-next'&&!busy&&current()?.editable){const tab=active;if(!await save({quiet:true})||tab!==active)return;const m=current(),{sections,total}=formSections(m);const section=sections[step];if(section){const keys=new Set(section.fields.map(f=>f.key));const issues=missingFields([m]).filter(x=>x.kind==='field'&&keys.has(x.key));if(issues.length){showMissing(issues);return;}}step=Math.min(total-1,step+1);notice='';render();window.scrollTo(0,0);return;}
+    if(action==='simulate-support'&&simulation){notice='Contato simulado. Nenhuma mensagem foi enviada.';render();return;}
     if(action==='retry-draft'&&!busy){void flushDrafts();return;}
     if(action==='next-briefing'&&!busy&&current()?.module==='shared'){if(await save({quiet:true})&&active==='shared'&&!busy){const missing=missingFields([current()]);if(missing.length){showMissing(missing);return;}const next=area.modules.find(m=>m.module!=='shared'&&m.editable);active=next?.module||'summary';step=0;allSections=false;notice='Dados da festa salvos.';render();window.scrollTo(0,0);}return;}
     if(action==='submit')submit();

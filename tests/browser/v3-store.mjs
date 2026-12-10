@@ -178,12 +178,12 @@ async function smoke(galleryOnly=false){
    await page.locator('[data-shop-view="home"]').waitFor();
    assert.equal(await page.locator('.shop-family-card').count(),3);assert.equal(await page.locator('.shop-collection-hint').count(),1);
    assert.equal(await page.locator('.shop-family-card .shop-product-link').count(),3);
-   assert.equal(await page.locator('.shop-faq-group').count(),5);
-   assert.equal(await page.locator('.shop-faq-group details').count(),16);
-   assert.equal(await page.locator('.shop-faq-group details[open]').count(),0);
-   await page.locator('.shop-faq-group summary').first().click();
-   assert.equal(await page.locator('.shop-faq-group details[open]').count(),1);
-   await page.locator('.shop-faq-group summary').first().click();
+   assert.equal(await page.locator('.shop-faq-group').count(),0);
+   assert.deepEqual(await page.locator('.shop-faq summary').allTextContents(),["Quando recebo minha criação?","Como é feito o pagamento?","Quando envio as informações da festa?","Posso pedir ajustes?","Os modelos vêm prontos para minha festa?"]);
+   assert.equal(await page.locator('.shop-faq details[open]').count(),0);
+   await page.locator('.shop-faq summary').first().click();
+   assert.equal(await page.locator('.shop-faq details[open]').count(),1);
+   await page.locator('.shop-faq summary').first().click();
    assert.equal(await page.locator('.shop-faq-contact[data-action="shop-contact"]').count(),1);
    assert.equal(await page.locator('[data-action="shop-resume"]').count(),0);
    assert.equal(await page.locator('.shop-family-card .shop-product-link').first().evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(135, 84, 94)');

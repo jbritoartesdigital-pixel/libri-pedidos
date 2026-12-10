@@ -55,3 +55,30 @@ test('indicação vence doze meses após emissão, inclusive em ano bissexto',as
  assert.equal(referralExpiry(new Date('2026-12-10T13:00:00Z')),'2027-12-10T13:00:00.000Z');
  assert.equal(referralExpiry(new Date('2028-02-29T15:00:00Z')),'2029-02-28T15:00:00.000Z');
 });
+
+test('cupons personalizados sem acentos e antigos são aceitos',async()=>{
+ const {shortReferralCode}=await import('../src/lib/v3-referrals.js');
+ for(let i=0;i<128;i++)assert.match(shortReferralCode('Fábia Teste'),/^FABIA[1-9][0-9]{2}$/);
+ assert.match(shortReferralCode('João da Silva'),/^JOAO[1-9][0-9]{2}$/);
+ assert.match(shortReferralCode(''),/^LIBRI[1-9][0-9]{2}$/);
+ const db=database();
+ for(const value of [shortReferralCode('Ana'),'IND-0123456789ABCDEF']){
+  db.sqlite.prepare("INSERT INTO v2_coupons(code,discount_type,discount_value,max_uses,max_uses_per_customer) VALUES(?,'percent',5,10,1)").run(value);
+  const quote=await quoteV3Cart(db,{eventType:'birthday',paymentMethod:'pix',items:[invite],couponCode:value.toLowerCase()});
+  assert.equal(quote.selectedDiscount,'coupon');
+  assert.equal(quote.couponDiscountCents,Math.round(quote.items[0].grossCents*.05));
+ }
+});
+test('conversão mantém identidade e condições de cupom e não altera cupons promocionais',async()=>{
+ const {renameUnusedReferralCodes}=await import('../src/lib/v3-referrals.js');
+ const db=database();
+ const owner=Number(db.sqlite.prepare("INSERT INTO v2_customers(name,whatsapp) VALUES('Fábia Teste','5561999999010')").run().lastInsertRowid);
+ const coupon=Number(db.sqlite.prepare("INSERT INTO v2_coupons(code,discount_type,discount_value,max_uses,max_uses_per_customer,valid_until) VALUES('IND-0123456789ABCDEF','percent',5,10,1,'2027-12-10T13:00:00Z')").run().lastInsertRowid);
+ db.sqlite.prepare('INSERT INTO v3_referral_coupons(customer_id,coupon_id) VALUES(?,?)').run(owner,coupon);
+ db.sqlite.exec("INSERT INTO v2_coupons(code,discount_type,discount_value) VALUES('IND-PROMO','percent',5)");
+ assert.deepEqual(await renameUnusedReferralCodes(db),{renamed:1,failed:0});
+ const row=db.sqlite.prepare('SELECT * FROM v2_coupons WHERE id=?').get(coupon);
+ assert.match(row.code,/^FABIA[1-9][0-9]{2}$/);assert.equal(row.discount_value,5);assert.equal(row.max_uses,10);assert.equal(row.valid_until,'2027-12-10T13:00:00Z');
+ assert.ok(db.sqlite.prepare("SELECT 1 FROM v2_coupons WHERE code='IND-PROMO'").get());
+ assert.deepEqual(await renameUnusedReferralCodes(db),{renamed:0,failed:0});
+});

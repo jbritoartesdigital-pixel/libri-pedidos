@@ -21,7 +21,7 @@ export function buildDeliveryMessage(brief){
  if(area)lines.push('','*Área do seu pedido*',area);
  if(all){
   const r=brief.deliveryReferral;
-  if(r&&/^IND-[A-Z0-9]+$/.test(r.code||'')&&Number.isSafeInteger(r.discountValue)&&r.discountValue>0&&['percent','fixed'].includes(r.discountType)){
+  if(r&&/^(?:IND-[A-Z0-9]+|[A-Z]{1,8}[0-9]{3})$/.test(r.code||'')&&Number.isSafeInteger(r.discountValue)&&r.discountValue>0&&['percent','fixed'].includes(r.discountType)){
    const benefit=r.discountType==='percent'?r.discountValue+'%':new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(r.discountValue/100);
    lines.push('','*Indique a Libri*','Compartilhe seu cupom '+r.code+' com suas amigas. Elas recebem '+benefit+' de desconto, conforme as condições e disponibilidade do cupom.'+(r.validUntil&&Number.isFinite(Date.parse(r.validUntil))?' Válido até '+new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo'}).format(new Date(r.validUntil))+'.':''));
   }

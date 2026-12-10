@@ -49,10 +49,11 @@ export async function getStoreFunnel(db,{now=new Date()}={}){
  WHEN j.last_seen_at<=? THEN 'inactive' ELSE 'active' END AS outcome
  FROM v3_store_journeys j LEFT JOIN v2_orders o ON o.id=j.order_id WHERE j.started_at>=?
  ) SELECT j.stage,j.outcome,COUNT(*) AS n,${visits} FROM classified j GROUP BY j.stage,j.outcome`).bind(idle,since).all();
- const stages=FUNNEL_STAGES.map(stage=>({stage,reached:0,inactive:0,last:0,active:0})),outcomes={paid:0,cancelled:0,order_pending:0,inactive:0,active:0};let total=0;
- for(const row of rows.results||[]){total+=Number(row.n);outcomes[row.outcome]+=Number(row.n);for(let i=0;i<stages.length;i++)stages[i].reached+=Number(row['s'+i]||0);{const stage=stages.find(x=>x.stage===row.stage);if(stage){stage.last+=Number(row.n);if(row.outcome==='inactive')stage.inactive+=Number(row.n);if(row.outcome==='active')stage.active+=Number(row.n);}}}
+ const stages=FUNNEL_STAGES.map(stage=>({stage,reached:0,inactive:0,last:0,active:0})),outcomes={paid:0,cancelled:0,order_pending:0,inactive:0,active:0};let total=0,cartReached=0,cartInactive=0;
+ const cartIndex=FUNNEL_STAGES.indexOf('carrinho');
+ for(const row of rows.results||[]){total+=Number(row.n);outcomes[row.outcome]+=Number(row.n);cartReached+=Number(row['s'+cartIndex]||0);if(row.outcome==='inactive')cartInactive+=Number(row['s'+cartIndex]||0);for(let i=0;i<stages.length;i++)stages[i].reached+=Number(row['s'+i]||0);{const stage=stages.find(x=>x.stage===row.stage);if(stage){stage.last+=Number(row.n);if(row.outcome==='inactive')stage.inactive+=Number(row.n);if(row.outcome==='active')stage.active+=Number(row.n);}}}
  const named=(await db.prepare(`SELECT n.preferred_name AS name,j.stage,j.last_seen_at AS lastSeenAt,CASE WHEN EXISTS(SELECT 1 FROM v2_payments p WHERE p.order_id=j.order_id AND p.payment_type!='refund' AND (p.status='approved' OR (p.status='refunded' AND p.paid_at IS NOT NULL))) THEN 'paid' WHEN o.status='cancelled' OR (j.had_order=1 AND j.order_id IS NULL) THEN 'cancelled' WHEN j.order_id IS NOT NULL THEN 'order_pending' WHEN j.last_seen_at<=? THEN 'inactive' ELSE 'active' END AS outcome FROM v3_store_journey_names n JOIN v3_store_journeys j ON j.id=n.journey_id LEFT JOIN v2_orders o ON o.id=j.order_id WHERE j.started_at>=? ORDER BY j.last_seen_at DESC LIMIT 100`).bind(idle,since).all()).results||[];
- return {since,total,outcomes,stages,named,idleHours:24,windowDays:30};
+ return {since,total,outcomes,stages,named,cart:{reached:cartReached,inactive:cartInactive},idleHours:24,windowDays:30};
 }
 export async function purgeStoreFunnel(db,now=new Date()){
  await db.prepare('DELETE FROM v3_store_journeys WHERE id IN (SELECT id FROM v3_store_journeys WHERE last_seen_at<? ORDER BY last_seen_at LIMIT 500)').bind(new Date(now.getTime()-90*DAY).toISOString()).run();

@@ -6,9 +6,10 @@ import {mountStorePrivacy} from './store-privacy.js';
 import {pendingV3CheckoutKey,mountV3PaymentRecovery} from './client-v3-payment-recovery.js?v=79';
 import { mountV3Checkout } from './client-v3-checkout.js?v=110';
 import {commercialEntryCode, commercialEventAllowed, storeEventAllowed} from './client-v3-commercial-entry.js?v=3';
-import {shopHome,shopEvents,shopCatalogue,shopDetail,shopHeading,shopCartCover,shopBrowse,mountShopTestimonials,shopPortfolio,mountShopPortfolio,approvedCover} from './client-v3-shop.js?v=37';
+import {shopHome,shopEvents,shopCatalogue,shopDetail,shopHeading,shopCartCover,shopBrowse,mountShopTestimonials,shopPortfolio,mountShopPortfolio,approvedCover} from './client-v3-shop.js?v=38';
 import {SHOP_UPSELL_COPY,rankShopUpsells,firstShopUpsell,shopUpsellPrice} from './client-v3-shop-upsell.js?v=1';
 import {INVITATION_INCLUDES} from './client-v3-shop-includes.js?v=1';
+import {sceneRecommendation,storefrontStage} from './client-v3-shop-compare.js?v=1';
 // Loja integrada: catálogo, cotações e checkout validados no servidor.
 const root = document.getElementById('v3-app');
 const modalRoot = document.getElementById('v3-modal');
@@ -690,7 +691,7 @@ async function showCartSuggestions(){
  const selected=await firstShopUpsell(choices,original,addons,shopUpsellCombo,upsellQuote);
  if(state.cartItems!==original||state.eventType!==event||state.step!=='cart')return false;
  if(!selected){reviewShopUpsell();return false;}
- shopSuggestionBatch={...selected,original,before,event};renderShopUpsell(shopSuggestionBatch);return true;
+ shopSuggestionBatch={...selected,original,before,event};trackStoreStage('adicionais');renderShopUpsell(shopSuggestionBatch);return true;
 }
 const shopOffersSeen=new Set();
 async function offerCartUpsell(item){
@@ -854,7 +855,7 @@ async function loadShopArt(revision){
 function shopConfig(){
  const p=currentProduct();if(!p)return '';
  const variants=p.variants.slice().sort((a,b)=>Number(a.sceneCount||0)-Number(b.sceneCount||0));
- const options=variants.length>1?'<section class="shop-detail-section"><h2>Quantidade de cenas</h2><p>Cada cena é uma parte animada da história do convite. Mais cenas permitem incluir mais momentos, cenários e detalhes.</p><label class="shop-variant-label" for="shop-variant">Cenas e valor</label><select class="shop-select" id="shop-variant"><option value="">Selecione uma opção</option>'+variants.map(v=>'<option value="'+clean(v.code)+'" '+(v.code===state.variantCode?'selected':'')+'>'+clean(v.sceneCount?v.sceneCount+' cena(s)':v.name)+' · '+money(v.priceCents)+'</option>').join('')+'</select><p>A abertura já está incluída.</p></section>':'';
+ const options=variants.length>1?'<section class="shop-detail-section"><h2>Quantidade de cenas</h2><p>Cada cena é uma parte animada da história do convite. Mais cenas permitem incluir mais momentos, cenários e detalhes.</p><label class="shop-variant-label" for="shop-variant">Cenas e valor</label><select class="shop-select" id="shop-variant"><option value="">Selecione uma opção</option>'+variants.map(v=>'<option value="'+clean(v.code)+'" '+(v.code===state.variantCode?'selected':'')+'>'+clean(v.sceneCount?v.sceneCount+(Number(v.sceneCount)===1?' cena':' cenas'):v.name)+' · '+money(v.priceCents)+(sceneRecommendation(v.sceneCount)?' · '+clean(sceneRecommendation(v.sceneCount)):'')+'</option>').join('')+'</select><p>A abertura já está incluída. Para uma história curtinha, sugerimos 3 cenas; para uma mais completa, 6.</p></section>':'';
  return options;
 }
 function shopPreviewItems(){
@@ -953,6 +954,7 @@ async function loadShopGeneralGallery(revision){
 }
 function renderShop(){
  hideBasket();setShopMode(true);const revision=++shopRenderRevision;
+ const stage=storefrontStage(shopView);if(stage)trackStoreStage(stage);
  let html;
  if(shopView==='home')html=shopHome(servicePrice,(storefrontSettings.featured??['cinematic_video','cinematic_interactive']).flatMap(code=>{const p=getProduct(code);if(!p?.variants.length)return [];const prices=p.variants.map(v=>Number(v.priceCents));return [{code,name:PRODUCTS[code].title,description:formatShort[code],price:prices.length>1?startingPrice(prices):money(prices[0])}];}),storefrontSettings,shopDeliveryHtml(cartEventDate,'home',SHOP_EVENTS),visibleShopPortfolio('',true));
  else if(shopView==='browse')html=shopBrowse(SHOP_EVENTS,shopBrowseFilter,shopFormatOrder.slice().sort(shopPriceOrder).flatMap(code=>{const p=getProduct(code);const event=shopBrowseFilter||SHOP_EVENTS.find(([key])=>shopEventAllowed(code,key))?.[0];if(!p?.variants.length||!event||!shopEventAllowed(code,event))return [];const prices=p.variants.map(v=>Number(v.priceCents));return [{code,event,name:PRODUCTS[code].title,description:formatShort[code],price:prices.length>1?startingPrice(prices):money(prices[0])}];}),visibleShopPortfolio(shopBrowseFilter));
@@ -965,6 +967,7 @@ function renderShop(){
  const priced=shopFamily==='invitation'&&quote&&liveQuoteKey===quoteKey()?money(quote.totalCents):item.price;
  html=shopDetail({family:shopFamily,event:activeShopEvent(),item,includes,configuration:shopFamily==='invitation'?shopConfig():shopFamily==='retrospective'?'<p class="shop-detail-section">Até '+Number(item.source.maxVideoSeconds)+' segundos por vídeo; '+Number(item.source.maxTotalVideoSeconds)/60+' minutos de material bruto no total.</p>':'',price:priced,available:item.available&&(shopFamily!=='invitation'||Boolean(currentVariant()&&quote&&liveQuoteKey===quoteKey())),needsScenes:item.available&&shopFamily==='invitation'&&SCENE_PRODUCTS.has(item.code)&&!Boolean(currentVariant()&&quote&&liveQuoteKey===quoteKey()),error:shopError,delivery:''});
  }else{shopView='home';renderShop();return;}
+ if(shopView==='home'&&state.cartItems.length){html='<button type="button" class="shop-resume-bag" data-action="shop-bag"><span><strong>Continue de onde parou</strong><small>'+state.cartItems.length+' '+(state.cartItems.length===1?'serviço na sacola':'serviços na sacola')+'</small></span><span aria-hidden="true">›</span></button>'+html;}
  if(shopView==='home'&&state.shopBrowseFilter&&shopEventDef(state.shopBrowseFilter)){const occasion=shopEventDef(state.shopBrowseFilter);html='<button type="button" class="shop-event-change" data-action="shop-resume">Continuar em '+clean(occasion[1])+' →</button>'+html;}
  root.innerHTML='<section class="shop-shell" data-shop-view="'+clean(shopView)+'">'+(shopView!=='home'?'<button type="button" class="shop-nav-back" data-action="shop-back">← Voltar</button>':'')+html+'</section>';markShopHistory(shopView);
  root.setAttribute('aria-busy','false');shopBag();
@@ -1007,7 +1010,7 @@ function openShopScenePicker(){
  const product=currentProduct();if(!product||!SCENE_PRODUCTS.has(product.code))return;
  const variants=product.variants.slice().sort((a,b)=>Number(a.sceneCount)-Number(b.sceneCount));
  if(!variants.length)return;
- modalRoot.innerHTML='<div class="v3-modal-card shop-scene-dialog" role="dialog" aria-modal="true" aria-labelledby="shop-scene-title" tabindex="-1"><span class="shop-offer-kicker">PERSONALIZE SEU CONVITE</span><h2 id="shop-scene-title">Quantas cenas você deseja?</h2><p>Cada cena é uma parte animada da história do seu convite. Quanto mais cenas, mais completa será a história. A abertura já está incluída.</p><fieldset class="shop-scene-options"><legend>Escolha a quantidade e o valor</legend>'+variants.map(v=>'<label><input type="radio" name="shop-scene-choice" value="'+clean(v.code)+'" '+(v.code===state.variantCode?'checked':'')+'><span>'+Number(v.sceneCount)+(Number(v.sceneCount)===1?' cena':' cenas')+'</span><strong>'+money(v.priceCents)+'</strong></label>').join('')+'</fieldset><div class="shop-scene-actions"><button type="button" class="v3-btn v3-btn-primary" data-action="shop-scene-confirm" '+(!variants.some(v=>v.code===state.variantCode)?'disabled':'')+'>Adicionar à sacola</button><button type="button" class="v3-btn v3-btn-secondary" data-action="close-modal">Voltar ao convite</button></div></div>';
+ modalRoot.innerHTML='<div class="v3-modal-card shop-scene-dialog" role="dialog" aria-modal="true" aria-labelledby="shop-scene-title" tabindex="-1"><span class="shop-offer-kicker">PERSONALIZE SEU CONVITE</span><h2 id="shop-scene-title">Quantas cenas você deseja?</h2><p>Cada cena é uma parte animada da história do seu convite. Quanto mais cenas, mais completa será a história. A abertura já está incluída.</p><fieldset class="shop-scene-options"><legend>Escolha a quantidade e o valor</legend>'+variants.map(v=>'<label><input type="radio" name="shop-scene-choice" value="'+clean(v.code)+'" '+(v.code===state.variantCode?'checked':'')+'><span>'+Number(v.sceneCount)+(Number(v.sceneCount)===1?' cena':' cenas')+(sceneRecommendation(v.sceneCount)?'<small class="shop-scene-recommendation">'+clean(sceneRecommendation(v.sceneCount))+'</small>':'')+'</span><strong>'+money(v.priceCents)+'</strong></label>').join('')+'</fieldset><div class="shop-scene-actions"><button type="button" class="v3-btn v3-btn-primary" data-action="shop-scene-confirm" '+(!variants.some(v=>v.code===state.variantCode)?'disabled':'')+'>Adicionar à sacola</button><button type="button" class="v3-btn v3-btn-secondary" data-action="close-modal">Voltar ao convite</button></div></div>';
  modalRoot.hidden=false;const dialog=modalRoot.querySelector('.shop-scene-dialog');
  dialog.querySelectorAll('input').forEach(input=>input.addEventListener('change',()=>{dialog.querySelector('[data-action="shop-scene-confirm"]').disabled=false;}));
  dialog.focus({preventScroll:true});

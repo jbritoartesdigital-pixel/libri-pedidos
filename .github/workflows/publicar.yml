@@ -92,8 +92,8 @@ jobs:
       - name: Preparar as 42 capas aprovadas da loja
         run: python3 scripts/prepare-store-covers.py
 
-      - name: Preparar os 21 vídeos Muse (sem FFmpeg)
-        run: python3 scripts/prepare-store-gallery.py
+      - name: Preparar e otimizar os 21 vídeos Muse
+        run: python3 scripts/prepare-store-gallery.py --optimize
 
       - name: Validar sintaxe JavaScript
         run: npm run check

@@ -1,4 +1,4 @@
-"""Copy only reviewed Muse MP4 clips; no thumbnails, transcoding or FFmpeg.
+"""Prepare reviewed Muse clips with optional validated high-quality optimization.
 Preserve media offsets while removing MP4 container metadata, and verify
 duration, track types, size and split-file checksums before publishing.
 """
@@ -9,12 +9,14 @@ import pathlib
 import re
 import shutil
 import struct
+import subprocess
 import tempfile
 
 root = pathlib.Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("source", nargs="?", type=pathlib.Path, default=root / "assets/store-gallery")
 parser.add_argument("--allow-partial", action="store_true", help="Homologation only")
+parser.add_argument("--optimize", action="store_true", help="Re-encode only large clips, keep smaller verified result")
 args = parser.parse_args()
 source = args.source
 registry = json.loads(re.search(r"Object.freeze\((\[.*?\])\.map\(Object.freeze\)\)", (root / "public/js/client-v3-shop-muse.js").read_text(), re.S).group(1))
@@ -118,6 +120,36 @@ def sanitize(raw, name):
     clean(0,len(data))
     return data, dimensions
 
+def optimize_video(raw, name, dimensions, scratch):
+    # Leave already-light files intact. Keep original if a smaller valid result is unavailable.
+    if not args.optimize or len(raw) < 900_000:
+        return raw, dimensions
+    if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
+        raise RuntimeError("FFmpeg and ffprobe required for optimized gallery")
+    src, out = scratch / (name + "-source.mp4"), scratch / (name + "-optimized.mp4")
+    src.write_bytes(raw)
+    def probe(path):
+        info = json.loads(subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration:stream=codec_type","-of","json",str(path)], timeout=20))
+        return float(info["format"]["duration"]), sorted(x["codec_type"] for x in info["streams"])
+    try:
+        before = probe(src)
+        subprocess.run(["ffmpeg","-hide_banner","-loglevel","error","-y","-i",str(src),
+          "-map","0:v:0","-map","0:a?","-map_metadata","-1","-map_chapters","-1",
+          "-vf","scale=w='min(iw,1080)':h='min(ih,1080)':force_original_aspect_ratio=decrease:force_divisible_by=2",
+          "-c:v","libx264","-preset","fast","-crf","20","-pix_fmt","yuv420p","-threads","2",
+          "-c:a","aac","-b:a","96k","-movflags","+faststart",str(out)],check=True,timeout=90)
+        candidate, shape = sanitize(out.read_bytes(),name)
+        after = probe(out)
+        if len(candidate) < len(raw)*.90 and abs(before[0]-after[0])<=.15 and before[1]==after[1] and abs(shape["width"]/shape["height"]-dimensions["width"]/dimensions["height"])<=.02:
+            print(f"{name}: {len(raw)} -> {len(candidate)} bytes")
+            return candidate, shape
+    except (subprocess.SubprocessError, OSError, ValueError, AssertionError, KeyError) as error:
+        print(f"{name}: keeping reviewed original ({type(error).__name__})")
+    finally:
+        src.unlink(missing_ok=True)
+        out.unlink(missing_ok=True)
+    return raw, dimensions
+
 target = root / "public/images/store-gallery"
 assert not target.exists(), "Destination already exists"
 with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
@@ -125,6 +157,8 @@ with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
     staging.mkdir()
     approved = []
     dimensions = {}
+    original_bytes = 0
+    output_bytes = 0
     for name in ids:
         raw = reviewed_bytes(name)
         if raw is None:
@@ -132,10 +166,13 @@ with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
                 continue
             raise ValueError("Missing reviewed clip: " + name)
         video, dimensions[name] = sanitize(raw,name)
+        original_bytes += len(video)
+        video, dimensions[name] = optimize_video(video, name, dimensions[name], pathlib.Path(tmp))
+        output_bytes += len(video)
         (staging / (name + ".mp4")).write_bytes(video)
         approved.append(name)
     assert approved, "No reviewed clips"
     assert args.allow_partial or approved == ids, "Incomplete gallery"
-    (staging / "manifest.json").write_text(json.dumps({"ids":approved,"dimensions":dimensions},ensure_ascii=False,indent=2))
+    (staging / "manifest.json").write_text(json.dumps({"ids":approved,"dimensions":dimensions,"originalBytes":original_bytes,"outputBytes":output_bytes},ensure_ascii=False,indent=2))
     shutil.move(str(staging),str(target))
-print(f"{len(approved)}/21 reviewed MP4 clips validated and prepared; no FFmpeg or thumbnails.")
+print(f"{len(approved)}/21 reviewed MP4 clips validated and prepared. Original: {original_bytes} bytes; published assets: {output_bytes} bytes.")

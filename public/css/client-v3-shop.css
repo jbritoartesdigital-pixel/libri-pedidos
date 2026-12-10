@@ -594,3 +594,15 @@ html[data-libri-shop="on"] #libri-privacy button{min-height:32px;font-size:11px}
  .shop-collection-section .shop-family-card .shop-benefit{margin-bottom:8px}
  .shop-collection-section .shop-family-card .shop-product-link{margin-top:0;padding-top:5px}
 }
+
+.shop-compare-grid{display:grid;gap:8px;padding:12px 0}
+.shop-compare-card{border:1px solid var(--shop-line);border-radius:10px;padding:12px}
+.shop-compare-heading{display:flex;align-items:start;justify-content:space-between;gap:8px;font-size:14px}
+.shop-compare-heading b{color:var(--shop-accent);white-space:nowrap}
+.shop-compare-features{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px}
+.shop-compare-features span{display:grid;gap:3px;background:var(--shop-paper);border:1px solid var(--shop-line);border-radius:7px;padding:7px;font-size:12px;line-height:1.4;overflow-wrap:anywhere}
+.shop-compare-features small{font-size:10px;color:var(--shop-muted)}
+.shop-scene-recommendation{display:block;color:var(--wine);font-size:11px;margin-top:3px}
+.shop-resume-bag{display:flex;justify-content:space-between;align-items:center;width:100%;background:var(--shop-paper);border:1px solid var(--shop-line);color:var(--shop-ink);border-radius:9px;padding:10px 14px;text-align:left;gap:10px;margin:0 0 10px;cursor:pointer}
+.shop-resume-bag strong,.shop-resume-bag small{display:block}.shop-resume-bag strong{font-size:14px}.shop-resume-bag small{font-size:12px;color:var(--shop-muted);margin-top:3px}
+@media(max-width:350px){.shop-compare-features{grid-template-columns:1fr}.shop-compare-heading{flex-wrap:wrap}}

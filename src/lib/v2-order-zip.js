@@ -1902,9 +1902,9 @@ async function buildV3ZipEntries(db,bundle,ctx){
   for(const u of uploads){
     const service=services.find(s=>s.family===u.family),rule=schemas.get(u.family)?.uploadRules.find(r=>r.fieldKey===u.field_key);
     if(!service||!rule?.authorized||service.originals_until&&Date.now()>=Date.parse(service.originals_until))continue;
-    const category={person_photos:'FOTOS',person_full_body:'FOTOS/CORPO_INTEIRO',outfit_photos:'ROUPA',clothing_reference_photos:'ROUPA',decoration_photos:'DECORACAO',reference_files:'REFERENCIAS',childPhotos:'IDENTIDADE_VISUAL/FOTOS',referenceFiles:'IDENTIDADE_VISUAL/REFERENCIAS'}[u.field_key]||(folders[u.family]+'/IMAGENS');
+    const category=/^extra_honoree_face_\d+$/.test(u.field_key)?'FOTOS/ANIVERSARIANTES_ADICIONAIS':{person_photos:'FOTOS',person_full_body:'FOTOS/CORPO_INTEIRO',outfit_photos:'ROUPA',clothing_reference_photos:'ROUPA',decoration_photos:'DECORACAO',reference_files:'REFERENCIAS',childPhotos:'IDENTIDADE_VISUAL/FOTOS',referenceFiles:'IDENTIDADE_VISUAL/REFERENCIAS'}[u.field_key]||(folders[u.family]+'/IMAGENS');
     const count=(counts.get(category)||0)+1;counts.set(category,count);
-    const base=u.field_key==='person_photos'?personBaseName(order.event_type):u.field_key==='person_full_body'?'corpo_inteiro':u.field_key==='decoration_photos'?'decoracao':['outfit_photos','clothing_reference_photos'].includes(u.field_key)?'roupa':u.field_key==='childPhotos'?'crianca':'referencia';
+    const base=/^extra_honoree_face_\d+$/.test(u.field_key)?u.field_key:u.field_key==='person_photos'?personBaseName(order.event_type):u.field_key==='person_full_body'?'corpo_inteiro':u.field_key==='decoration_photos'?'decoracao':['outfit_photos','clothing_reference_photos'].includes(u.field_key)?'roupa':u.field_key==='childPhotos'?'crianca':'referencia';
     entries.push({path:category+'/'+base+'-'+String(count).padStart(2,'0')+(extensionFromMime(u.mime_type)||'.bin'),kind:'r2',r2Key:u.r2_key,expectedSize:Number(u.size_bytes||0)});
   }
   entries.push(...contractEntries(bundle));

@@ -110,7 +110,7 @@ try {
 if (!state || typeof state !== 'object') state = {};
 state = {
   eventType: '', creation: '', intent: '', productCode: '', variantCode: '',
-  addonCodes: [], ateliePackage: '', step: 'event', offerFinished: false, dismissed: [], cartItems: [], entryProductCode: '', entryViewExamples: false,
+  addonCodes: [], ateliePackage: '', step: 'event', offerFinished: false, dismissed: [], cartItems: [], entryProductCode: '', entryViewExamples: false, entrySceneCount: 0,
   ...state
 };
 if(typeof state.cartEventDate==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(state.cartEventDate))cartEventDate=state.cartEventDate;
@@ -907,7 +907,7 @@ const initialShopMarker=history.state?.libriStoreHistory;
 const shopHistorySession=typeof initialShopMarker?.session==='string'?initialShopMarker.session:String(Date.now())+'-'+Array.from(crypto.getRandomValues(new Uint32Array(2))).join('-');
 const shopHistoryEntries=new Map();
 let shopHistorySequence=Number.isSafeInteger(initialShopMarker?.id)?initialShopMarker.id:0,shopHistoryCurrent=null,shopHistoryRestoring=false,shopCheckoutPop=null,shopCheckoutLeaving=false;
-const shopSelectionKeys=['eventType','eventSubtype','creation','intent','productCode','variantCode','addonCodes','ateliePackage','step','offerFinished','dismissed','addonQuestion','entryProductCode','entryViewExamples'];
+const shopSelectionKeys=['eventType','eventSubtype','creation','intent','productCode','variantCode','addonCodes','ateliePackage','step','offerFinished','dismissed','addonQuestion','entryProductCode','entryViewExamples','entrySceneCount'];
 function shopSnapshot(view){
  const selection={};for(const k of shopSelectionKeys)if(state[k]!==undefined)selection[k]=JSON.parse(JSON.stringify(state[k]));
  const routeKey=[view,...(view==='detail'?[shopFamily,shopCode,activeShopEvent()]:view==='catalog'?[shopFamily,activeShopEvent()]:view==='browse'?[shopBrowseFilter]:view==='events'||view==='subtype'?[shopFamily,shopEntry]:[])].join('|');
@@ -1021,11 +1021,11 @@ function renderShop(){
  });
 }
 function shopNavigate(view){shopError='';shopView=view;renderShop();window.scrollTo(0,0);}
-async function openShopDetail(code){
+async function openShopDetail(code,requestedScenes=0){
  const item=shopItems().find(x=>x.code===code);if(!item)return;
  shopCode=code;shopError='';
  if(shopFamily==='invitation'){
-  const p=getProduct(code);state.creation='invitation';state.intent=SCENE_PRODUCTS.has(code)?'story':'simple';state.productCode=code;state.variantCode=p.variants.length===1?p.variants[0].code:'';state.addonCodes=[];state.dismissed=[];state.addonQuestion=0;state.offerFinished=true;quote=null;liveQuoteKey='';if(state.variantCode)try{await refreshQuote();}catch(e){shopError=e.message;}
+  const p=getProduct(code);state.creation='invitation';state.intent=SCENE_PRODUCTS.has(code)?'story':'simple';state.productCode=code;state.variantCode=p.variants.length===1?p.variants[0].code:(SCENE_PRODUCTS.has(code)&&requestedScenes?p.variants.find(v=>Number(v.sceneCount)===requestedScenes)?.code||'':'');state.addonCodes=[];state.dismissed=[];state.addonQuestion=0;state.offerFinished=true;quote=null;liveQuoteKey='';if(state.variantCode)try{await refreshQuote();}catch(e){shopError=e.message;}
  }else if(shopFamily==='identity'){state.creation='identity';state.ateliePackage=code;}
  else state.creation='retrospective';
  directCatalogSelection=true;shopView='detail';save();renderShop();window.scrollTo(0,0);
@@ -1040,7 +1040,7 @@ async function shopEventChosen(value,subtype='',categoryKey=''){
  save();if(!simulationMode)trackStoreStage('servico');
  if(legacyCommercial&&EVENT_SUBTYPES[value]&&!subtype){shopNavigate('subtype');return;}
  if(shopEntry&&shopFamily==='invitation'&&!shopEventAllowed(shopEntry,activeShopEvent())){shopEntry='';state.entryProductCode='';state.entryViewExamples=false;}
- if(shopEntry){const entry=shopEntry;shopEntry='';state.entryProductCode='';const show=state.entryViewExamples;state.entryViewExamples=false;await openShopDetail(entry);if(show){await shopGallery(state.eventType);await loadShopArt(shopRenderRevision);const examples=root.querySelector('.shop-examples details');if(examples){examples.open=true;examples.scrollIntoView({block:'start'});}}return;}
+ if(shopEntry){const entry=shopEntry;shopEntry='';const scenes=state.entryProductCode===entry?state.entrySceneCount:0;state.entryProductCode='';state.entrySceneCount=0;const show=state.entryViewExamples;state.entryViewExamples=false;await openShopDetail(entry,scenes);if(show){await shopGallery(state.eventType);await loadShopArt(shopRenderRevision);const examples=root.querySelector('.shop-examples details');if(examples){examples.open=true;examples.scrollIntoView({block:'start'});}}return;}
  shopNavigate('catalog');
 }
 function openShopScenePicker(){
@@ -1570,10 +1570,10 @@ async function init({skipRecovery=false}={}) {
     // Recovery has already run above; never discard a pending payment or cart.
     const hasDraft=!!(state.productCode||state.ateliePackage||state.cartItems.length);
     if(requested&&(!hasDraft||window.confirm('Abrir o modelo escolhido na Central? A configuração em andamento será reiniciada, mas os serviços do carrinho serão mantidos.'))){
-      state.entryProductCode=requested;state.entryViewExamples=entryUrl.searchParams.get('ver')==='exemplos';state.step='event';state.creation='';state.intent='';state.productCode='';state.variantCode='';state.addonCodes=[];state.ateliePackage='';state.addonQuestion=0;state.offerFinished=false;state.dismissed=[];
+      state.entryProductCode=requested;state.entryViewExamples=entryUrl.searchParams.get('ver')==='exemplos';state.entrySceneCount=/^[1-9][0-9]?$/.test(entryUrl.searchParams.get('cenas')||'')?Number(entryUrl.searchParams.get('cenas')):0;state.step='event';state.creation='';state.intent='';state.productCode='';state.variantCode='';state.addonCodes=[];state.ateliePackage='';state.addonQuestion=0;state.offerFinished=false;state.dismissed=[];
       quote=null;liveQuoteKey='';save();
     }
-    entryUrl.searchParams.delete('modelo');entryUrl.searchParams.delete('ver');
+    entryUrl.searchParams.delete('modelo');entryUrl.searchParams.delete('ver');entryUrl.searchParams.delete('cenas');
     history.replaceState(history.state,'',entryUrl.pathname+entryUrl.search+entryUrl.hash);
   }
   // Um código de produto desativado nunca deve ficar selecionado em rascunhos antigos.

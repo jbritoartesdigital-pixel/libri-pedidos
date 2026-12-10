@@ -1,4 +1,4 @@
-import {referralForCustomer} from './v3-referrals.js';
+import {referralForCustomer,customerReferral} from './v3-referrals.js';
 import {v3AdminLifecycle} from './v3-admin-lifecycle.js';
 import {listV2ContractsForAdmin} from './v2-contracts.js';
 import {convertHoldToAgenda} from './v2-mercadopago.js';
@@ -50,6 +50,7 @@ export async function getV3AdminBriefing(db,token){
  if(brief.cancellation){brief.adminPayment={};}
  if(!brief.locked){const ctx=financialCtx;await Promise.all(ctx.services.map(async s=>{const line=brief.services.find(x=>x.family===s.family);[line.delivery,line.capacityRelease,line.supplementCatalog,line.changeCatalog]=await Promise.all([getV3Delivery(db,s,{admin:true}),getV3CapacityRelease(db,s,{eligible:!ctx.order.archived_at&&ctx.finance?.fullyPaid===true}),supplementCatalog(db,s),changeCatalog(db,ctx,s)]);line.whatsappActions=ctx.order.archived_at?[]:v3ServiceWhatsappActions({service:line,customer,order:ctx.order});}));}
  brief.referral=referral;
+ brief.deliveryReferral=!brief.locked&&brief.services.some(s=>s.delivery?.delivered)?await customerReferral(db,token):null;
  return brief;
 }
 export async function reviewV3ServiceBriefing(db,token,family,input={}){

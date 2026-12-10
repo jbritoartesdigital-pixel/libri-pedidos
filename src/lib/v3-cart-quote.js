@@ -70,7 +70,7 @@ export async function quoteV3Cart(db, cart={}, {includeSnapshots=false,requireSa
   if(cart.paymentMethod && !['pix','card'].includes(cart.paymentMethod))
     throw new V3CartValidationError('Método de pagamento inválido.');
   const eventType=str(cart.eventType,80),eventSubtype=str(cart.eventSubtype,120);
-  if(eventType.length>80)
+  if(eventType.length>80||eventSubtype.length>120)
     throw new V3CartValidationError('Evento inválido.');
   const paymentMethod=cart.paymentMethod||'pix';
   const quotes=[];

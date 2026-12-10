@@ -59,3 +59,10 @@ test('personalized gift list is sold once for approved celebrations and never fo
  for(const [type,subtype] of [['birthday','Aniversário infantil'],['birthday','Aniversário adulto'],['15_years',''],['celebration','Chá revelação'],['other','Formatura']])assert.throws(()=>quoteV3Extras('convite','interactive_essential',[gift],type,subtype),/incompatível/);
  assert.throws(()=>quoteV3Extras('convite','interactive_essential',[{...gift,quantity:2}],'wedding'),/incompatível/);
 });
+
+test('gift list survives the public cart quote for a celebration subtype',async()=>{
+ const db=database(),items=[{productCode:'interactive_essential',variantCode:'interactive_essential_default',addonCodes:[],extras:[{code:'invite_gift_list',quantity:1}]}];
+ const quote=await quoteV3Cart(db,{items,eventType:'celebration',eventSubtype:'Chá de casa nova',paymentMethod:'pix'},{includeSnapshots:true});
+ assert.equal(quote.items[0].extrasCents,3500);assert.equal(quote.items[0].commercialSnapshot.v3Extras[0].code,'invite_gift_list');
+ await assert.rejects(quoteV3Cart(db,{items,eventType:'birthday',eventSubtype:'Aniversário infantil',paymentMethod:'pix'}),/incompatível/);
+});

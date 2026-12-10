@@ -139,6 +139,7 @@ export async function saveV3ModuleDraft(db,token,module,payload={}, {actor='cust
       }
     }
     if(module==='convite'){
+      if(data.gift_list_items&&data.gift_list_items.split(/\r?\n/).filter(x=>x.trim()).length>30)fail('A lista personalizada inclui até 30 itens.');
       if(data.pix_key_type==='phone'&&data.pix_key)data.pix_key=normalizePixPhoneKey(data.pix_key);
       const previous=ctx.drafts.convite||{};
       // Preserve historical optional answers; no longer expose or solicit these in invitations.

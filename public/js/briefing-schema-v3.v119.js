@@ -48,6 +48,7 @@ export function buildV3ModuleSchema(order,services,module,drafts={}){
         if(shared.wedding_parents==='yes')fields.push(opt('bride_parents','Pais da noiva','textarea'),opt('groom_parents','Pais do noivo','textarea'));
       }
       if(debut||wedding)fields.push(opt('dress_code','Traje sugerido aos convidados'));
+      if(eventSubtype.includes('batizado')||order.event_type==='baptism'){for(const f of fields){if(f.key==='venue_name')f.label='Igreja ou local da cerimônia';if(f.key==='event_time')f.label='Horário da cerimônia';}fields.push(opt('baptism_reception','Local e endereço da recepção, se houver','textarea'));}
       if(eventSubtype.includes('formatura'))fields.push(opt('graduation_course','Curso'),opt('graduation_institution','Instituição'));
       if(eventSubtype.includes('bodas'))fields.push(opt('anniversary_years','Anos de casamento','number',{min:1,max:100}));
       if(eventSubtype.includes('cha de bebe')||eventSubtype.includes('revelacao'))fields.push(opt('baby_name','Nome do bebê, se já definido'));
@@ -74,7 +75,7 @@ export function buildV3ModuleSchema(order,services,module,drafts={}){
       visual.fields.push(...inviteSchema.sections.filter(s=>s.id==='references').flatMap(s=>s.fields).map(f=>({...f,label:'Alguma inspiração ou observação?',help:''})));
       visual.fields.push(opt('creative_freedom','Como prefere que a Libri desenvolva o convite?','choice',{options:choices([['free','Confio totalmente na criatividade da Libri'],['guided','Tenho preferências, mas a Libri pode criar livremente'],['specific','Tenho uma ideia específica']])}));
       if(data.creative_freedom==='specific'||data.creative_freedom==='guided')visual.fields.push(opt('creative_idea','Conte um pouco sobre sua ideia','textarea'));
-      if(wedding)visual.fields.push(opt('wedding_identity','Possuem identidade visual ou monograma?','choice',{options:choices([['yes','Sim'],['no','Não']])}));
+      if(wedding)visual.fields.push(opt('guest_guidance','Orientações aos convidados (crianças, acompanhantes ou chegada)','textarea'),opt('wedding_identity','Possuem identidade visual ou monograma?','choice',{options:choices([['yes','Sim'],['no','Não']])}));
       if(debut||wedding)visual.fields.push(opt('special_message','Frase, versículo ou mensagem especial','textarea'));
     }
     const product=sections.find(s=>s.id==='product'),code=service.product_code||service.snapshot.product.code;
@@ -93,7 +94,7 @@ export function buildV3ModuleSchema(order,services,module,drafts={}){
     }
     if((service.snapshot.v3Extras||[]).some(x=>x.code==='invite_gift_list')){
       let addons=sections.find(s=>s.id==='addons');if(!addons){addons=section('addons','Seus adicionais',[]);sections.push(addons);}
-      addons.fields.push(opt('gift_list_items','Lista personalizada: presentes desejados','textarea',{required:true,help:'Até 30 itens. Informe nomes, valores e links se tiver.'}),opt('gift_list_pix_notes','Preferências de Pix para a lista','textarea',{help:'Opcional. Se desejar, informe como prefere receber presentes.'}));
+      addons.fields.push(opt('gift_list_items','Lista personalizada: presentes desejados','textarea',{required:true,help:'Até 30 itens, um por linha. Informe nomes, valores e links se tiver.'}),opt('gift_list_pix_notes','Preferências de Pix para a lista','textarea',{help:'Opcional. Se desejar, informe como prefere receber presentes.'}));
     }
     // Keep event-wide answers together; avoid empty sections.
     for(const sec of sections)if(sec.id==='visual')sec.title='Direção criativa';

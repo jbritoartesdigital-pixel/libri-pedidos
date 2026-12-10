@@ -16,11 +16,11 @@ export async function startCustomerSimulation(root){
  let area=JSON.parse(raw);
  if(area.orderCode!=='LIBRI-TESTE'||!area.schemaContext||!Array.isArray(area.modules))throw Error('Simulação inválida.');
  document.body.dataset.simulation='true';
- const base='/api/v2/customer-area/'+SIM_TOKEN+'/v3/briefing';
+ const base='/api/v2/customer-area/'+SIM_TOKEN+'/v3/briefing',previewUrls=new Map();
  function snapshot(){
   const drafts=Object.fromEntries(area.modules.map(m=>[m.module,m.data]));
   for(const m of area.modules)m.schema=buildV3ModuleSchema(area.schemaContext.order,area.schemaContext.services,m.module,drafts);
-  sessionStorage.setItem(SIM_KEY,JSON.stringify(area));return JSON.parse(JSON.stringify(area));
+  sessionStorage.setItem(SIM_KEY,JSON.stringify(area));const result=JSON.parse(JSON.stringify(area));for(const m of result.modules)for(const x of m.uploads)x.previewPath=previewUrls.get(String(x.id))||'';return result;
  }
  async function api(path,opts={}){
   if(path==='/api/v2/customer-area/'+SIM_TOKEN+'/v3/contracts')return {result:{contracts:[],order:{customerName:area.customerFirstName}}};
@@ -30,7 +30,7 @@ export async function startCustomerSimulation(root){
   if(!m||!m.editable)throw Error('Dados de teste bloqueados.');
   if(opts.method==='PATCH'&&!action){const body=JSON.parse(opts.body);if(body.revision!==m.revision)throw Error('Recarregue a simulação.');m.data=body.data;m.revision++;const s=area.services.find(x=>x.family===module);if(s)s.briefingStatus='in_progress';}
   else if(opts.method==='POST'&&action==='submit'&&module!=='shared'){m.editable=false;area.modules.find(x=>x.module==='shared').editable=false;const s=area.services.find(x=>x.family===module);s.briefingStatus='completed';if(area.services.every(x=>x.briefingStatus==='completed'))area.orderStatus='production_pending';}
-  else if(opts.method==='DELETE'&&action==='uploads'){m.uploads=m.uploads.filter(x=>String(x.id)!==id);}
+  else if(opts.method==='DELETE'&&action==='uploads'){if(previewUrls.has(id))URL.revokeObjectURL(previewUrls.get(id));previewUrls.delete(id);m.uploads=m.uploads.filter(x=>String(x.id)!==id);}
   else throw Error('Esta operação não está disponível na simulação.');
   return {briefing:snapshot()};
  }
@@ -43,6 +43,7 @@ export async function startCustomerSimulation(root){
   if(rule.requiresUploadAuthorization)m.data.private_photo_authorization='sim';
   const id=String(Date.now())+String(Math.random()).slice(2,8);
   // Retain only filename/count, not image bytes. No network transfer.
+  const previewId=String(old?.id||id);if(previewUrls.has(previewId))URL.revokeObjectURL(previewUrls.get(previewId));previewUrls.set(previewId,URL.createObjectURL(file));
   if(old)old.originalFilename=file.name;else m.uploads.push({id,fieldKey,originalFilename:file.name,contentPath:'#'});
   snapshot();onProgress(1);return {ok:true,result:{id:old?.id||id}};
  }

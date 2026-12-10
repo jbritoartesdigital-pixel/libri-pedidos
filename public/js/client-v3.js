@@ -700,10 +700,10 @@ async function flushAddonQuote(){
  if(addonWriter)return addonWriter;
  addonWriter=(async()=>{
  while(addonDraft){
- const next=addonDraft,revision=addonRevision,event=state.eventType;
+ const next=addonDraft,revision=addonRevision,event=state.eventType,subtype=state.eventSubtype;
  try{
- const result=await request('/api/v3/cart/quote',{eventType:event,paymentMethod:'pix',items:next});
- if(state.step!=='cart'||!onShopAddons()||state.eventType!==event||state.cartItems!==addonDraft){addonDraft=null;addonBase=null;cartAddonBusy=false;return;}
+ const result=await request('/api/v3/cart/quote',{eventType:event,eventSubtype:subtype,paymentMethod:'pix',items:next});
+ if(state.step!=='cart'||!onShopAddons()||state.eventType!==event||state.eventSubtype!==subtype||state.cartItems!==addonDraft){addonDraft=null;addonBase=null;cartAddonBusy=false;return;}
  if(revision!==addonRevision){addonBase=next;cartQuote=result.quote;continue;}
  state.cartItems=next;cartQuote=result.quote;cartError='';save();
  }catch(e){

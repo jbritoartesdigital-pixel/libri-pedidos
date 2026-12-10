@@ -14,9 +14,9 @@ function safePay(v){try{const u=new URL(v);return u.protocol==='https:'&&/(^|\.)
 export async function startV3ManualCheckout(root,{token,api}){
  const endpoint='/api/v2/customer-area/'+encodeURIComponent(token)+'/v3/manual-checkout';
  const c=await api(endpoint+'/catalog');
- let quote=c.quote,extrasOpen=true,busy=false,error='',terms=false,black=null,suggestionSeen=false;
- const chosen=new Map(),quantities=new Map();let invitationVariant=c.invitationVariant,savedVariant=c.invitationVariant,identityVariant=null,savedIdentity=null,activeTerms=c.terms;let savedChosen=new Map(),savedQuantities=new Map();
- const selection=()=>({revisionVersion:c.revisionVersion,...(invitationVariant?{invitationVariant}:{}),...(identityVariant?{identityVariant,identityTermsVersion:activeTerms.services.find(t=>t.family==='identidade_visual')?.version}:{}),addonCodes:[...chosen.values()].filter(Boolean),extras:[...quantities].filter(([,q])=>q>0).map(([code,quantity])=>({code,quantity}))});
+ let quote=c.quote,extrasOpen=false,busy=false,error='',terms=false,black=null,suggestionSeen=false;
+ const chosen=new Map(),quantities=new Map();let invitationVariant=c.invitationVariant,savedVariant=c.invitationVariant,identityVariant=null,savedIdentity=null,activeTerms=c.terms;let savedChosen=new Map(),savedQuantities=new Map(),couponCode=c.couponCode||'',savedCoupon=couponCode;
+ const selection=()=>({revisionVersion:c.revisionVersion,couponCode,...(invitationVariant?{invitationVariant}:{}),...(identityVariant?{identityVariant,identityTermsVersion:activeTerms.services.find(t=>t.family==='identidade_visual')?.version}:{}),addonCodes:[...chosen.values()].filter(Boolean),extras:[...quantities].filter(([,q])=>q>0).map(([code,quantity])=>({code,quantity}))});
  const request=(action,data={})=>api(endpoint+'/'+action,{method:'POST',body:JSON.stringify(data)});
  const grouped=manualGroups(c.addons);
  const albumSelected=()=>Boolean(c.ownedAddonCodes?.some(isMomentsPlan)||[...chosen.values()].some(isMomentsPlan));
@@ -67,22 +67,24 @@ export async function startV3ManualCheckout(root,{token,api}){
  }
  function render(){
  const firstName=String(c.customerName||'').trim().split(/\s+/)[0],hasExtras=Boolean(c.addons.length||c.extras.length||c.identityOptions?.length);
- root.innerHTML='<section class="manual-shell"><header class="manual-heading"><small>'+esc(c.orderCode)+'</small><h1>'+(firstName?'Olá, '+esc(firstName)+'!':'Olá!')+'</h1><p>Aqui é sua área para finalizar seu pedido.</p></header>'+
+ root.innerHTML='<section class="manual-shell"><header class="manual-heading"><small>'+esc(c.orderCode)+'</small><h1>'+(firstName?'Olá, '+esc(firstName)+'!':'Olá!')+'</h1><p>Confira os detalhes e finalize seu pedido.</p></header>'+
  '<div class="manual-scroll">'+(error?'<p class="manual-error" role="alert">'+esc(error)+'</p>':'')+
  '<div class="studio-manual-section-title">Seu pedido</div><div class="manual-event"><strong>'+esc(c.event.honoreeName)+'</strong><span>Festa: '+day(c.event.date)+'</span><span>Entrega: '+day(c.deliveryWindow.start)+(c.deliveryWindow.end!==c.deliveryWindow.start?' a '+day(c.deliveryWindow.end):'')+'</span></div>'+itemsHtml()+
- (hasExtras&&!black?'<div class="studio-manual-addons"><button type="button" data-manual-action="extras" aria-expanded="'+extrasOpen+'" aria-controls="manualOptionalAddons" class="studio-manual-addons-toggle" '+(busy?'disabled':'')+'><span>Adicionais opcionais</span><small>'+(extrasOpen?'Recolher':'+ Ver opções')+'</small></button><div id="manualOptionalAddons" '+(extrasOpen?'':'hidden')+'>'+(extrasOpen?extrasHtml():'')+'</div></div>':'')+
+ (hasExtras&&!black?'<div class="studio-manual-addons"><button type="button" data-manual-action="extras" aria-haspopup="dialog" class="studio-manual-addons-toggle private-addons-launch" '+(busy?'disabled':'')+'><span><strong>Personalize com adicionais</strong><small>'+(chosen.size||[...quantities.values()].some(Boolean)||identityVariant?'Seleção atualizada':'Explore as opções para sua celebração')+'</small></span><b>Ver opções ›</b></button><dialog class="studio-manual-dialog private-addon-dialog" id="manualOptionalAddons" aria-label="Adicionais opcionais"><div class="studio-manual-dialog-head"><h2>Adicionais opcionais</h2><button type="button" class="studio-manual-close" data-manual-action="close-extras" aria-label="Fechar">×</button></div>'+(error?'<p class="manual-error" role="alert">'+esc(error)+'</p>':'')+extrasHtml()+'<button type="button" class="studio-format-save" data-manual-action="close-extras" '+(busy?'disabled':'')+'>Concluir seleção</button></dialog></div>':'')+
+ '<section class="private-coupon"><strong>Tem um cupom de desconto?</strong>'+(c.couponCode||black?'<p>'+(couponCode?'Cupom: '+esc(couponCode):'Condição promocional preservada')+'</p>':'<div class="private-coupon-row"><input type="text" aria-label="Código do cupom" data-manual-coupon maxlength="40" placeholder="Digite seu cupom" value="'+esc(couponCode)+'" '+(busy?'disabled':'')+'><button type="button" data-manual-action="coupon" '+(busy?'disabled':'')+'>Aplicar</button></div>')+(quote.couponComparison?'<small role="status">'+(quote.couponComparison.applied?'Cupom aplicado ao total.':'A melhor condição de desconto foi mantida.')+'</small>':'')+'</section>'+
  '</div><div class="manual-terms-fixed"><details class="manual-terms"><summary>Termos da contratação</summary><div>'+esc(activeTerms.general.body)+'</div>'+activeTerms.services.map(t=>'<div>'+esc(t.body)+'</div>').join('')+'</details><label class="manual-terms-check"><input type="checkbox" data-manual-terms '+(terms?'checked ':'')+(busy?'disabled':'')+'> Li e aceito os termos da contratação.</label></div>'+
  '<footer class="manual-footer"><div class="manual-total"><div><strong>'+(c.paymentMethod==='pix'?'Total no Pix':'Total no cartão')+'</strong>'+(quote.discountCents?'<small>Desconto: − '+money(quote.discountCents)+'</small>':'')+(quote.blackLibri?'<small>Black Libri: '+esc(quote.blackLibri.label)+'</small>':'')+'</div><b>'+money(quote.totalCents)+'</b></div>'+
  (quote.depositPercent===50?'<div class="manual-payment-split"><span>Entrada: <b>'+money(quote.depositCents)+'</b></span><span>Saldo: '+money(quote.balanceCents)+'</span></div>':'')+
  '<button class="manual-primary" type="button" data-manual-action="pay" '+(busy?'disabled':'')+'>'+(busy?'Conferindo…':quote.depositPercent===50?'Pagar entrada':'Continuar para pagamento')+'</button></footer></section>';
  root.setAttribute('aria-busy',String(busy));
+ const dialog=root.querySelector('#manualOptionalAddons');if(dialog){dialog.addEventListener('cancel',e=>{e.preventDefault();if(!busy){extrasOpen=false;render();}});if(extrasOpen)dialog.showModal();}
  }
  async function refresh(){
  if(busy)return;
  const y=root.querySelector('.manual-scroll')?.scrollTop||0;busy=true;error='';
  root.setAttribute('aria-busy','true');root.querySelectorAll('input,button').forEach(el=>{el.disabled=true;});
- try{const result=await request('quote',selection());quote=result.quote;if(result.terms&&JSON.stringify(result.terms)!==JSON.stringify(activeTerms)){activeTerms=result.terms;terms=false;}savedIdentity=identityVariant;savedChosen=new Map(chosen);savedQuantities=new Map(quantities);savedVariant=invitationVariant;}
- catch(e){error=e.message||'Não foi possível conferir a alteração.';invitationVariant=savedVariant;identityVariant=savedIdentity;chosen.clear();for(const [k,v] of savedChosen)chosen.set(k,v);quantities.clear();for(const [k,v] of savedQuantities)quantities.set(k,v);}
+ try{const result=await request('quote',selection());quote=result.quote;if(result.terms&&JSON.stringify(result.terms)!==JSON.stringify(activeTerms)){activeTerms=result.terms;terms=false;}savedIdentity=identityVariant;savedChosen=new Map(chosen);savedQuantities=new Map(quantities);savedVariant=invitationVariant;savedCoupon=couponCode;}
+ catch(e){error=e.message||'Não foi possível conferir a alteração.';couponCode=savedCoupon;invitationVariant=savedVariant;identityVariant=savedIdentity;chosen.clear();for(const [k,v] of savedChosen)chosen.set(k,v);quantities.clear();for(const [k,v] of savedQuantities)quantities.set(k,v);}
  finally{busy=false;render();const el=root.querySelector('.manual-scroll');if(el)el.scrollTop=y;}
  }
  async function payFinal(){
@@ -144,7 +146,9 @@ export async function startV3ManualCheckout(root,{token,api}){
  const action=e.target.closest('[data-manual-action]')?.dataset.manualAction;
  if(action==='identity'&&!black){openIdentity();return;}
  if(action==='format'&&!black){openFormat();return;}
- if(action==='extras'&&!black){const y=root.querySelector('.manual-scroll')?.scrollTop||0;extrasOpen=!extrasOpen;error='';render();const body=root.querySelector('.manual-scroll');if(body)body.scrollTop=y;root.querySelector('[data-manual-action="extras"]')?.focus({preventScroll:true});return;}
+ if(action==='extras'&&!black){extrasOpen=true;error='';render();return;}
+ if(action==='close-extras'){extrasOpen=false;render();root.querySelector('[data-manual-action="extras"]')?.focus({preventScroll:true});return;}
+ if(action==='coupon'&&!c.couponCode&&!black){couponCode=root.querySelector('[data-manual-coupon]')?.value.trim().toUpperCase()||'';refresh();return;}
  if(action==='pay')finish();
  });
  render();

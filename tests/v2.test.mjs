@@ -1,4 +1,4 @@
-import {zipTextEntry} from './zip-entry-reader.mjs';
+import {zipTextEntry, assertZipRoot} from './zip-entry-reader.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
@@ -3137,6 +3137,9 @@ test('ZIP export keeps real JPEG PNG TXT and PDF file extensions for ChatGPT and
   assert.equal(response.status, 200);
   const bytes = new Uint8Array(await response.arrayBuffer());
   const raw = new TextDecoder().decode(bytes);
+  const filename=decodeURIComponent(response.headers.get('content-disposition').split("filename*=UTF-8''")[1]);
+  assert.equal(filename,'PACOTE DE MÍDIAS.zip');
+  assertZipRoot(bytes,filename);
   const starter=zipTextEntry(bytes,'00_INICIO_DE_NOVO_PROJETO.txt');
   const summary=zipTextEntry(bytes,'DADOS_DO_CONVITE/resumo_pedido.txt');
   assert.match(starter,/BRIEFING \/ PEDIDO:[\s\S]*Pacote de mídias/);

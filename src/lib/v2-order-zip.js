@@ -1713,6 +1713,7 @@ async function streamEntryBytes(
 
 function createZipStream(
   entries,
+  folderName,
 ) {
   const stream =
     new TransformStream();
@@ -1759,10 +1760,9 @@ function createZipStream(
             continue;
           }
 
-          const path =
-            safeZipPath(
-              entry.path,
-            );
+          // The root is already sanitized by orderZipFilename; only child paths
+          // use the legacy sanitizer so spaces, accents and parentheses survive.
+          const path = `${folderName}/${safeZipPath(entry.path)}`;
 
           const filenameBytes =
             encoder.encode(
@@ -1956,7 +1956,7 @@ function modularProductionScope(services) {
   ].filter(Boolean).join('\n'))].join('\n\n');
 }
 
-// The downloadable filename is human-readable; internal ZIP paths remain stable.
+// The downloadable filename and the archive root use the same safe name.
 function downloadNamePart(value, max=80) {
   const cleaned=String(value ?? '').normalize('NFC').toUpperCase()
     .replace(/[\u0000-\u001f\u007f<>:"/\\|?*]/g, ' ')
@@ -2059,51 +2059,9 @@ export async function downloadV2OrderFolder(
     );
   }
 
-  const folderName =
-    `${
-      safeNamePart(
-        bundle.order
-          .honoree_display_name,
-        {
-          fallback:
-            'PEDIDO',
-
-          uppercase:
-            true,
-        },
-      )
-    }_${
-      safeNamePart(
-        bundle.order
-          .order_code,
-        {
-          fallback:
-            'LIBRI',
-
-          uppercase:
-            true,
-        },
-      )
-    }`;
-
-  entries =
-    entries.map(
-      (entry) => ({
-        ...entry,
-
-        path:
-          `${
-            folderName
-          }/${
-            entry.path
-          }`,
-      }),
-    );
-
-  const stream =
-    createZipStream(
-      entries,
-    );
+  const filename = orderZipFilename(bundle.order, age, theme);
+  const folderName = filename.slice(0, -4);
+  const stream = createZipStream(entries, folderName);
 
   return new Response(
     stream,
@@ -2116,7 +2074,7 @@ export async function downloadV2OrderFolder(
           'application/zip',
 
         'content-disposition':
-          orderZipDisposition(orderZipFilename(bundle.order,age,theme)),
+          orderZipDisposition(filename),
 
         'cache-control':
           'private, no-store, max-age=0',

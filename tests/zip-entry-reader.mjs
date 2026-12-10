@@ -25,3 +25,23 @@ export function zipTextEntry(bytes, suffix) {
   assert.equal(matches.length,1,'one matching ZIP entry: '+suffix);
   return matches[0];
 }
+
+
+// Verify every central-directory and local-header entry uses the exact root.
+export function assertZipRoot(bytes, filename) {
+  const buffer=Buffer.from(bytes), end=buffer.length-22;
+  assert.equal(buffer.readUInt32LE(end),0x06054b50);
+  const count=buffer.readUInt16LE(end+10), root=filename.slice(0,-4)+'/';
+  assert.ok(count>0);
+  let offset=buffer.readUInt32LE(end+16);
+  for(let i=0;i<count;i++){
+    assert.equal(buffer.readUInt32LE(offset),0x02014b50);
+    const nameSize=buffer.readUInt16LE(offset+28);
+    const name=buffer.toString('utf8',offset+46,offset+46+nameSize);
+    assert.ok(name.startsWith(root),'archive entry must start with '+root+': '+name);
+    const local=buffer.readUInt32LE(offset+42);
+    assert.equal(buffer.readUInt32LE(local),0x04034b50);
+    assert.equal(buffer.toString('utf8',local+30,local+30+buffer.readUInt16LE(local+26)),name);
+    offset+=46+nameSize+buffer.readUInt16LE(offset+30)+buffer.readUInt16LE(offset+32);
+  }
+}

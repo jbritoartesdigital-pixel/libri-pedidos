@@ -1,4 +1,4 @@
-import {buildDeliveryMessage} from './admin-v3-delivery-message.js?v=20261210-indicacao';
+import {buildDeliveryMessage} from './admin-v3-delivery-message.js?v=20261210-enxuta';
 import {customerMessageSuggestions} from './admin-v3-customer-messages.js';
 import {v3FieldHtml} from './client-v2-area-v3.js?v=129';
 import {buildV3ModuleSchema} from './briefing-schema-v3.v119.js?v=127';

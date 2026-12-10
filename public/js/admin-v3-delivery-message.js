@@ -23,7 +23,7 @@ export function buildDeliveryMessage(brief){
   const r=brief.deliveryReferral;
   if(r&&/^IND-[A-Z0-9]+$/.test(r.code||'')&&Number.isSafeInteger(r.discountValue)&&r.discountValue>0&&['percent','fixed'].includes(r.discountType)){
    const benefit=r.discountType==='percent'?r.discountValue+'%':new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(r.discountValue/100);
-   lines.push('','*Indique a Libri*','Compartilhe seu cupom '+r.code+' com suas amigas. Elas recebem '+benefit+' de desconto, conforme as condições e disponibilidade do cupom.');
+   lines.push('','*Indique a Libri*','Compartilhe seu cupom '+r.code+' com suas amigas. Elas recebem '+benefit+' de desconto, conforme as condições e disponibilidade do cupom.'+(r.validUntil&&Number.isFinite(Date.parse(r.validUntil))?' Válido até '+new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo'}).format(new Date(r.validUntil))+'.':''));
   }
   lines.push('','Muito obrigada por confiar na Libri para fazer parte de um momento tão especial! 💛','','Quero muito saber o que você achou do resultado e como foi sua experiência comigo.','','Se puder deixar seu feedback no Instagram, vai me ajudar muito a apresentar meu trabalho para outras famílias:','','https://www.instagram.com/p/DdLyjkMOS17/?stkn=MXU4YTh6d2l2ZGE1dA==','','Obrigada pelo carinho e pela confiança!');
  }else lines.push('','Assim que os outros serviços estiverem prontos, te aviso por aqui.');

@@ -509,7 +509,7 @@ export async function handlePublicV2Api(
   // Public commercial projection: read-only prices from the same active catalogue.
   // No operational settings, internal capacity, discounts or customer data.
   if (method === 'GET' && path === '/api/v2/commercial-catalog') {
-    const codes = new Set(['cinematic_video','cinematic_interactive','interactive_essential','interactive_gif','interactive_animated','book','infinite']);
+    const codes = new Set(['cinematic_video','cinematic_interactive','interactive_essential','interactive_gif','interactive_animated','book','infinite','premium']);
     const catalog = await loadV2Catalog(env.DB);
     const products = catalog.products.filter(p=>codes.has(p.code)&&p.variants.length).map(p=>({
       code:p.code, name:p.name, shortDescription:p.shortDescription, pricingMode:p.pricingMode,

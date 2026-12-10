@@ -189,10 +189,11 @@ async function smoke(){
     assert.equal(await video.getAttribute('poster'),null);
     await video.scrollIntoViewIfNeeded();
     await page.locator('.shop-gallery-pause').click();
-    await video.scrollIntoViewIfNeeded();
-    await video.evaluate(v=>v.play().catch(()=>{}));
+    await video.evaluate(v=>{v.closest('.shop-portfolio-rail').scrollLeft=0;v.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});});
     await page.waitForFunction(()=>{const v=document.querySelector('.shop-portfolio-card video');return v&&v.currentTime>0&&!v.paused;});
     assert.equal(await video.evaluate(v=>v.muted&&v.loop),true);
+    await page.locator('.shop-gallery-pause').click();
+    await page.waitForFunction(()=>document.querySelector('.shop-portfolio-card video')?.paused);
     await page.screenshot({path:'artifacts/v3-browser/smoke-home-390.png'});
     await click(page,'shop-family','invitation');
     await page.locator('[data-shop-view="events"]').waitFor();

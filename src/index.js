@@ -617,7 +617,7 @@ const app = {
 
     // V3 is the main storefront only after release. Explicit legacy links, simulations,
     // product paths and private customer/admin paths are preserved.
-    if (env.LIBRI_V3_CHECKOUT_ENABLED==='true'&&['/pedido','/pedido/'].includes(url.pathname)&&![...url.searchParams.keys()].some(k=>!/^utm_|^(gclid|fbclid|ref)$/.test(k))) {
+    if (env.LIBRI_V3_CHECKOUT_ENABLED==='true'&&['/pedido','/pedido/'].includes(url.pathname)&&url.searchParams.get('versao')!=='2'&&(![...url.searchParams.keys()].some(k=>!/^utm_|^(gclid|fbclid|ref)$/.test(k))||url.searchParams.has('catalogo')||url.searchParams.has('lojaEtapa'))) {
       return serveStaticShell(request,env,'/client-v3.html');
     }
     // Dedicated V3 routes remain valid.

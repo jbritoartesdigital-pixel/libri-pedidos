@@ -40,7 +40,7 @@ def reviewed_bytes(name):
         else:
             return None
         assert hashlib.sha256(data).hexdigest() == digest, "Split clip checksum mismatch: " + name
-        return data, dimensions
+        return data
     return path.read_bytes() if path.is_file() else None
 
 def boxes(data, start, end):
@@ -116,7 +116,7 @@ def sanitize(raw, name):
                 length = 16 if data[a] == 1 else 8
                 data[a+4:a+4+length] = bytes(length)
     clean(0,len(data))
-    return data
+    return data, dimensions
 
 target = root / "public/images/store-gallery"
 assert not target.exists(), "Destination already exists"

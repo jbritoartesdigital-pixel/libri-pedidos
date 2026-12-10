@@ -156,6 +156,6 @@ export async function loadMuseClips(fetcher=fetch){
   const manifest=await response.json();
   if(!Array.isArray(manifest.ids))return [];
   const approved=new Set(manifest.ids);
-  return museClipRegistry.filter(x=>approved.has(x.id)).map(x=>{const base='/images/store-gallery/'+x.id;const d=manifest.dimensions?.[x.id],ratio=d&&Number.isFinite(d.width)&&Number.isFinite(d.height)&&d.width>0&&d.height>0?d.width/d.height:9/16;return {...x,ratio,preview:'',url:base+'.mp4',video:base+'.mp4',type:'clip'};});
+  return museClipRegistry.filter(x=>approved.has(x.id)).map(x=>{const base='/images/store-gallery/'+x.id;const d=manifest.dimensions?.[x.id],ratio=d&&Number.isFinite(d.width)&&Number.isFinite(d.height)&&d.width>0&&d.height>0?d.width/d.height:9/16;const isDemo=/-demo$|-casamento-demo$|-modelo(?:-|$)/.test(x.id),real=x.id.includes('-real-')||!isDemo;return {...x,ratio,preview:'',url:base+'.mp4',video:base+'.mp4',type:'clip',real};});
  }catch{return [];}
 }

@@ -1,12 +1,12 @@
-import {loadMuseClips} from './client-v3-shop-muse.js?v=3';
-import {shopDemos,shopPublicDemos,shopVideoOnly} from './client-v3-shop-demos.js?v=9';
-import {shopDeliveryHtml,bindShopDelivery} from './client-v3-shop-delivery.js?v=5';
+import {loadMuseClips} from './client-v3-shop-muse.js?v=5';
+import {shopDemos,shopPublicDemos,shopVideoOnly} from './client-v3-shop-demos.js?v=10';
+import {shopDeliveryHtml,bindShopDelivery} from './client-v3-shop-delivery.js?v=6';
 import {trackStoreStage,setJourneyName} from './store-funnel.js';
 import {mountStorePrivacy} from './store-privacy.js';
 import {pendingV3CheckoutKey,mountV3PaymentRecovery} from './client-v3-payment-recovery.js?v=79';
-import { mountV3Checkout } from './client-v3-checkout.js?v=106';
+import { mountV3Checkout } from './client-v3-checkout.js?v=108';
 import {commercialEntryCode, commercialEventAllowed, storeEventAllowed} from './client-v3-commercial-entry.js?v=3';
-import {shopHome,shopEvents,shopCatalogue,shopDetail,shopHeading,shopCartCover,shopBrowse,mountShopTestimonials,shopPortfolio,mountShopPortfolio} from './client-v3-shop.js?v=29';
+import {shopHome,shopEvents,shopCatalogue,shopDetail,shopHeading,shopCartCover,shopBrowse,mountShopTestimonials,shopPortfolio,mountShopPortfolio} from './client-v3-shop.js?v=33';
 // Loja integrada: catálogo, cotações e checkout validados no servidor.
 const root = document.getElementById('v3-app');
 const modalRoot = document.getElementById('v3-modal');
@@ -18,7 +18,7 @@ const simulationMode=new URLSearchParams(location.search).get('simular')==='1';
 const storefrontPreview=simulationMode&&new URLSearchParams(location.search).get('vitrine')==='rascunho';
 const STORE_KEY = 'libriV3Draft';
 const entryParams=new URLSearchParams(location.search);
-const legacyCommercial=entryParams.get('fluxo')==='guiado'&&entryParams.get('catalogo')!=='convites';
+const legacyCommercial=entryParams.get('fluxo')==='guiado'&&!entryParams.has('catalogo')&&!entryParams.has('lojaEtapa')&&!entryParams.has('sacola');
 let shopAudioIntent=false;
 let shopView='',shopFamily='',shopCode='',shopEntry='',shopError='',shopGalleryCache=new Map(),shopRenderRevision=0,shopBrowseFilter='',storefrontSettings={},shopReturnView='catalog';
 if(simulationMode){document.body.dataset.simulation='true';document.querySelector('.v3-header-shell')?.insertAdjacentHTML('afterend','<aside class="v3-simulation-banner" role="status"><strong>MODO DE TESTE</strong> · Nenhum pedido, prêmio ou pagamento real. <a href="/loja">Sair do teste</a></aside>');}
@@ -114,10 +114,10 @@ shopBrowseFilter=SHOP_EVENTS.some(x=>x[0]===state.shopBrowseFilter)?state.shopBr
 // Store selection identifiers only: no personal data, prices or payment authority.
 state.cartItems = Array.isArray(state.cartItems) ? state.cartItems.filter(x=>x&&typeof x.productCode==='string'&&typeof x.variantCode==='string'&&Array.isArray(x.addonCodes)).slice(0,3) : [];
 const cartFamily = code => code.startsWith('atelie_')?'identity':/^retrospectiva(?:_|$)/.test(code)?'retrospective':'invitation';
-function putCart(item) {
+function putCart(item,{replacementConfirmed=false}={}) {
   const old=state.cartItems.find(x=>cartFamily(x.productCode)===cartFamily(item.productCode));
   if(old){
-    if(old.productCode!==item.productCode||old.variantCode!==item.variantCode){if(!window.confirm('Substituir o serviço anterior por este? Confira novamente os itens e adicionais do novo pacote.'))return false;}
+    if(old.productCode!==item.productCode||old.variantCode!==item.variantCode){if(!replacementConfirmed&&!window.confirm('Substituir o serviço anterior por este? Confira novamente os itens e adicionais do novo pacote.'))return false;}
     else if(old.extras?.length&&!item.extras)item={...item,extras:old.extras};
   }
   cartQuote=null;
@@ -616,7 +616,10 @@ async function moveExtraFlow({skip=false}={}){
  try{
   const data=await request('/api/v3/cart/quote',{eventType:state.eventType,paymentMethod:'pix',items:proposedItems});
   if(extraFlow!==f)return;
-  if(!window.confirm('Confirmar personalização? Novo total no Pix: '+money(data.quote.totalCents)+'. Nenhuma cobrança será criada agora.')){f.busy=false;renderExtraQuestion();return;}
+  const original=state.cartItems;
+  const accepted=legacyCommercial?window.confirm('Confirmar personalização? Novo total no Pix: '+money(data.quote.totalCents)+'. Nenhuma cobrança será criada agora.'):await confirmShopChange({title:'Confirmar adicionais?',description:'Confira o novo valor. Nenhuma cobrança será criada agora.',total:money(data.quote.totalCents),accept:'Aplicar adicionais'});
+  if(extraFlow!==f||state.cartItems!==original)return;
+  if(!accepted){f.busy=false;renderExtraQuestion();return;}
   state.cartItems=proposedItems;modalClose();await openCart();
  }catch(e){f.busy=false;renderExtraQuestion();const msg=document.createElement('p');msg.setAttribute('role','alert');msg.textContent=e.message;modalRoot.querySelector('.v3-modal-card')?.prepend(msg);}
 }
@@ -637,8 +640,12 @@ function showCartServiceOptions(family){
 function cartInvitationAddons(item,i){
  if(!PRODUCTS[item.productCode])return '';
  const groups=ADDON_GROUPS.filter(g=>(g[0]!=='confirmation'||INTERACTIVE.has(item.productCode))&&(g[0]!=='filter'||!(item.addonCodes||[]).some(code=>groupCode(code)==='moments'))&&catalog.addons.some(a=>a.group===g[0]));
- if(!groups.length)return '';
- return '<details class="shop-cart-addons" data-cart-group="invite-'+clean(item.productCode)+'" '+(cartOpenDetails.has('invite-'+item.productCode)?'open':'')+'><summary>Adicionar opcionais ao convite</summary>'+(INTERACTIVE.has(item.productCode)?'<p>Confirmação pelo WhatsApp incluída gratuitamente.</p>':'')+groups.map(([group,name])=>'<label class="shop-addon-option"><img class="shop-addon-thumb" src="/images/store-covers/adicionais/'+clean(group)+'.webp" alt="" loading="lazy" decoding="async"><span>'+clean(name)+'</span><select class="shop-select" data-cart-addon-index="'+i+'" data-cart-addon-group="'+clean(group)+'"><option value="">Não incluir</option>'+catalog.addons.filter(a=>a.group===group).map(a=>'<option value="'+clean(a.code)+'" '+((item.addonCodes||[]).includes(a.code)?'selected':'')+'>'+clean(a.name)+' · '+money(a.priceCents)+'</option>').join('')+'</select></label>').join('')+'</details>';
+ const interactive=INTERACTIVE.has(item.productCode);
+ if(!groups.length&&!interactive)return '';
+ const confirmation='<div class="shop-cart-confirmation"><span class="shop-cart-confirmation-icon" aria-hidden="true">✓</span><div><strong>Confirmação pelo WhatsApp</strong><small>Já incluída no seu convite · R$ 0,00</small></div></div>';
+ const rows=groups.map(([group,name])=>{const options=catalog.addons.filter(a=>a.group===group),selected=options.find(a=>(item.addonCodes||[]).includes(a.code)),label=group==='confirmation'?'Confirmação com formulário e painel':name;
+ return '<label class="shop-addon-option"><img class="shop-addon-thumb" src="/images/store-covers/adicionais/'+clean(group)+'.webp" alt="" loading="lazy" decoding="async"><span>'+clean(label)+(group==='confirmation'?'<small>Gerencie as respostas em um painel.</small>':'')+'</span><select aria-label="'+clean(label)+'" class="shop-select" data-cart-addon-index="'+i+'" data-cart-addon-group="'+clean(group)+'"><option value="">'+(group==='confirmation'?'Manter WhatsApp grátis':'Não incluir')+'</option>'+options.map(a=>'<option value="'+clean(a.code)+'" '+(selected?.code===a.code?'selected':'')+'>'+clean(group==='confirmation'&&options.length===1?'Adicionar formulário':a.name)+' · '+money(a.priceCents)+'</option>').join('')+'</select></label>';}).join('');
+ return (interactive?confirmation:'')+(groups.length?'<details class="shop-cart-addons" data-cart-group="invite-'+clean(item.productCode)+'" '+(cartOpenDetails.has('invite-'+item.productCode)?'open':'')+'><summary>Personalize com adicionais <span>Opcional</span></summary>'+rows+'</details>':'');
 }
 let cartAddonBusy=false;
 async function changeCartAddon(index,group,code){
@@ -708,11 +715,11 @@ function renderCart() {
   }).join('');
   const totals=cartQuote?'<div class="v3-lines">'+(cartQuote.discountCents?'<div class="v3-line"><span>Subtotal</span><b>'+money(cartQuote.grossCents)+'</b></div>':'')+
     (cartQuote.discountCents?'<div class="v3-line v105-cart-discount"><span>'+ (cartQuote.combinedDiscountPercent?'Desconto combinado ('+cartQuote.combinedDiscountPercent+'%)':'Desconto do convite') +'</span><b>− '+money(cartQuote.discountCents)+'</b></div>':'')+
-    '</div><div class="v3-total"><div><strong>Total no Pix</strong><small>Valor estimado, antes de escolher a data</small></div><b>'+money(cartQuote.totalCents)+'</b></div>':'';
+    '</div><div class="v3-total"><div><strong>Total no Pix</strong><small>Antes de escolher a data</small></div><b>'+money(cartQuote.totalCents)+'</b></div>':'';
   const notice=cartError?'<div class="v3-notice" role="alert">'+clean(cartError)+'</div>':'';
   if(editorial){
     setShopMode(true);const revision=++shopRenderRevision;
-    root.innerHTML='<section class="shop-shell shop-cart" data-shop-view="cart"><button type="button" class="shop-nav-back" data-action="shop-back">← Voltar</button>'+shopHeading('Sua seleção','Sua sacola',items.length+' '+(items.length===1?'serviço selecionado':'serviços selecionados'))+(cartQuote?'<p class="shop-cart-total-top" role="status"><strong>Total no Pix: '+money(cartQuote.totalCents)+'</strong></p>':'')+'<div class="shop-cart-layout"><div class="shop-cart-lines"><div class="v3-cart-list">'+(lines||'<p>Sua sacola está vazia.</p>')+'</div></div><aside class="shop-cart-summary v97-cart-summary"><h2>Resumo do pedido</h2>'+totals+notice+'<button class="shop-link shop-add-service" type="button" data-action="cart-more">Adicionar outro serviço</button>'+(items.length&&cartQuote&&!cartError?'<button class="shop-primary" type="button" data-action="cart-unified-checkout">Continuar para entrega e pagamento</button>':'')+'<p class="shop-cart-hint">Confira a previsão de entrega e o valor final antes de pagar. O briefing vem depois da confirmação.</p></aside></div></section>';
+    root.innerHTML='<section class="shop-shell shop-cart" data-shop-view="cart"><button type="button" class="shop-nav-back" data-action="shop-back">← Voltar</button>'+shopHeading('Sua seleção','Sua sacola',items.length+' '+(items.length===1?'serviço selecionado':'serviços selecionados'))+'<div class="shop-cart-layout"><div class="shop-cart-lines"><div class="v3-cart-list">'+(lines||'<p>Sua sacola está vazia.</p>')+'</div></div><aside class="shop-cart-summary v97-cart-summary"><h2>Resumo do pedido</h2>'+totals+notice+''+(items.length&&cartQuote&&!cartError?'<button class="shop-primary shop-cart-continue" type="button" data-action="cart-unified-checkout">Continuar pedido <span aria-hidden="true">›</span></button>':'')+'<button class="shop-link shop-add-service" type="button" data-action="cart-more">+ Adicionar outro serviço</button><p class="shop-cart-hint">Na próxima etapa, escolha a data e confira o valor final antes de pagar.</p></aside></div></section>';
     root.setAttribute('aria-busy','false');shopBag();mountShopPortfolio(root);void loadShopArt(revision);markShopHistory('cart');root.querySelectorAll('[data-cart-addon-index]').forEach(sel=>sel.addEventListener('change',async()=>{sel.disabled=true;await changeCartAddon(Number(sel.dataset.cartAddonIndex),sel.dataset.cartAddonGroup,sel.value);}));return;
   }
   panel('Seu pedido','Confira o que você escolheu.',
@@ -744,12 +751,12 @@ async function openCart(){
 }
 
 const shopFormatOrder=['premium','interactive_essential','interactive_gif','interactive_animated','cinematic_interactive','cinematic_video','infinite','book'];
-const shopStartingCents=code=>Math.min(...(getProduct(code)?.variants||[]).map(v=>Number(v.priceCents)));
+const shopStartingCents=code=>{const prices=(getProduct(code)?.variants||[]).map(v=>Number(v.priceCents)).filter(v=>Number.isFinite(v)&&v>0);return prices.length?Math.min(...prices):0;};
 const shopPriceOrder=(a,b)=>shopStartingCents(b)-shopStartingCents(a);
 function shopItems(){
  if(shopFamily==='invitation')return Object.keys(PRODUCTS).sort(shopPriceOrder).filter(code=>getProduct(code)?.variants.length&&shopEventAllowed(code,activeShopEvent())).map(code=>{const p=getProduct(code),prices=p.variants.map(x=>Number(x.priceCents));return {code,name:PRODUCTS[code].title,description:formatShort[code]||PRODUCTS[code].description,price:prices.length>1?startingPrice(prices):money(prices[0]),available:true};});
- if(shopFamily==='identity')return ateliePackages.map(x=>({code:x.code,coverCode:'atelie_'+x.code,name:x.name,description:eventAtelieCopy(x.shortDescription),price:x.purchaseAvailable?money(x.priceCents):'Consultar disponibilidade',available:!!x.purchaseAvailable,source:x}));
- return retrosPackages.map(x=>({code:x.code,coverCode:x.productCode,name:x.name,description:'Até '+Number(x.maxPhotos)+' fotos e '+Number(x.maxVideos)+' vídeos.',price:x.previewAvailable?money(x.previewPriceCents):'Consultar disponibilidade',available:!!x.previewAvailable,source:x}));
+ if(shopFamily==='identity')return ateliePackages.slice().sort((a,b)=>(b.purchaseAvailable?Number(b.priceCents)||0:0)-(a.purchaseAvailable?Number(a.priceCents)||0:0)).map(x=>({code:x.code,coverCode:'atelie_'+x.code,name:x.name,description:eventAtelieCopy(x.shortDescription),price:x.purchaseAvailable?money(x.priceCents):'Consultar disponibilidade',available:!!x.purchaseAvailable,source:x}));
+ return retrosPackages.slice().sort((a,b)=>(b.previewAvailable?Number(b.previewPriceCents)||0:0)-(a.previewAvailable?Number(a.previewPriceCents)||0:0)).map(x=>({code:x.code,coverCode:x.productCode,name:x.name,description:'Até '+Number(x.maxPhotos)+' fotos e '+Number(x.maxVideos)+' vídeos.',price:x.previewAvailable?money(x.previewPriceCents):'Consultar disponibilidade',available:!!x.previewAvailable,source:x}));
 }
 function shopBag(){const bag=document.getElementById('shop-bag'),count=document.getElementById('shop-bag-count');if(count)count.textContent=String(state.cartItems.length);if(bag)bag.setAttribute('aria-label','Sacola, '+state.cartItems.length+' serviço(s)');}
 function setShopMode(on){if(on)document.documentElement.dataset.libriShop='on';else delete document.documentElement.dataset.libriShop;shopBag();}
@@ -772,38 +779,37 @@ async function loadShopArt(revision){
    img.onerror=()=>{if(realCover&&demo?.preview&&demo.preview!==src){realCover=false;img.alt='Modelo demonstrativo · '+demo.title;img.src=demo.preview;}};
    img.src=src;
  }
- for(const node of root.querySelectorAll('[data-shop-card-example]')){
-   const event=node.dataset.shopExampleEvent||activeShopEvent()||'birthday',format=node.dataset.shopCardExample,group=groups.get(event)||[];
-   const real=group.find(x=>x.productCode===format&&(/^https:\/\//i.test(x.externalUrl||'')||/^\/api\/v2\/gallery\/\d+\/media$/.test(x.mediaPath||'')||galleryThumbnail(x)));
-   const demo=shopDemos(event,format)[0];
-   const url=real?(/^https:\/\//i.test(real.externalUrl||'')?real.externalUrl:/^\/api\/v2\/gallery\/\d+\/media$/.test(real.mediaPath||'')?real.mediaPath:galleryThumbnail(real)):demo?.url;
-   if(!url)continue;
-   const video=real&&real.mediaType==='video'&&/^\/api\/v2\/gallery\/\d+\/media$/.test(real.mediaPath||'')?real.mediaPath:!real&&demo?.video?demo.video:'';
-   node.innerHTML=(video?'<button type="button" class="shop-example-play" data-action="shop-play-example" data-value="'+clean(video)+'">▷ Ver prévia</button>':'<a href="'+clean(url)+'" target="_blank" rel="noopener noreferrer">Ver prévia <span aria-hidden="true">↗</span></a>');node.hidden=false;
- }
  for(const node of root.querySelectorAll('[data-shop-examples]')){
    const format=node.dataset.shopExamples,event=activeShopEvent(),samples=items.filter(x=>x.productCode===format),demos=shopDemos(event,format);
    const real=samples.flatMap(x=>{const media=/^\/api\/v2\/gallery\/\d+\/media$/.test(x.mediaPath||'')?x.mediaPath:'',preview=galleryThumbnail(x),url=/^https:\/\//i.test(x.externalUrl||'')?x.externalUrl:'';if(!media&&!preview&&!url)return [];return [{key:url||media||preview,video:x.mediaType==='video'?media:'',preview,title:x.themeLabel||'Criação Libri',url:url||media||preview,real:true}];});
    if(!shopMuseGallery)shopMuseGallery=loadMuseClips();
-   const muse=(await shopMuseGallery).filter(x=>x.event===event&&x.format===format).map(x=>({...x,key:x.url,real:true}));
+   const muse=(await shopMuseGallery).filter(x=>x.event===event&&x.format===format).map(x=>({...x,key:x.url}));
    if(revision!==shopRenderRevision||!node.isConnected)return;
-   const entries=[...real,...demos.map(x=>({...x,key:x.url})),...muse].filter((x,i,a)=>a.findIndex(y=>y.key===x.key)===i);
+   const entries=[...real,...muse.filter(x=>x.real),...demos.map(x=>({...x,key:x.url})),...muse.filter(x=>!x.real)].filter((x,i,a)=>a.findIndex(y=>y.key===x.key)===i);
    // A cinematic demonstration needs an actual playable video first, not a cover alone.
    if(SCENE_PRODUCTS.has(format))entries.sort((a,b)=>Number(Boolean(b.video))-Number(Boolean(a.video)));
+   if(event==='wedding')entries.sort((a,b)=>Number(Boolean(b.real))-Number(Boolean(a.real)));
    if(!entries.length){node.innerHTML='<p class="shop-example-note">Ainda não há exemplos publicados para esta celebração e formato. A capa é ilustrativa; sua criação será personalizada.</p>';continue;}
-   const markup=(x,primary=false)=>'<article class="'+(x.real?'shop-real-card':'shop-demo-card')+'">'+(x.video?'<div class="shop-video-frame"><video controls playsinline muted loop preload="'+(primary?'auto':'none')+'" '+(x.preview?'poster="'+clean(x.preview)+'" ':'')+'src="'+clean(x.video)+'"></video>'+(primary?'<button class="shop-sound" type="button" data-action="shop-sound">▶ Reproduzir com som</button>':'')+'</div>':x.preview?'<img src="'+clean(x.preview)+'" loading="lazy" decoding="async" alt="Exemplo de convite">':'')+'<strong>'+clean(x.title)+'</strong><small>'+ (x.type==='clip'?'Trecho autorizado do portfólio':x.type==='reference'?'Referência de formato semelhante':x.real?'Criação Libri autorizada':x.type==='reel'?'Trabalho do portfólio':'Modelo demonstrativo')+'</small><a href="'+clean(x.url)+'" target="_blank" rel="noopener noreferrer">'+(x.type==='clip'?'Assistir trecho':x.type==='reference'?'Abrir referência Premium':x.type==='reel'?'Assistir ao vídeo':x.real?'Abrir exemplo':'Abrir convite')+'</a></article>';
-   node.innerHTML='<details open><summary>Veja o convite em ação</summary><div class="shop-example-gallery">'+markup(entries[0],true)+'</div>'+(entries.length>1?'<details class="shop-example-more"><summary>Ver outros exemplos ('+(entries.length-1)+')</summary><div class="shop-example-gallery">'+entries.slice(1).map(x=>markup(x)).join('')+'</div></details>':'')+'</details>';
-   const primary=node.querySelector('video'),sound=node.querySelector('.shop-sound');
-   const shouldPlay=shopAudioIntent||!matchMedia('(prefers-reduced-motion: reduce)').matches;
-   if(primary&&shouldPlay){
-     primary.autoplay=true;
-     primary.muted=!shopAudioIntent;
-     primary.play().then(()=>{if(sound?.isConnected&&!primary.muted)sound.textContent='Som ligado · silenciar';}).catch(()=>{if(primary.isConnected){primary.muted=true;primary.play().catch(()=>{});}});
+   const fullLink=node.parentElement.querySelector('.shop-full-demo');
+   if(fullLink&&entries.some(x=>x.url===fullLink.getAttribute('href')&&!x.video))fullLink.hidden=true;
+   const icon='<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><g class="muse-muted"><path d="m16 9 6 6m0-6-6 6"/></g><g class="muse-audible"><path d="M15 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/></g></svg>';
+   const markup=(x,primary=false)=>'<article class="'+(x.real?'shop-real-card':'shop-demo-card')+(primary?' shop-detail-preview':'')+'">'+(x.video?'<div class="shop-video-frame"><video '+(primary?'':'controls ')+'playsinline muted loop preload="'+(primary?'metadata':'none')+'" '+(x.preview?'poster="'+clean(x.preview)+'" ':'')+'src="'+clean(x.video)+'"></video>'+(primary?'<div class="shop-preview-controls"><button class="shop-preview-play" type="button" aria-label="Reproduzir vídeo">▶</button><button class="shop-sound" type="button" data-action="shop-sound" aria-label="Ativar som" aria-pressed="false">'+icon+'</button></div>':'')+'</div>':x.preview?'<img src="'+clean(x.preview)+'" loading="lazy" decoding="async" alt="Exemplo de convite">':'')+'<strong>'+clean(x.title)+'</strong><small>'+(x.type==='clip'?(x.real?'Trecho de trabalho realizado':'Trecho de modelo demonstrativo'):x.type==='reference'?'Referência de formato semelhante':x.real?'Criação Libri autorizada':x.type==='reel'?'Trabalho do portfólio':'Modelo demonstrativo')+'</small>'+((x.video&&x.url===x.video)?'<a class="shop-video-fallback" href="'+clean(x.url)+'" target="_blank" rel="noopener noreferrer" hidden>Abrir vídeo</a>':(fullLink&&!fullLink.hidden&&x.url===fullLink.getAttribute('href')?'':'<a href="'+clean(x.url)+'" target="_blank" rel="noopener noreferrer">'+(x.type==='reference'?'Abrir referência Premium':x.real?'Abrir exemplo completo':'Abrir convite completo')+' <span aria-hidden="true">↗</span></a>'))+'</article>';
+   node.innerHTML='<details open><summary>Convite em ação</summary><div class="shop-example-gallery">'+markup(entries[0],true)+'</div>'+(entries.length>1?'<details class="shop-example-more"><summary>Outros exemplos ('+(entries.length-1)+')</summary><div class="shop-example-gallery">'+entries.slice(1).map(x=>markup(x)).join('')+'</div></details>':'')+'</details>';
+   const primary=node.querySelector('.shop-detail-preview video'),sound=node.querySelector('.shop-sound'),play=node.querySelector('.shop-preview-play');
+   const reflect=()=>{if(!primary)return;if(sound?.isConnected){sound.setAttribute('aria-pressed',String(!primary.muted));sound.setAttribute('aria-label',primary.muted?'Ativar som':'Silenciar');}if(play?.isConnected){play.textContent=primary.paused?'▶':'Ⅱ';play.setAttribute('aria-label',primary.paused?'Reproduzir vídeo':'Pausar vídeo');}};
+   if(primary){
+     primary.muted=true;primary.autoplay=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+     if(primary.autoplay)primary.play().catch(()=>{});
+     play?.addEventListener('click',()=>{if(primary.paused)primary.play().catch(()=>{});else primary.pause();});
+     for(const event of ['play','pause','volumechange'])primary.addEventListener(event,reflect);
+     reflect();
    }
    node.querySelectorAll('video').forEach(v=>{
-     const onError=()=>{if(!v.isConnected)return;const frame=v.closest('.shop-video-frame');if(!frame)return;const poster=v.getAttribute('poster');frame.replaceChildren();if(poster){const img=new Image();img.src=poster;img.alt='Prévia do convite';img.addEventListener('error',()=>img.remove(),{once:true});frame.append(img);}const notice=document.createElement('p');notice.className='shop-example-note';notice.textContent='Não foi possível reproduzir aqui. Use o link abaixo para abrir o exemplo.';frame.append(notice);};
+     const frame=v.closest('.shop-video-frame');
+     const fit=()=>{if(v.videoWidth&&v.videoHeight&&frame){const r=v.videoWidth/v.videoHeight;frame.style.setProperty('--preview-ratio',String(r));frame.classList.add('has-ratio');}};
+     v.addEventListener('loadedmetadata',fit);if(v.readyState>=1)fit();
+     const onError=()=>{if(!v.isConnected||!frame)return;const poster=v.getAttribute('poster');const fallback=v.closest('article')?.querySelector('.shop-video-fallback');if(fallback)fallback.hidden=false;frame.replaceChildren();if(poster){const img=new Image();img.src=poster;img.alt='Prévia do convite';img.addEventListener('error',()=>img.remove(),{once:true});frame.append(img);}const notice=document.createElement('p');notice.className='shop-example-note';notice.textContent='Não foi possível reproduzir aqui. Abra o exemplo pelo link abaixo.';frame.append(notice);};
      v.addEventListener('error',onError,{once:true});if(v.error)onError();
-     v.addEventListener('volumechange',()=>{if(v===primary&&sound?.isConnected)sound.textContent=v.muted?'▶ Reproduzir com som':'Som ligado · silenciar';});
    });
    node.querySelectorAll('.shop-demo-card img,.shop-real-card img').forEach(img=>{img.addEventListener('error',()=>img.remove(),{once:true});if(img.complete&&!img.naturalWidth)img.remove();});
  }
@@ -812,7 +818,7 @@ async function loadShopArt(revision){
 function shopConfig(){
  const p=currentProduct();if(!p)return '';
  const variants=p.variants.slice().sort((a,b)=>Number(a.sceneCount||0)-Number(b.sceneCount||0));
- const options=variants.length>1?'<section class="shop-detail-section"><h2>Escolha a quantidade de cenas</h2><label for="shop-variant">Cenas e valor</label><select class="shop-select" id="shop-variant"><option value="">Selecione uma opção</option>'+variants.map(v=>'<option value="'+clean(v.code)+'" '+(v.code===state.variantCode?'selected':'')+'>'+clean(v.sceneCount?v.sceneCount+' cena(s)':v.name)+' · '+money(v.priceCents)+'</option>').join('')+'</select><p>A abertura está incluída. O valor é atualizado ao escolher.</p></section>':'';
+ const options=variants.length>1?'<section class="shop-detail-section"><h2>Quantas cenas você quer?</h2><label class="shop-variant-label" for="shop-variant">Cenas e valor</label><select class="shop-select" id="shop-variant"><option value="">Selecione uma opção</option>'+variants.map(v=>'<option value="'+clean(v.code)+'" '+(v.code===state.variantCode?'selected':'')+'>'+clean(v.sceneCount?v.sceneCount+' cena(s)':v.name)+' · '+money(v.priceCents)+'</option>').join('')+'</select><p>A abertura está incluída. O valor é atualizado ao escolher.</p></section>':'';
  return options;
 }
 function shopPreviewItems(){
@@ -826,27 +832,37 @@ function shopPreviewItems(){
 }
 function shopDeliveryModels(event){event=shopEventBase(event);const models=[];for(const p of catalog?.products||[]){if(!PRODUCTS[p.code]||!commercialEventAllowed(p.code,event))continue;for(const v of p.variants)models.push({label:PRODUCTS[p.code].title+(v.sceneCount?' · '+v.sceneCount+' cenas':'')+' · '+money(v.priceCents),item:{productCode:p.code,variantCode:v.code,addonCodes:[]}});}for(const p of ateliePackages.filter(x=>x.purchaseAvailable&&x.variantCode))models.push({label:'Identidade Visual · '+p.name+' · '+money(p.priceCents),item:{productCode:'atelie_'+p.code,variantCode:p.variantCode,addonCodes:[]}});for(const p of retrosPackages.filter(x=>x.previewAvailable&&x.variantCode))models.push({label:'Retrospectiva · '+p.name+' · '+money(p.previewPriceCents),item:{productCode:p.productCode,variantCode:p.variantCode,addonCodes:[]}});return models;}
 function mountShopDelivery(context,items){bindShopDelivery(root,{date:cartEventDate,eventType:context==='home'?'':state.eventType,items,request,context,modelsForEvent:shopDeliveryModels,eventBase:shopEventBase,homeSelection:homeDeliverySelection,onHomeSelection:value=>{homeDeliverySelection=value;},onDate:date=>{cartEventDate=date;}});}
-// History stores opaque route IDs only; selection snapshots stay in this tab.
-const shopHistorySession=String(Date.now())+'-'+Array.from(crypto.getRandomValues(new Uint32Array(2))).join('-');
+// Browser history stores only catalogue selection identifiers, no customer or payment data.
+const initialShopMarker=history.state?.libriStoreHistory;
+const shopHistorySession=typeof initialShopMarker?.session==='string'?initialShopMarker.session:String(Date.now())+'-'+Array.from(crypto.getRandomValues(new Uint32Array(2))).join('-');
 const shopHistoryEntries=new Map();
-let shopHistorySequence=0,shopHistoryCurrent=null,shopHistoryRestoring=false,shopCheckoutPop=null,shopCheckoutLeaving=false;
+let shopHistorySequence=Number.isSafeInteger(initialShopMarker?.id)?initialShopMarker.id:0,shopHistoryCurrent=null,shopHistoryRestoring=false,shopCheckoutPop=null,shopCheckoutLeaving=false;
 const shopSelectionKeys=['eventType','eventSubtype','creation','intent','productCode','variantCode','addonCodes','ateliePackage','step','offerFinished','dismissed','addonQuestion','entryProductCode','entryViewExamples'];
 function shopSnapshot(view){
  const selection={};for(const k of shopSelectionKeys)if(state[k]!==undefined)selection[k]=JSON.parse(JSON.stringify(state[k]));
  const routeKey=[view,...(view==='detail'?[shopFamily,shopCode,activeShopEvent()]:view==='catalog'?[shopFamily,activeShopEvent()]:view==='browse'?[shopBrowseFilter]:view==='events'||view==='subtype'?[shopFamily,shopEntry]:[])].join('|');
  return {view,routeKey,selection,family:shopFamily,code:shopCode,entry:shopEntry,filter:shopBrowseFilter,returnView:shopReturnView};
 }
+function readShopMarker(marker){
+ if(marker?.session!==shopHistorySession||!Number.isSafeInteger(marker.id)||!marker.snapshot)return null;
+ const s=marker.snapshot;
+ if(!['home','events','subtype','browse','catalog','detail','cart','checkout'].includes(s.view)||!s.selection||!['','invitation','identity','retrospective'].includes(s.family))return null;
+ const selection={};for(const k of shopSelectionKeys)if(Object.hasOwn(s.selection,k))selection[k]=s.selection[k];
+ return {...s,selection,prior:Number.isSafeInteger(s.prior)?s.prior:null};
+}
 function markShopHistory(view){
  if(legacyCommercial||shopHistoryRestoring)return;
  const snapshot=shopSnapshot(view),previous=shopHistoryEntries.get(shopHistoryCurrent);
- if(previous?.routeKey===snapshot.routeKey){shopHistoryEntries.set(shopHistoryCurrent,{...snapshot,prior:previous.prior});return;}
- const id=++shopHistorySequence,first=shopHistoryCurrent===null,marker={libriStoreHistory:{session:shopHistorySession,id}};const url=new URL(location.href);if(!legacyCommercial)url.searchParams.delete('fluxo');if(view==='browse'||(view==='catalog'&&shopFamily==='invitation')){const occasion=view==='browse'?shopBrowseFilter:activeShopEvent();url.searchParams.set('catalogo','convites');if(occasion)url.searchParams.set('ocasiao',occasion);else url.searchParams.delete('ocasiao');}else{url.searchParams.delete('catalogo');url.searchParams.delete('ocasiao');}if(view==='cart'||view==='checkout')url.searchParams.set('sacola','1');else url.searchParams.delete('sacola');
- shopHistoryEntries.set(id,{...snapshot,prior:shopHistoryCurrent});shopHistoryCurrent=id;
+ if(previous?.routeKey===snapshot.routeKey){const saved={...snapshot,prior:previous.prior};shopHistoryEntries.set(shopHistoryCurrent,saved);history.replaceState({libriStoreHistory:{session:shopHistorySession,id:shopHistoryCurrent,snapshot:saved}},'');return;}
+ const id=++shopHistorySequence,first=shopHistoryCurrent===null,saved={...snapshot,prior:shopHistoryCurrent},marker={libriStoreHistory:{session:shopHistorySession,id,snapshot:saved}};const url=new URL(location.href);url.pathname='/loja';url.searchParams.set('lojaEtapa',view);if(!legacyCommercial)url.searchParams.delete('fluxo');if(view==='browse'||(view==='catalog'&&shopFamily==='invitation')){const occasion=view==='browse'?shopBrowseFilter:activeShopEvent();url.searchParams.set('catalogo','convites');if(occasion)url.searchParams.set('ocasiao',occasion);else url.searchParams.delete('ocasiao');}else{url.searchParams.delete('catalogo');url.searchParams.delete('ocasiao');}if(view==='cart'||view==='checkout')url.searchParams.set('sacola','1');else url.searchParams.delete('sacola');
+ shopHistoryEntries.set(id,saved);shopHistoryCurrent=id;
  if(first)history.replaceState(marker,'',url);else history.pushState(marker,'',url);
 }
 function shopBack(){
  if(shopHistoryRestoring)return;
  if(shopHistoryEntries.get(shopHistoryCurrent)?.prior!=null)history.back();
+ else if(shopView==='detail')shopNavigate(shopReturnView==='browse'?'browse':'catalog');
+ else if(shopView==='catalog'||shopView==='subtype')shopNavigate('events');
  else shopNavigate('home');
 }
 async function restoreShopHistory(id){
@@ -858,7 +874,14 @@ async function restoreShopHistory(id){
   const conflicting=hasCart&&(oldEvent!==state.eventType||oldSubtype!==state.eventSubtype);
   if(conflicting){state.eventType=oldEvent;state.eventSubtype=oldSubtype;}
   shopFamily=target.family;shopCode=target.code;shopEntry=target.entry;shopBrowseFilter=target.filter;shopReturnView=target.returnView;shopError='';quote=null;liveQuoteKey='';
-  if(target.view==='cart'||target.view==='checkout'){shopView='';await openCart();}
+  if(target.view==='cart'||target.view==='checkout'){
+   shopView='';await openCart();
+   if(target.view==='checkout'){
+    const saved={...shopSnapshot(state.cartItems.length?'cart':'home'),prior:target.prior};
+    shopHistoryEntries.set(id,saved);const url=new URL(location.href);url.pathname='/loja';url.searchParams.set('lojaEtapa',saved.view);if(saved.view!=='cart')url.searchParams.delete('sacola');
+    history.replaceState({libriStoreHistory:{session:shopHistorySession,id,snapshot:saved}},'',url);
+   }
+  }
   else{
    shopView=target.view;
    if(conflicting&&(shopView==='catalog'||shopView==='detail'||shopView==='subtype')){shopView=shopFamily==='invitation'?'browse':'home';shopEntry='';}
@@ -872,7 +895,8 @@ async function restoreShopHistory(id){
 window.addEventListener('popstate',event=>{
  if(legacyCommercial||shopHistoryCurrent===null)return;
  const marker=event.state?.libriStoreHistory;
- if(marker?.session!==shopHistorySession||!shopHistoryEntries.has(marker.id))return;
+ const saved=readShopMarker(marker);if(!saved)return;
+ shopHistoryEntries.set(marker.id,saved);shopHistorySequence=Math.max(shopHistorySequence,marker.id);
  if(marker.id===shopHistoryCurrent)return;
  if(shopHistoryEntries.get(shopHistoryCurrent)?.view==='checkout'&&!shopCheckoutLeaving){
   const back=root.querySelector('[data-v3-checkout="back"]');
@@ -894,7 +918,7 @@ async function loadShopGeneralGallery(revision){
 function renderShop(){
  hideBasket();setShopMode(true);const revision=++shopRenderRevision;
  let html;
- if(shopView==='home')html=shopHome(servicePrice,(storefrontSettings.featured??['cinematic_video','cinematic_interactive']).flatMap(code=>{const p=getProduct(code);if(!p?.variants.length)return [];const prices=p.variants.map(v=>Number(v.priceCents));return [{code,name:PRODUCTS[code].title,description:formatShort[code],price:prices.length>1?startingPrice(prices):money(prices[0])}];}),storefrontSettings,'',visibleShopPortfolio('',true));
+ if(shopView==='home')html=shopHome(servicePrice,(storefrontSettings.featured??['cinematic_video','cinematic_interactive']).flatMap(code=>{const p=getProduct(code);if(!p?.variants.length)return [];const prices=p.variants.map(v=>Number(v.priceCents));return [{code,name:PRODUCTS[code].title,description:formatShort[code],price:prices.length>1?startingPrice(prices):money(prices[0])}];}),storefrontSettings,shopDeliveryHtml(cartEventDate,'home',SHOP_EVENTS),visibleShopPortfolio('',true));
  else if(shopView==='browse')html=shopBrowse(SHOP_EVENTS,shopBrowseFilter,shopFormatOrder.slice().sort(shopPriceOrder).flatMap(code=>{const p=getProduct(code);const event=shopBrowseFilter||SHOP_EVENTS.find(([key])=>shopEventAllowed(code,key))?.[0];if(!p?.variants.length||!event||!shopEventAllowed(code,event))return [];const prices=p.variants.map(v=>Number(v.priceCents));return [{code,event,name:PRODUCTS[code].title,description:formatShort[code],price:prices.length>1?startingPrice(prices):money(prices[0])}];}),visibleShopPortfolio(shopBrowseFilter));
  else if(shopView==='events')html=shopEvents(shopFamily,shopEntry?SHOP_EVENTS.filter(x=>shopEventAllowed(shopEntry,x[0])):SHOP_EVENTS);
  else if(shopView==='subtype')html=shopHeading(labelForEvent(),'Qual é a celebração?')+'<div class="shop-options">'+(EVENT_SUBTYPES[state.eventType]||[]).map(x=>'<button class="shop-option" data-action="shop-subtype" data-value="'+clean(x[0])+'">'+clean(x[1])+' <span>›</span></button>').join('')+'</div>';
@@ -906,11 +930,11 @@ function renderShop(){
  html=shopDetail({family:shopFamily,event:activeShopEvent(),item,includes,configuration:shopFamily==='invitation'?shopConfig():shopFamily==='retrospective'?'<p class="shop-detail-section">Até '+Number(item.source.maxVideoSeconds)+' segundos por vídeo; '+Number(item.source.maxTotalVideoSeconds)/60+' minutos de material bruto no total. A duração final depende da edição.</p>':'',price:priced,available:item.available&&(shopFamily!=='invitation'||Boolean(currentVariant()&&quote&&liveQuoteKey===quoteKey())),error:shopError,delivery:''});
  }else{shopView='home';renderShop();return;}
  if(shopView==='home'&&state.shopBrowseFilter&&shopEventDef(state.shopBrowseFilter)){const occasion=shopEventDef(state.shopBrowseFilter);html='<button type="button" class="shop-event-change" data-action="shop-resume">Continuar em '+clean(occasion[1])+' →</button>'+html;}
- root.innerHTML='<section class="shop-shell" data-shop-view="'+clean(shopView)+'">'+(!['home','events'].includes(shopView)?'<button type="button" class="shop-nav-back" data-action="shop-back">← Voltar</button>':'')+html+'</section>';markShopHistory(shopView);
+ root.innerHTML='<section class="shop-shell" data-shop-view="'+clean(shopView)+'">'+(shopView!=='home'?'<button type="button" class="shop-nav-back" data-action="shop-back">← Voltar</button>':'')+html+'</section>';markShopHistory(shopView);
  root.setAttribute('aria-busy','false');shopBag();
  void loadShopArt(revision);
  if(shopView==='home'||shopView==='browse'||(shopView==='catalog'&&shopFamily==='invitation'))void loadShopGeneralGallery(revision);
- if(shopView==='home')mountShopTestimonials(root);mountShopPortfolio(root);
+ if(shopView==='home'){mountShopTestimonials(root);mountShopDelivery('home',[]);}mountShopPortfolio(root);
  root.querySelector('#shop-variant')?.addEventListener('change',async ev=>{
  const select=ev.target,value=select.value,button=root.querySelector('[data-shop-purchase]'),price=root.querySelector('.shop-detail-price'),purchase=root.querySelector('.shop-purchase');if(!button)return;
  const prev=state.variantCode;select.disabled=true;button.disabled=true;button.textContent='Conferindo valor…';root.setAttribute('aria-busy','true');
@@ -944,7 +968,7 @@ async function shopEventChosen(value,subtype='',categoryKey=''){
  shopNavigate('catalog');
 }
 async function handleShopAction(action,value){
- if(action==='shop-sound'){const v=root.querySelector('.shop-examples .shop-video-frame video');if(v){const b=root.querySelector('.shop-sound');if(!v.muted&&!v.paused){v.muted=true;if(b)b.textContent='▶ Reproduzir com som';}else{v.muted=false;v.play().then(()=>{if(b?.isConnected)b.textContent='Som ligado · silenciar';}).catch(()=>{v.muted=true;if(b?.isConnected)b.textContent='▶ Reproduzir com som';});}}return true;}
+ if(action==='shop-sound'){const v=root.querySelector('.shop-detail-preview video');if(v){v.muted=!v.muted;if(!v.muted&&v.paused)v.play().catch(()=>{v.muted=true;});}return true;}
  if(['shop-detail','shop-feature'].includes(action)||(['shop-event','shop-subtype'].includes(action)&&shopEntry))shopAudioIntent=true;
  if(action==='shop-play-example'){if(!/^\/api\/v2\/gallery\/\d+\/media$/.test(value)&&!shopPublicDemos.some(x=>x.video===value)&&shopVideoOnly.video!==value)return true;modalRoot.innerHTML='<div class="v3-modal-card shop-example-player" role="dialog" aria-modal="true" aria-label="Exemplo de convite" tabindex="-1"><button type="button" class="shop-player-close" data-action="close-modal" aria-label="Fechar vídeo">×</button><video controls playsinline autoplay src="'+clean(value)+'"></video></div>';modalRoot.hidden=false;modalRoot.querySelector('[role="dialog"]')?.focus();modalRoot.querySelector('video')?.play().catch(()=>{});return true;}
 
@@ -972,7 +996,12 @@ async function handleShopAction(action,value){
   let selectionItem;if(shopFamily==='invitation'){if(!currentVariant())return true;if(!quote||liveQuoteKey!==quoteKey())await refreshQuote();if(!quote||liveQuoteKey!==quoteKey())return true;selectionItem={productCode:state.productCode,variantCode:state.variantCode,addonCodes:[...state.addonCodes],comboCode:quote.combo?.code||''};}
   else if(shopFamily==='identity'){if(!item.source.variantCode)return true;selectionItem={productCode:'atelie_'+item.code,variantCode:item.source.variantCode,addonCodes:[]};}
   else selectionItem={productCode:item.source.productCode,variantCode:item.source.variantCode,addonCodes:[]};
-  if(putCart(selectionItem)){shopView='';setShopMode(false);await openCart();if(shopFamily==='invitation')await offerCartUpsell(selectionItem);}return true;
+  const original=state.cartItems,old=original.find(x=>cartFamily(x.productCode)===cartFamily(selectionItem.productCode)),selectedFamily=shopFamily;
+  if(old&&(old.productCode!==selectionItem.productCode||old.variantCode!==selectionItem.variantCode)){
+   const approved=await confirmShopChange({title:'Trocar serviço da sacola?',description:'O serviço anterior será substituído. Confira os itens e adicionais do novo pacote.',accept:'Substituir serviço',cancel:'Manter anterior'});
+   if(!approved||state.cartItems!==original||shopView!=='detail')return true;
+  }
+  if(putCart(selectionItem,{replacementConfirmed:true})){shopView='';setShopMode(false);await openCart();if(selectedFamily==='invitation')await offerCartUpsell(selectionItem);}return true;
  }
  return false;
 }
@@ -1000,7 +1029,21 @@ function render() {
     default: state.step='event';renderEvent();
   }
 }
+let shopConfirmPending=null;
+function confirmShopChange({title,description,total='',accept='Confirmar',cancel='Voltar'}){
+ if(shopConfirmPending)return Promise.resolve(false);
+ return new Promise(resolve=>{
+  const finish=value=>{shopConfirmPending=null;modalRoot.hidden=true;modalRoot.innerHTML='';resolve(value);};
+  shopConfirmPending=finish;
+  modalRoot.innerHTML='<div class="v3-modal-card shop-confirm-card" role="dialog" aria-modal="true" aria-labelledby="shop-confirm-title" tabindex="-1"><h2 id="shop-confirm-title">'+clean(title)+'</h2><p>'+clean(description)+'</p>'+(total?'<div class="shop-confirm-total"><span>Total no Pix</span><strong>'+clean(total)+'</strong></div>':'')+'<div class="v3-action-row"><button type="button" class="v3-btn v3-btn-text" data-confirm-no>'+clean(cancel)+'</button><button type="button" class="v3-btn v3-btn-primary" data-confirm-yes>'+clean(accept)+'</button></div></div>';
+  modalRoot.hidden=false;
+  modalRoot.querySelector('[data-confirm-no]').addEventListener('click',()=>finish(false),{once:true});
+  modalRoot.querySelector('[data-confirm-yes]').addEventListener('click',()=>finish(true),{once:true});
+  modalRoot.querySelector('[role="dialog"]').focus({preventScroll:true});
+ });
+}
 function modalClose() {
+  if(shopConfirmPending){const finish=shopConfirmPending;finish(false);}
   shopCartOffer=null;
   pendingAdd=false;
   if(modalRoot.querySelector('.v3-offer-card')&&offer&&!state.offerFinished){
@@ -1324,7 +1367,7 @@ async function handleStoreClick(event) {
       if(!cartQuote||cartError||!state.cartItems.length)return;
       cartEventDate=root.querySelector('#v3CartEventDate')?.value||cartEventDate;
       state.step='cart';save();
-      setShopMode(false);hideBasket();markShopHistory('checkout');mountV3Checkout(root,{items:state.cartItems,eventType:state.eventType,eventSubtype:state.eventSubtype||'',eventDate:cartEventDate,preferredName:conversationName,contactDraft:checkoutContactDraft,simulationMode,request,whatsappUrl:document.getElementById('shop-whatsapp')?.href||'',onBack:draft=>{checkoutContactDraft=draft||{};if(draft?.eventDate)cartEventDate=draft.eventDate;if(legacyCommercial)return openCart();shopCheckoutLeaving=true;if(shopCheckoutPop!==null){const id=shopCheckoutPop;shopCheckoutPop=null;return restoreShopHistory(id);}shopBack();}});
+      setShopMode(false);hideBasket();markShopHistory('checkout');mountV3Checkout(root,{editorial:!legacyCommercial,items:state.cartItems,eventType:state.eventType,eventSubtype:state.eventSubtype||'',eventDate:cartEventDate,preferredName:conversationName,contactDraft:checkoutContactDraft,simulationMode,request,whatsappUrl:document.getElementById('shop-whatsapp')?.href||'',onBack:draft=>{checkoutContactDraft=draft||{};if(draft?.eventDate)cartEventDate=draft.eventDate;if(legacyCommercial)return openCart();shopCheckoutLeaving=true;if(shopCheckoutPop!==null){const id=shopCheckoutPop;shopCheckoutPop=null;return restoreShopHistory(id);}shopBack();}});
       return;
     }
     if(action==='back'){
@@ -1428,7 +1471,9 @@ async function init({skipRecovery=false}={}) {
   if(['review','extras'].includes(state.step)&&!currentVariant())state.step=state.productCode&&SCENE_PRODUCTS.has(state.productCode)?'scenes':'format';
   if(state.entryProductCode&&state.step!=='event-subtype')state.step='event';
   if(state.step==='event'&&!state.eventType&&!state.cartItems.length&&!state.entryProductCode)welcomeAnswered=false;
-  if(!legacyCommercial&&entryUrl.searchParams.get('catalogo')==='convites'){shopFamily='invitation';const filter=entryUrl.searchParams.get('ocasiao')||'';shopBrowseFilter=shopEventDef(filter)?filter:'';state.shopBrowseFilter=shopBrowseFilter;save();shopView='browse';renderShop();return;}
+  const restored=!legacyCommercial&&!requested?readShopMarker(history.state?.libriStoreHistory):null;
+  if(restored){const id=history.state.libriStoreHistory.id;shopHistoryEntries.set(id,restored);await restoreShopHistory(id);return;}
+  if(!legacyCommercial&&entryUrl.searchParams.has('catalogo')){shopFamily='invitation';const filter=entryUrl.searchParams.get('ocasiao')||'';shopBrowseFilter=shopEventDef(filter)?filter:'';state.shopBrowseFilter=shopBrowseFilter;save();shopView='browse';renderShop();return;}
   if((legacyCommercial&&(state.step==='cart'||state.step==='atelie-checkout'))||(!legacyCommercial&&entryUrl.searchParams.get('sacola')==='1'&&state.cartItems.length)){await openCart();return;}
   if(!legacyCommercial){if(state.entryProductCode){shopFamily='invitation';shopEntry=state.entryProductCode;shopView='events';}else shopView='home';renderShop();return;}
   if(state.step==='extras'||state.step==='review'){await go(state.step);return;}

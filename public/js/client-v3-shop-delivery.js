@@ -1,5 +1,5 @@
 // Non-binding consultation using the same server capacity rules as checkout.
-import {shopEscape as esc} from './client-v3-shop.js?v=14';
+import {shopEscape as esc} from './client-v3-shop.js?v=33';
 export function shopDeliveryHtml(date='',context='home',events=[]){
  return '<section class="shop-delivery-check" aria-label="Consultar prazo"><h2>'+ (context==='home'?'Quando é sua festa?':'Previsão de entrega')+'</h2><label for="shop-event-date">Data da celebração</label><input class="shop-select" id="shop-event-date" type="date" value="'+esc(date)+'">'+(context==='home'?'<div class="shop-delivery-fields"><label>Tipo de celebração<select class="shop-select" id="shop-delivery-event"><option value="">Escolha a celebração</option>'+events.map(([key,label])=>'<option value="'+esc(key)+'">'+esc(label)+'</option>').join('')+'</select></label><label>Criação e configuração<select class="shop-select" id="shop-delivery-model" disabled><option value="">Escolha primeiro a celebração</option></select></label></div>':'')+'<div class="shop-delivery-result" role="status" aria-live="polite">'+(context==='home'?'Informe a data, celebração e criação para consultar a agenda.':'Informe a data para conferir a disponibilidade.')+'</div><small>Consulta sem compromisso. A reserva só ocorre na contratação.</small></section>';
 }

@@ -34,7 +34,8 @@ test('live catalogue projection reflects the active database, never internal set
   assert.equal(response.headers.get('access-control-allow-origin'),'https://libriconvites.com.br');
   assert.equal(response.headers.get('access-control-allow-credentials'),null);
   const data=await response.json();
-  assert.equal(data.products.length,7);
+  assert.equal(data.products.length,8);
+  assert.equal(data.products.find(p=>p.code==='premium').variants[0].priceCents,19000);
   assert.deepEqual(Object.keys(data).sort(),['ok','products']);
   const essential=data.products.find(p=>p.code==='interactive_essential');
   assert.equal(essential.variants[0].priceCents,3500);

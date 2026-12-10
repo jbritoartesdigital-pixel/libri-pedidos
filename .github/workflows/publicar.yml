@@ -90,7 +90,9 @@ jobs:
       - name: Instalar dependências
         run: pnpm install --frozen-lockfile
       - name: Preparar as 42 capas aprovadas da loja
-        run: python3 scripts/prepare-store-covers.py
+        run: |
+          if ! command -v magick && ! command -v convert; then sudo apt-get update && sudo apt-get install -y --no-install-recommends imagemagick fonts-dejavu-core; fi
+          python3 scripts/prepare-store-covers.py
 
       - name: Preparar e otimizar os 21 vídeos Muse
         run: |

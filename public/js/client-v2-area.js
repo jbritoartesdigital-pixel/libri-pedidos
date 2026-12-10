@@ -1,5 +1,5 @@
 import { openBlackLibriPrizeDetails } from './client-v2-black-libri.js?v=20261124-atelier-gift-v3';
-import { startV3CustomerArea } from './client-v2-area-v3.js?v=145';
+import { startV3CustomerArea } from './client-v2-area-v3.js?v=146';
 import { atelieBriefingHtml, bindAtelieBriefing } from './client-v2-atelie-briefing.js';
 
 import {
@@ -1414,6 +1414,7 @@ export async function startCustomerArea(
     throw new Error('Não foi possível identificar seu pedido.');
   } catch(error) { if(error.status!==404)throw error; }
 
+  document.body.classList.add('libri-legacy-area');
   let activeTab =
     new URLSearchParams(
       window.location.search,

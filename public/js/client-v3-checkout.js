@@ -7,7 +7,7 @@ const day=v=>String(v).split('-').reverse().join('/');
 import {pendingV3CheckoutKey,keepV3CheckoutKey,clearV3CheckoutKey,mountV3PaymentRecovery} from './client-v3-payment-recovery.js?v=79';
 const token=()=>Array.from(crypto.getRandomValues(new Uint8Array(18)),b=>b.toString(16).padStart(2,'0')).join('');
 const labels={identidade_visual:'Libri Ateliê',retrospectiva:'Retrospectiva'};
-export function mountV3Checkout(root,{items,eventType,eventSubtype='',eventDate='',preferredName='',contactDraft={},simulationMode=false,request,onBack,whatsappUrl='',editorial=false}){
+export function mountV3Checkout(root,{items,eventType,eventSubtype='',eventDate='',preferredName='',contactDraft={},simulationMode=false,request,onBack,onDate=()=>{},whatsappUrl='',editorial=false}){
   trackStoreStage('dados');
   const cart={items:JSON.parse(JSON.stringify(items)),eventType,eventSubtype};
   let form={name:String(preferredName||'').trim().slice(0,60),whatsapp:'',email:'',instagram:'',honoreeName:'',...contactDraft,eventDate,paymentMethod:'pix',couponCode:'',deliveryWindow:null};
@@ -167,7 +167,7 @@ export function mountV3Checkout(root,{items,eventType,eventSubtype='',eventDate=
   function handleChange(e){
     if(busy||attempt)return;
     if(e.target.name==='whatsapp'&&!blackClaim){blackChecked=false;blackConflict=false;}
-    if(e.target.name==='eventDate'){readForm();agendaChecked=false;nextAvailability=null;options=[];form.deliveryWindow=null;urgentQuote=null;urgentAccepted=false;if(form.eventDate&&e.target.validity.valid)refresh({agenda:true});else render();return;}
+    if(e.target.name==='eventDate'){readForm();onDate(form.eventDate);agendaChecked=false;nextAvailability=null;options=[];form.deliveryWindow=null;urgentQuote=null;urgentAccepted=false;if(form.eventDate&&e.target.validity.valid)refresh({agenda:true});else render();return;}
     if(e.target.name==='urgencyAccepted'){readForm();render();return;}
     if(e.target.name==='deliveryWindow'){readForm();trackStoreStage('agenda');}
     if(e.target.hasAttribute('data-v3-term')){readForm();trackStoreStage('revisao');}

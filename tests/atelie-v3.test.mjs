@@ -9,9 +9,9 @@ import {ATELIE_V41_APPROVED_CATALOG,getAtelieV41CatalogDraft} from '../src/lib/v
 import { loadV2Catalog } from '../src/lib/v2-catalog.js';
 import { calculateCommercialV2Quote } from '../src/lib/v2-commercial-pricing.js';
 
-test('Ateliê V4.1 registra valores antigos e 3/4/5 poses com paleta e tipografia sem abrir venda',async()=>{
+test('Ateliê V4.1 registra preços de dezembro e 3/4/5 poses com paleta e tipografia sem abrir venda',async()=>{
   const db=database({beforeApprovedAtelie:true});
-  for(const [code,price,poses] of [['essencia',15900,3],['encanto',29900,4],['universo',54900,5]]) {
+  for(const [code,price,poses] of [['essencia',14900,3],['encanto',24900,4],['universo',39900,5]]) {
     const spec=ATELIE_V41_APPROVED_CATALOG[code];
     assert.equal(spec.priceCents,price);
     assert.equal(spec.mascotPoses,poses);
@@ -25,7 +25,7 @@ test('Ateliê V4.1 registra valores antigos e 3/4/5 poses com paleta e tipografi
     await updateAtelieDraft(db,code,{scopeApproved:true});
   }
   const admin=await listAteliePackages(db,{admin:true});
-  assert.deepEqual(admin.map(x=>x.priceCents),[15900,29900,54900]);
+  assert.deepEqual(admin.map(x=>x.priceCents),[14900,24900,39900]);
   assert.ok(admin.every(x=>x.scopeApproved && !x.saleEnabled));
   assert.deepEqual(admin.map(x=>x.pointsUnits),[300,500,800]);
   assert.ok(admin.every(x=>!x.releaseMissing.includes('Carga de produção não definida')));

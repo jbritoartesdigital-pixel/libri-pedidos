@@ -67,7 +67,7 @@ test('unified checkout accepts standalone Atelie with extras, preserving unit qu
   const response=await call(payload);
   assert.equal(response.status,200);
   const result=await response.json();
-  assert.equal(result.totalCents,21900);
+  assert.equal(result.totalCents,20900);
   assert.equal(mp.posts,1);
   const extra=DB.sqlite.prepare("SELECT quantity,unit_price_cents,points_units FROM v2_order_items WHERE item_code='atelie_pose'").get();
   assert.equal(extra.quantity,3);

@@ -21,13 +21,13 @@ test('combined discount leaves extras at full price, keeps capacity and replaces
   const db=database();await setAtelieSaleStatus(db,'essencia',true);
   db.sqlite.exec("INSERT INTO v2_combos(code,name,discount_type,discount_value,active) VALUES ('small','Combo menor','fixed',100,1)");
   const q=await quoteV3Cart(db,{...base,items:[{...invitation,comboCode:'small'},{...atelie,extras:[{code:'atelie_pose',quantity:3}]}]},{includeSnapshots:true});
-  assert.equal(q.combinedDiscountCents,970);
-  assert.equal(q.discountCents,970);
-  assert.equal(q.totalCents,24430);
+  assert.equal(q.combinedDiscountCents,920);
+  assert.equal(q.discountCents,920);
+  assert.equal(q.totalCents,23480);
   assert.equal(q.pointsUnits,550);
   assert.equal(q.items[0].comboCode,'');
   assert.equal(q.items[0].commercialSnapshot.combo,null);
-  assert.equal(q.items[1].commercialSnapshot.payment.depositCents,21105);
+  assert.equal(q.items[1].commercialSnapshot.payment.depositCents,20155);
   assert.equal(q.items[1].extrasCents,6000);
 });
 test('upgrade is only offered for an available approved package and retains extras not included in it',async()=>{
@@ -38,7 +38,7 @@ test('upgrade is only offered for an available approved package and retains extr
   await setAtelieSaleStatus(db,'encanto',true);
   const upgrade=(await quoteV3Cart(db,{...base,items})).items[0].upgradeSuggestion;
   assert.equal(upgrade.productCode,'atelie_encanto');
-  assert.equal(upgrade.savingsCents,0);
+  assert.equal(upgrade.savingsCents,4000);
   assert.deepEqual(upgrade.extras,[{code:'atelie_pet',quantity:1}]);
 });
 test('retro upgrade preserves extra video blocks when higher package cannot cover their total duration',()=>{

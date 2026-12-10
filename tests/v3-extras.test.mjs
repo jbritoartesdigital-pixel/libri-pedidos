@@ -22,7 +22,7 @@ test('V3 cart extras affect totals and capacity without changing V2 checkout',as
   const db=database();await setAtelieSaleStatus(db,'essencia',true);
   const items=[{productCode:'atelie_essencia',variantCode:'atelie_essencia_default',addonCodes:[],extras:[{code:'atelie_pose',quantity:3}]}];
   const q=await quoteV3Cart(db,{items,eventType:'birthday',paymentMethod:'pix'},{includeSnapshots:true});
-  assert.equal(q.totalCents,21900);
+  assert.equal(q.totalCents,20900);
   assert.equal(q.pointsUnits,450);
   assert.equal(q.items[0].extrasCents,6000);
   assert.equal(q.items[0].commercialSnapshot.v3Extras[0].quantity,3);

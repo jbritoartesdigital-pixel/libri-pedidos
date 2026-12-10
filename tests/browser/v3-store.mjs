@@ -6,7 +6,7 @@ import {handleStoreFunnel,getStoreFunnel} from '../../src/lib/v3-store-funnel.js
 // Real Chromium, actual public JS/CSS and server catalogue, isolated SQLite.
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
-import {mkdir} from 'node:fs/promises';
+import {mkdir,copyFile} from 'node:fs/promises';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import {pathToFileURL} from 'node:url';
@@ -121,7 +121,7 @@ const server=createServer(async(req,res)=>{
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const origin='http://127.0.0.1:'+server.address().port;
 const browser=await chromium.launch({headless:true});
-const errors=[];await mkdir('artifacts/v3-browser',{recursive:true});
+const errors=[];await mkdir('artifacts/v3-browser',{recursive:true});await copyFile('public/images/libri-store-share-v3.png','artifacts/v3-browser/libri-store-share-v3.png');
 async function pageFor(width,height,preferredName='',consent='deny'){
  const context=await browser.newContext({viewport:{width,height},reducedMotion:'reduce'});
  // No outgoing requests to production or payment providers.

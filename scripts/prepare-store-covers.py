@@ -24,55 +24,44 @@ with ZipFile(BytesIO(archive)) as z:
         path.write_bytes(data)
 print("42 capas aprovadas extraídas e verificadas")
 
-# New WhatsApp/Open Graph card: use the original wordmark and the three approved
-# collection artworks, so the shared visual accurately represents the storefront.
-# PNG is rendered deterministically at build time, independently of JavaScript.
+# Apply only the four new wedding model covers. Preserve the validated 42-cover archive.
 from shutil import which
 from subprocess import run
-from tempfile import TemporaryDirectory
+from struct import unpack
 
 convert = which("magick") or which("convert")
-if not convert:
-    raise RuntimeError("ImageMagick is required to prepare the store share preview.")
-images = root / "public/images"
-font_serif = "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf"
-font_sans = images.parent / "fonts/manrope-variable.ttf"
-if not font_sans.is_file():
-    font_sans = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+assert convert, "ImageMagick is required to prepare the store artwork"
 
 def render_image(*args):
     run([convert, *map(str, args)], check=True)
 
-with TemporaryDirectory() as tmp:
-    tmp = Path(tmp)
-    logo = tmp / "logo.png"
-    render_image(images / "1c109090-7567-4c22-8cf3-bacf95b8521e.png",
-                 "-trim", "+repage", "-resize", "285x94", logo)
-    covers = []
-    for name in ("convites", "identidade", "retrospectiva"):
-        source = images / ("libri-colecao-" + name + ".webp")
-        out = tmp / (name + ".png")
-        render_image(source, "-resize", "348x232", "-gravity", "center",
-                     "-background", "#fffcf9", "-extent", "348x232", out)
-        covers.append(out)
-    # Typography is inside the safe center for small link thumbnails. The three
-    # large art panels below are real collection images, not invented products.
-    args = ["-size", "1200x630", "xc:#f5eae5", "-fill", "#fffcf9",
-            "-stroke", "#e6d5cd", "-strokewidth", "1",
-            "-draw", "roundrectangle 22,22 1178,608 18,18",
-            "-stroke", "none", str(logo), "-gravity", "North",
-            "-geometry", "+0+49", "-composite", "-gravity", "North",
-            "-font", font_serif, "-pointsize", "47", "-fill", "#493237",
-            "-annotate", "+0+159", "Toda celebração começa",
-            "-annotate", "+0+215", "com uma história.",
-            "-gravity", "NorthWest"]
-    for x, cover in zip((60, 426, 792), covers):
-        args += ["-fill", "#eadbd5", "-draw",
-                 f"roundrectangle {x-5},315 {x+353},557 8,8",
-                 str(cover), "-geometry", f"+{x}+320", "-composite"]
-    args += ["-gravity", "North", "-font", font_sans, "-pointsize", "23",
-             "-fill", "#695357", "-annotate", "+0+570",
-             "Convites digitais  •  Identidade visual  •  Retrospectivas",
-             "-strip", "PNG24:" + str(images / "libri-store-share-v3.png")]
-    render_image(*args)
-print("Prévia WhatsApp da loja gerada: 1200 × 630 PNG")
+def png_dimensions(file):
+    with file.open("rb") as stream:
+        header = stream.read(24)
+    assert header[:8] == b"\x89PNG\r\n\x1a\n"
+    return unpack(">II", header[16:24])
+
+source_dir = root / "assets/store-covers"
+wedding = source_dir / "wedding-refresh.png"
+width, height = png_dimensions(wedding)
+assert width == height and width % 2 == 0, "Expected square 2x2 wedding sheet"
+cell = width // 2
+for name, x, y in (
+    ("premium", 0, 0),
+    ("book", cell, 0),
+    ("infinite", 0, cell),
+    ("interactive_essential", cell, cell),
+):
+    path = destination / "casamento" / (name + ".webp")
+    render_image(wedding, "-crop", f"{cell}x{cell}+{x}+{y}", "+repage",
+                 "-strip", "-quality", "90", path)
+    data = path.read_bytes()
+    assert data[:4] == b"RIFF" and data[8:12] == b"WEBP", name
+
+share = source_dir / "share-refresh.png"
+preview = root / "public/images/libri-store-share-v3.png"
+assert png_dimensions(share) == (1672, 941), "Unexpected share source"
+render_image(share, "-resize", "1200x630^", "-gravity", "North",
+             "-extent", "1200x630", "-strip", "PNG24:" + str(preview))
+assert png_dimensions(preview) == (1200, 630), "Invalid Open Graph size"
+print("4 capas de casamento atualizadas; nova prévia WhatsApp 1200 x 630 gerada")

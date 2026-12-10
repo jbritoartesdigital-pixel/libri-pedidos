@@ -2411,3 +2411,16 @@ body:is(.libri-v3-area-body,.libri-manual-body,.libri-legacy-area,.libri-legacy-
 @media(max-width:420px){.private-order-progress li{font-size:10px}.libri-v3-area .private-wizard{padding:14px}.private-form-footer>.btn{font-size:12px}}
 
 .private-simulation-banner{padding:10px 16px;background:#e9d6d7;color:#392b30;font-size:12px;text-align:center;line-height:1.6}.private-simulation-banner a{color:inherit;text-decoration:underline;font-weight:700}.manual-quote-status{font-size:11px;margin:0;color:var(--private-muted)}
+
+/* Private portal: paint the viewport including the bottom safe area. */
+html:has(body.libri-v3-area-body){background:#fbf5f3;min-height:100%;overflow-x:clip}
+body.libri-v3-area-body{min-height:100dvh;padding-bottom:max(16px,env(safe-area-inset-bottom));display:flow-root}
+@media(prefers-color-scheme:dark){html:has(body.libri-v3-area-body){background:#211b20;color-scheme:dark}}
+.private-desktop-layout,.private-desktop-main,.private-desktop-side{display:grid;gap:12px;min-width:0;align-content:start}
+.private-section-link{text-decoration:none}
+@media(min-width:950px){
+ body.libri-v3-area-body .site-header,#app.libri-v3-area{width:min(1120px,calc(100% - 64px));max-width:1120px}
+ .private-desktop-layout{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px;align-items:start}
+ .private-desktop-main,.private-desktop-side{gap:14px}
+ .libri-v3-area .private-wizard{max-width:850px;width:100%;margin-inline:auto}
+}

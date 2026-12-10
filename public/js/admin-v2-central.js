@@ -19,6 +19,7 @@ const SEARCH_MODEL_TYPES = [
   ['interactive_gif', 'Interativo GIF'],
   ['book', 'Livro digital'],
   ['infinite', 'Convite infinito'],
+  ['premium', 'Premium'],
   ['atelie_essencia', 'Identidade Visual · Essência'],
   ['atelie_encanto', 'Identidade Visual · Encanto'],
   ['atelie_universo', 'Identidade Visual · Universo'],
@@ -237,7 +238,8 @@ export async function renderCentral(openOrder,{ordersOnly=false}={}) {
     </section>
 
     <section class="card admin-order-search" id="advancedOrderSearch">
-      <div class="section-title"><h2>${ordersOnly?'Todos os pedidos':'Encontrar um pedido'}</h2></div>
+      <div class="section-title"><h2>${ordersOnly?'Seus pedidos':'Encontrar um pedido'}</h2></div>
+      ${ordersOnly?'<p class="muted orders-list-note">Cancelados e arquivados ficam ocultos por padrão.</p>':''}
       <div class="field">
         <label for="advOrderQuery">Nome, WhatsApp ou código</label>
         <input class="input" id="advOrderQuery" type="search"
@@ -248,7 +250,7 @@ export async function renderCentral(openOrder,{ordersOnly=false}={}) {
         <p class="muted" style="font-size:12px;margin:8px 0">A busca também encontra pedidos arquivados.</p>
         <div class="form-grid">
         <div class="field"><label for="advOrderStatus">Situação</label><select class="select" id="advOrderStatus">
-          <option value="">Todas</option>
+          <option value="">${ordersOnly?'Todas, exceto cancelados':'Todas'}</option>
           ${[['awaiting_payment','Aguardando pagamento'],['briefing_pending','Dados pendentes'],
             ['ready_for_production','Pronto para produção'],['in_production','Em produção'],
             ['waiting_customer','Aguardando cliente'],['adjustments','Ajustes'],
@@ -531,11 +533,15 @@ export async function renderCentral(openOrder,{ordersOnly=false}={}) {
   // Keep search and critical exceptions visible. Other existing sections remain accessible in tabs.
   // Preserve the separate Orders screen while making Central an action-focused dashboard.
   if(ordersOnly){
-    const panel=document.createElement('section');panel.className='central-section-page admin-orders-page';panel.dataset.centralPage='orders';
-    for(const selector of ['.admin-critical-alerts','#central-recovery','#central-new','#central-payments','#central-ongoing']){const el=viewRoot.querySelector(selector);if(el)panel.append(el);}
-    for(const selector of ['.attention-center','#central-schedule-grid','#central-workload','#central-capacity','.monthly-goal-card','#central-finance-kpis','.central-analytics','.central-shortcut-fold'])viewRoot.querySelector(selector)?.remove();
-    viewRoot.append(panel);
-    viewRoot.querySelector('.central-recovery-link')?.addEventListener('click',e=>{e.preventDefault();const target=viewRoot.querySelector('#central-recovery');if(target){target.open=true;target.scrollIntoView({block:'start'});}});
+    // One authoritative paginated search list. Financial/operational queues belong to Central.
+    for(const selector of ['.admin-critical-alerts','.recovery-quick','.attention-center','#central-schedule-grid','#central-workload','#central-capacity','#central-ongoing','.monthly-goal-card','#central-finance-kpis','.central-analytics','.central-shortcut-fold'])viewRoot.querySelector(selector)?.remove();
+    const search=viewRoot.querySelector('#advancedOrderSearch');search?.classList.add('orders-only-search');
+    const tabs=document.createElement('div');tabs.className='orders-quick-filters';tabs.setAttribute('aria-label','Filtrar pedidos');
+    tabs.innerHTML=[['','Todos'],['awaiting_payment','Pagamento pendente'],['in_production','Em produção'],['finalized','Entregues'],['cancelled','Cancelados']].map(([code,label])=>'<button type="button" data-orders-status="'+code+'" aria-pressed="'+(!code)+'">'+label+'</button>').join('');
+    search?.querySelector('#advancedOrderResults')?.before(tabs);
+    const statusControl=search?.querySelector('#advOrderStatus');
+    tabs.addEventListener('click',e=>{const button=e.target.closest('[data-orders-status]');if(!button||!statusControl)return;statusControl.value=button.dataset.ordersStatus;statusControl.dispatchEvent(new Event('change'));});
+    statusControl?.addEventListener('change',()=>tabs.querySelectorAll('button').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.ordersStatus===statusControl.value))));
   }else{
     const nav=document.createElement('nav');nav.className='central-section-tabs central-focus-tabs';nav.setAttribute('aria-label','Seções da Central');
     nav.innerHTML='<button type="button" data-central-section="today" aria-pressed="true">Hoje</button><button type="button" data-central-section="numbers" aria-pressed="false">Indicadores</button>';
@@ -575,6 +581,14 @@ export async function renderCentral(openOrder,{ordersOnly=false}={}) {
       ? 'Mostrar mais filtros • ativos' : 'Mostrar mais filtros';
   };
 
+  function orderListCard(item){
+    const labels={awaiting_payment:'Aguardando pagamento',briefing_pending:'Dados pendentes',ready_for_production:'Pronto para produção',in_production:'Em produção',waiting_customer:'Em acompanhamento',adjustments:'Em acompanhamento',approved:'Aprovado',balance_pending:'Saldo pendente',ready_for_delivery:'Pronto para entrega',finalized:'Entregue',capacity_review:'Agenda em revisão',cancellation_review:'Cancelamento em revisão',cancelled:'Cancelado',awaiting_urgency_decision:'Encaixe em análise',urgency_approved:'Encaixe aprovado'};
+    const services=item.modular?(item.services||[]):[{productName:item.productName||SEARCH_MODEL_LABELS[item.productCode]||item.productCode||'Modelo não informado',sceneCount:item.sceneCount,deliveryEnd:item.deliveryEnd}];
+    const payment=item.totalCents==null?'Valor não informado':'Recebido '+money(item.receivedCents)+' · Total '+money(item.totalCents);
+    const serviceRows=services.map(service=>'<span class="orders-service"><strong>'+esc(service.productName||SEARCH_MODEL_LABELS[service.productCode]||service.productCode||'Serviço')+'</strong>'+(Number(service.sceneCount)>0?' · '+Number(service.sceneCount)+' '+(Number(service.sceneCount)===1?'cena':'cenas'):'')+(service.deliveryEnd?' <small>Entrega '+dateBr(service.deliveryEnd)+'</small>':'')+'</span>').join('');
+    return '<button class="row-card orders-list-card" type="button" data-searched-order="'+esc(item.code)+'"><span class="orders-card-top"><small>'+esc(item.code)+'</small><span class="status '+statusClass(item.status)+'">'+esc(labels[item.status]||item.status)+(item.archived?' · Arquivado':'')+'</span></span><strong class="orders-honoree">'+esc(item.honoreeName)+'</strong><small>'+esc(item.customerName)+' · Festa '+dateBr(item.eventDate)+'</small><span class="orders-services">'+serviceRows+'</span><span class="orders-card-bottom"><small>'+esc(payment)+'</small><span aria-hidden="true">›</span></span></button>';
+  }
+
   async function runOrderSearch(page=0) {
     if(!searchResults.isConnected)return;
     searchPage=Number.isInteger(page)?Math.max(0,page):0;
@@ -595,7 +609,7 @@ export async function renderCentral(openOrder,{ordersOnly=false}={}) {
     ];
     const params = new URLSearchParams(values.map(([key,id]) =>
       [key, document.getElementById(id).value.trim()]));
-    if(ordersOnly){params.set('limit',String(pageSize));params.set('offset',String(searchPage*pageSize));}
+    if(ordersOnly){params.set('hideCancelled','1');params.set('limit',String(pageSize));params.set('offset',String(searchPage*pageSize));}
     const results = searchResults;
     searchButton.disabled = true;
     results.innerHTML = '<small>Buscando...</small>';
@@ -603,7 +617,7 @@ export async function renderCentral(openOrder,{ordersOnly=false}={}) {
       const data = await api('/api/admin/v2/orders/search?' + params);
       if (revision !== searchRevision || !results.isConnected) return;
       const all=data.orders||[],rows=ordersOnly?all.slice(0,pageSize):all,total=Number(data.total??all.length);
-      results.innerHTML = rows.map(item => `
+      results.innerHTML = rows.map(item => ordersOnly?orderListCard(item):`
         <button class="row-card" type="button" data-searched-order="${esc(item.code)}"
           style="text-align:left;cursor:pointer">
           <strong>${esc(item.code)} • ${esc(item.honoreeName)}</strong>
@@ -671,6 +685,7 @@ export async function renderCentral(openOrder,{ordersOnly=false}={}) {
   document.getElementById('clearAdvancedOrderSearch')?.addEventListener('click', () => {
     for (const id of filterIds) document.getElementById(id).value = '';
     document.getElementById('advOrderArchived').value = defaultArchived;
+    viewRoot.querySelectorAll('[data-orders-status]').forEach(b=>b.setAttribute('aria-pressed',String(!b.dataset.ordersStatus)));
     refreshFilterIndicator();
     void runOrderSearch();
   });

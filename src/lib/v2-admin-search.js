@@ -34,6 +34,7 @@ export async function searchV2AdminOrders(db, filters = {}, {withTotal=false}={}
   const to = day(filters.to);
   const archived = String(filters.archived || 'all');
   const family = String(filters.family || '');
+  const hideCancelled = filters.hideCancelled === '1' && status !== 'cancelled';
   if(!['','convite','identidade_visual','retrospectiva'].includes(family))throw new Error('Serviço inválido.');
   if(!['all','yes','no'].includes(archived))throw new Error('Filtro de arquivo inválido.');
   if (filters.from && !from || filters.to && !to || from && to && from > to) {
@@ -70,7 +71,9 @@ export async function searchV2AdminOrders(db, filters = {}, {withTotal=false}={}
       LEFT JOIN v2_products product_catalog ON product_catalog.id=variant.product_id
       WHERE NOT EXISTS(SELECT 1 FROM v3_order_checkout_snapshots snap WHERE snap.order_id=o.id)
     ), orders AS (
-      SELECT o.id,o.order_code,o.honoree_display_name,o.event_date,o.status AS parent_status,o.archived_at,o.delivery_start,o.created_at,c.name AS customer_name,c.whatsapp,
+      SELECT o.id,o.order_code,o.honoree_display_name,o.event_date,o.status AS parent_status,o.archived_at,o.delivery_start,o.delivery_end,o.created_at,c.name AS customer_name,c.whatsapp,
+        (SELECT p.total_cents FROM v2_order_pricing p WHERE p.order_id=o.id) AS total_cents,
+        COALESCE((SELECT SUM(CASE WHEN pay.status='approved' AND pay.payment_type!='refund' THEN pay.amount_cents WHEN pay.status='approved' AND pay.payment_type='refund' THEN -pay.amount_cents ELSE 0 END) FROM v2_payments pay WHERE pay.order_id=o.id),0) AS received_cents,
         EXISTS(SELECT 1 FROM v3_order_checkout_snapshots snap WHERE snap.order_id=o.id) AS modular,
         (SELECT status FROM v3_paid_cancellations cc WHERE cc.order_id=o.id) AS cancellation,
         CASE WHEN o.status='cancelled' THEN 'cancelled'
@@ -102,12 +105,13 @@ export async function searchV2AdminOrders(db, filters = {}, {withTotal=false}={}
           AND (?!='finalized' OR ?!='' OR ?!='' OR ?>0 OR o.status='finalized'))))
       AND (?='' OR o.event_date=?) AND (?='' OR o.event_date>=?) AND (?='' OR o.event_date<=?)
       AND (?='all' OR (?='yes' AND o.archived_at IS NOT NULL) OR (?='no' AND o.archived_at IS NULL))
+      AND (?=0 OR o.status!='cancelled')
     ORDER BY CASE WHEN ?=1 THEN o.event_date END ASC,o.created_at DESC,o.id DESC LIMIT ? OFFSET ?
-  `).bind(query,pattern,pattern,pattern,pattern,pattern,pattern,family,family,product,product,product,sceneCount,sceneCount,status,status,status,status,status,status,family,product,sceneCount,eventDate,eventDate,from,from,to,to,archived,archived,archived,eventDate||from||to?1:0,limit,offset).all();
+  `).bind(query,pattern,pattern,pattern,pattern,pattern,pattern,family,family,product,product,product,sceneCount,sceneCount,status,status,status,status,status,status,family,product,sceneCount,eventDate,eventDate,from,from,to,to,archived,archived,archived,hideCancelled?1:0,eventDate||from||to?1:0,limit,offset).all();
   const orders=(result.results||[]).map(row=>{
     const services=JSON.parse(row.services_json||'[]').map(s=>({...s,statusLabel:V3_SERVICE_LABELS[s.productionStatus]||null}));
     const first=services.find(s=>s.family==='convite')||services[0]||{};
-    return {code:row.order_code,honoreeName:row.honoree_display_name,customerName:row.customer_name,whatsapp:row.whatsapp,eventDate:row.event_date,deliveryStart:row.delivery_start,status:row.status,archived:Boolean(row.archived_at),productCode:first.productCode||'',sceneCount:Number(first.sceneCount||0),modular:Boolean(row.modular),services:row.modular?services:[]};
+    return {code:row.order_code,honoreeName:row.honoree_display_name,customerName:row.customer_name,whatsapp:row.whatsapp,eventDate:row.event_date,deliveryStart:row.delivery_start,deliveryEnd:row.delivery_end,totalCents:row.total_cents==null?null:Number(row.total_cents),receivedCents:Number(row.received_cents||0),status:row.status,archived:Boolean(row.archived_at),productCode:first.productCode||'',productName:first.productName||'',sceneCount:Number(first.sceneCount||0),modular:Boolean(row.modular),services:row.modular?services:[]};
   });
   if(!withTotal)return orders;
   if(orders.length)return {orders,total:Number(result.results[0].matched_total||0)};

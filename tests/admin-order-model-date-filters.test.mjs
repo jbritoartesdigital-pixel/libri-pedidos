@@ -117,3 +117,14 @@ test('painel mantém filtros recolhidos e oferece data exata, intervalo e cenas'
  assert.deepEqual(codes(await searchV2AdminOrders(DB,{q:'Cinderela',archived:'yes'})),['LIBRI-9103']);
  assert.deepEqual(codes(await searchV2AdminOrders(DB,{q:'não pesquisar'})),[]);
  });
+
+test('Pedidos oculta cancelados antes de paginar, mantendo acesso explícito e histórico',async()=>{
+ const DB=fixtures();DB.sqlite.prepare("UPDATE v2_orders SET status='cancelled' WHERE order_code='LIBRI-9107'").run();
+ const first=await searchV2AdminOrders(DB,{archived:'no',hideCancelled:'1',limit:2},{withTotal:true});
+ assert.equal(first.total,5);assert.equal(first.orders.some(o=>o.status==='cancelled'),false);
+ const all=await searchV2AdminOrders(DB,{archived:'no',hideCancelled:'1'});
+ assert.equal(all.length,5);assert.equal(all.some(o=>o.code==='LIBRI-9107'),false);
+ assert.deepEqual(codes(await searchV2AdminOrders(DB,{archived:'no',hideCancelled:'1',status:'cancelled'})),['LIBRI-9107']);
+ assert.equal((await searchV2AdminOrders(DB,{q:'LIBRI-9107'}))[0].status,'cancelled');
+ assert.equal(DB.sqlite.prepare('SELECT COUNT(*) AS n FROM v2_orders').get().n,7);
+});

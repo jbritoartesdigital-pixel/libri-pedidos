@@ -1,6 +1,6 @@
 // Independent editorial settings. No prices, order state, or payment settings.
 const DRAFT='v3_storefront_draft',LIVE='v3_storefront_live';
-const codes=['cinematic_video','cinematic_interactive','interactive_essential','interactive_gif','interactive_animated','book','infinite'];
+const codes=['cinematic_video','cinematic_interactive','interactive_essential','interactive_gif','interactive_animated','book','infinite','premium'];
 // Original public comments supplied by the owner; site republication authorized by the owner on 2026-12-09.
 const approvedTestimonials=[
   {

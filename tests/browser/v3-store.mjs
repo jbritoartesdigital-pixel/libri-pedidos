@@ -6,7 +6,7 @@ import {handleStoreFunnel,getStoreFunnel} from '../../src/lib/v3-store-funnel.js
 // Real Chromium, actual public JS/CSS and server catalogue, isolated SQLite.
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
-import {mkdir} from 'node:fs/promises';
+import {mkdir,copyFile} from 'node:fs/promises';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import {pathToFileURL} from 'node:url';
@@ -121,7 +121,7 @@ const server=createServer(async(req,res)=>{
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const origin='http://127.0.0.1:'+server.address().port;
 const browser=await chromium.launch({headless:true});
-const errors=[];await mkdir('artifacts/v3-browser',{recursive:true});
+const errors=[];await mkdir('artifacts/v3-browser',{recursive:true});await copyFile('public/images/libri-store-share-v3.png','artifacts/v3-browser/libri-store-share-v3.png');
 async function pageFor(width,height,preferredName='',consent='deny'){
  const context=await browser.newContext({viewport:{width,height},reducedMotion:'reduce'});
  // No outgoing requests to production or payment providers.
@@ -154,6 +154,12 @@ async function checkout(p){
  await click(p,'cart-unified-checkout');
  await p.locator('#v3-unified-checkout, [data-action="shop-suggestions-skip"], [data-action="shop-addons-continue"]').first().waitFor();if(await p.locator('[data-action="shop-addons-continue"]').isVisible()){await click(p,'shop-addons-continue');await p.locator('#v3-unified-checkout, [data-action="shop-suggestions-skip"]').first().waitFor();}if(await p.locator('[data-action="shop-suggestions-skip"]').isVisible())await click(p,'shop-suggestions-skip');
  await p.locator('#v3-unified-checkout').waitFor();await p.locator('#v3-app[aria-busy="false"]').waitFor();
+ if(await p.locator('.shop-checkout-editorial').count()){
+  assert.equal(await p.locator('.shop-checkout-column').count(),2);
+  assert.equal(await p.locator('#v3-unified-checkout>fieldset').evaluate(el=>getComputedStyle(el).overflowY),'visible');
+  assert.equal(await p.locator('#v3-coupon-details summary').innerText(),'Tenho um cupom de desconto');
+  assert.ok(await p.locator('#v3-coupon-details').evaluate(el=>parseFloat(getComputedStyle(el).borderTopWidth)>0));
+ }
  await p.locator('#v3c-eventDate').fill(day(65));
  await p.locator('#v3-app[aria-busy="false"]').waitFor();
  await p.screenshot({path:'artifacts/v3-browser/checkout-before-agenda-'+p.viewportSize().width+'.png',fullPage:true});
@@ -178,6 +184,13 @@ async function smoke(galleryOnly=false){
    await page.locator('[data-shop-view="home"]').waitFor();
    assert.equal(await page.locator('.shop-family-card').count(),3);assert.equal(await page.locator('.shop-collection-hint').count(),1);
    assert.equal(await page.locator('.shop-family-card .shop-product-link').count(),3);
+   assert.equal(await page.locator('.shop-faq-group').count(),5);
+   assert.deepEqual(await page.locator('.shop-faq summary').allTextContents(),["Como faço meu pedido?","Os modelos são personalizados?","Posso contratar mais de um serviço?","Tenho desconto ao contratar mais de um serviço?","Meu filho pode aparecer no convite animado?","Qual a diferença entre convite em vídeo e interativo?","Preciso instalar algum aplicativo?","Posso escolher qualquer tema para meu convite?","Meu filho pode aparecer junto com os personagens favoritos dele?","Como funciona a confirmação de presença?","Posso incluir sugestões de presentes no convite?","Meu convite interativo tem prazo de validade?","A identidade visual inclui produtos impressos?","Posso contratar uma identidade sem mascotinho?","Como envio as fotos da retrospectiva?","Quanto tempo terá minha retrospectiva?","Qual é o prazo de entrega?","Minha festa está próxima. Posso contratar?","Quais são as formas de pagamento?","Posso solicitar alterações?","Como recebo minha criação?","Por quanto tempo posso baixar meus arquivos?"]);
+   assert.equal(await page.locator('.shop-faq details[open]').count(),0);
+   await page.locator('.shop-faq summary').first().click();
+   assert.equal(await page.locator('.shop-faq details[open]').count(),1);
+   await page.locator('.shop-faq summary').first().click();
+   assert.equal(await page.locator('.shop-faq-contact[data-action="shop-contact"]').count(),1);
    assert.equal(await page.locator('[data-action="shop-resume"]').count(),0);
    assert.equal(await page.locator('.shop-family-card .shop-product-link').first().evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(135, 84, 94)');
    assert.equal(await page.locator('.shop-family-card').first().evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 252, 249)');
@@ -227,6 +240,10 @@ async function smoke(galleryOnly=false){
     await click(page,'shop-event','birthday');
     await page.locator('[data-shop-view="catalog"]').waitFor();
     assert.equal(await page.locator('.shop-product').count(),5);
+    assert.equal(await page.locator('.shop-product .shop-card-differential').count(),5);
+    assert.match(await page.locator('.shop-product [data-value="cinematic_interactive"]').innerText(),/personagens que falam/);
+    assert.match(await page.locator('.shop-product [data-value="cinematic_video"]').innerText(),/Seu filho protagonista de um filme/);
+    assert.match(await page.locator('.shop-product [data-value="interactive_essential"]').innerText(),/A opção mais simples/);
     assert.equal(await page.locator('.shop-product [data-value="premium"]').count(),0);
     assert.deepEqual((await page.locator('.shop-product [data-action="shop-detail"]').evaluateAll(els=>els.map(el=>el.dataset.value))).slice(0,2),['cinematic_interactive','cinematic_video']);
     await click(page,'shop-detail','cinematic_video');
@@ -276,11 +293,15 @@ async function smoke(galleryOnly=false){
     await click(page,'shop-bag');await page.locator('[data-shop-view="cart"]').waitFor();assert.equal(await page.locator('#shop-bag-count').innerText(),'1');
     await click(page,'cart-unified-checkout');
     await page.locator('[data-shop-view="addons"]').waitFor();assert.equal(await page.locator('.shop-addon-product').count(),5);assert.equal(await page.locator('[data-cart-addon-index]:checked').count(),0);await page.locator('.shop-addon-art').first().scrollIntoViewIfNeeded();await page.waitForFunction(()=>[...document.querySelectorAll('.shop-addon-art')].every(img=>img.complete&&img.naturalWidth>0));await page.screenshot({path:'artifacts/v3-browser/smoke-addons-390.png',fullPage:true});
+    assert.equal(await page.locator('.shop-addons-footer').evaluate(el=>getComputedStyle(el).position),'fixed');
     await click(page,'shop-addons-continue');
     await page.locator('.shop-upsell').waitFor();
     assert.equal(await page.locator('.shop-commercial-offer').getAttribute('data-offer-kind'),'confirmation');assert.equal(await page.locator('.shop-commercial-offer button').count(),2);const buttons=await page.locator('.shop-offer-actions button').evaluateAll(els=>els.map(e=>({width:e.offsetWidth,height:e.offsetHeight})));assert.deepEqual(buttons[0],buttons[1]);assert.equal(await page.locator('.shop-offer-image').count(),1);await page.screenshot({path:'artifacts/v3-browser/smoke-upsell-390.png'});
     await click(page,'shop-suggestions-skip');
     await page.locator('#v3-unified-checkout').waitFor();
+    assert.equal(await page.locator('.shop-checkout-column').count(),2);
+    assert.equal(await page.locator('#v3-unified-checkout>fieldset').evaluate(el=>getComputedStyle(el).overflowY),'visible');
+    assert.equal(await page.locator('#v3-coupon-details summary').innerText(),'Tenho um cupom de desconto');
     await page.locator('#v3c-eventDate').fill(day(65));
     await page.locator('[name="deliveryWindow"]').first().waitFor();
     await page.screenshot({path:'artifacts/v3-browser/smoke-checkout-390.png'});
@@ -352,8 +373,8 @@ try{
  assert.equal(await cp.locator('.shop-family-card .shop-price').count(),3);
  assert.equal(await cp.locator('.shop-proof-number').innerText(),'+90');assert.match(await cp.locator('.shop-proof').innerText(),/desde junho de 2026/);assert.equal(await cp.locator('.shop-proof-example').count(),0);
  if(width===1280){assert.ok(await cp.locator('.v3-main').evaluate(el=>el.getBoundingClientRect().width>=1100));assert.equal(await cp.locator('.shop-family-grid').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),3);}
- assert.equal(await cp.locator('meta[property="og:image:width"]').getAttribute('content'),'1200');assert.equal(await cp.locator('meta[property="og:image:height"]').getAttribute('content'),'630');
- if(width===390){const size=await cp.evaluate(async()=>{const img=new Image();img.src='/images/libri-store-share-v2.png';await img.decode();return [img.naturalWidth,img.naturalHeight]});assert.deepEqual(size,[1200,630]);}
+ assert.equal(await cp.locator('meta[property="og:image"]').getAttribute('content'),'https://pedidos.libriconvites.com.br/images/libri-store-share-v3.png');assert.equal(await cp.locator('meta[property="og:image:width"]').getAttribute('content'),'1200');assert.equal(await cp.locator('meta[property="og:image:height"]').getAttribute('content'),'630');
+ if(width===390){const size=await cp.evaluate(async()=>{const img=new Image();img.src='/images/libri-store-share-v3.png';await img.decode();return [img.naturalWidth,img.naturalHeight]});assert.deepEqual(size,[1200,630]);}
  assert.equal(await cp.locator('#shop-event-date').count(),1);assert.equal(await cp.locator('.shop-agenda-disclosure').count(),1);
  await cp.screenshot({path:'artifacts/v3-browser/vitrine-home-'+width+'.png',fullPage:true});
  await click(cp,'shop-family','invitation');await cp.locator('[data-shop-view="events"]').waitFor();assert.equal(await cp.locator('.shop-nav-back').count(),1);assert.equal(await cp.locator('.shop-event-card').count(),4);assert.ok(await cp.locator('.shop-event-grid').evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight));await click(cp,'shop-event','birthday');await cp.locator('[data-shop-view="catalog"]').waitFor();assert.equal(await cp.locator('.shop-product').count(),5);const order=await cp.locator('.shop-product [data-action="shop-detail"]').evaluateAll(els=>els.map(el=>el.dataset.value));assert.deepEqual(order.slice(0,2),['cinematic_interactive','cinematic_video']);await click(cp,'shop-browse');await cp.locator('[data-shop-view="browse"]').waitFor();assert.equal(await cp.locator('.shop-product').count(),8);assert.equal(await cp.locator('.shop-product [data-value="premium"]').count(),1);
@@ -684,7 +705,7 @@ try{
  assert.equal(await manualPage.locator('[data-manual-action="cart"]').count(),0);
  assert.equal(await manualPage.locator('.manual-total').count(),1);
  assert.equal(await manualPage.locator('[data-manual-action="pay"]').isVisible(),true);
- assert.equal(await manualPage.locator('#manualOptionalAddons').isVisible(),true);
+ assert.equal(await manualPage.locator('#manualOptionalAddons').isVisible(),true);assert.ok(await manualPage.locator('.private-coupon').count());
  for(const size of [{width:390,height:740},{width:360,height:640},{width:320,height:568}]){
   await manualPage.setViewportSize(size);
   const fit=await manualPage.evaluate(()=>{const button=document.querySelector('[data-manual-action="pay"]').getBoundingClientRect();const total=document.querySelector('.manual-total').getBoundingClientRect();return {bottom:button.bottom,top:total.top,viewport:innerHeight,wide:document.documentElement.scrollWidth>innerWidth};});
@@ -692,7 +713,7 @@ try{
  }
  await manualPage.setViewportSize({width:390,height:740});
  await manualPage.screenshot({path:'artifacts/v3-browser/manual-v112-cart.png',fullPage:true});
- await manualPage.locator('[data-manual-action="format"]').click();await manualPage.locator('dialog [data-format]').waitFor();await manualPage.locator('dialog .studio-manual-close').click();
+ await manualPage.locator('[data-manual-action="format"]').click();await manualPage.locator('dialog [data-format]').waitFor();await manualPage.locator('dialog[open] .studio-manual-close').click();
  assert.equal(await manualPage.locator('.manual-cart-item').count(),1);
  assert.equal(await manualPage.getByText('Formulário de confirmação',{exact:true}).count(),1);
  assert.equal(await manualPage.locator('[data-manual-choice="filter"]').count(),0);
@@ -709,9 +730,9 @@ try{
  const totalBeforeOptions=await manualPage.locator('.manual-total b').innerText();
  assert.match(await manualPage.locator('.manual-total').innerText(),/Desconto/);
  const scrollHeightBefore=await manualPage.locator('.manual-scroll').evaluate(el=>el.scrollHeight);
- await optionsButton.locator('.studio-manual-checkbox').click();await manualPage.locator('dialog.studio-manual-dialog[open]').waitFor();
+ await optionsButton.locator('.studio-manual-checkbox').click();await manualPage.locator('dialog.studio-manual-dialog[open]:not(#manualOptionalAddons)').waitFor();
  assert.equal(await manualPage.locator('.manual-scroll').evaluate(el=>el.scrollHeight),scrollHeightBefore);
- await manualPage.locator('dialog [data-dismiss]').click();await manualPage.locator('dialog[open]').waitFor({state:'hidden'});
+ await manualPage.locator('dialog [data-dismiss]').click();await manualPage.locator('dialog[open]:not(#manualOptionalAddons)').waitFor({state:'hidden'});
  assert.equal(await optionsButton.getAttribute('aria-pressed'),'false');
  assert.equal(await manualPage.locator('.manual-total b').innerText(),totalBeforeOptions);
  await optionsButton.click();await manualPage.locator('dialog [data-option]').first().click();await manualPage.locator('#app[aria-busy="false"]').waitFor();
@@ -729,7 +750,7 @@ try{
  await manualPage.locator('[data-manual-terms]').waitFor();assert.equal(await manualPage.locator('.manual-cart-item').count(),1);
  await manualPage.locator('[data-manual-action="pay"]').click();await manualPage.locator('.manual-error').waitFor();assert.equal(manualMP.posts,0);
  await manualPage.locator('[data-manual-terms]').check();await manualPage.locator('[data-manual-action="pay"]').click();
- await manualPage.locator('#manualV3SuggestionAccept').waitFor();assert.equal(manualMP.posts,0);await manualPage.screenshot({path:'artifacts/v3-browser/manual-v110-suggestion.png',fullPage:true});
+ await manualPage.locator('#manualV3SuggestionAccept').waitFor();assert.equal(await manualPage.locator('.private-upsell-dialog .private-addon-art').count(),1);assert.equal(manualMP.posts,0);await manualPage.screenshot({path:'artifacts/v3-browser/manual-v110-suggestion.png',fullPage:true});
  await manualPage.locator('#manualV3SuggestionAccept').click();assert.equal(manualMP.posts,0);await manualPage.locator('[data-manual-action="pay"]').click();
  await manualPage.locator('.black-libri-overlay [data-black-slot]').first().waitFor();
  await manualPage.screenshot({path:'artifacts/v3-browser/manual-v109-black.png',fullPage:true});

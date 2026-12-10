@@ -130,7 +130,7 @@ test('video-only storefront hides confirmation and clears incompatible saved car
   assert.match(store, /function renderAddons\([\s\S]*?removeVideoConfirmation\(state\)/);
   assert.match(store, /state\.terms =\s*termsData\.terms;[\s\S]*?removeVideoConfirmation\(state\)/);
   assert.match(shell, /client-v2\.js\?v=20261124-v119/);
-  assert.match(entry, /client-v2-store\.js\?v=20261124-v99/);
+  assert.match(entry, /client-v2-store\.js\?v=20261124-v100/);
 });
 
 test('resumed customer order rechecks live delivery before urgency and preserves contact data', () => {
@@ -162,7 +162,7 @@ test('resumed customer order rechecks live delivery before urgency and preserves
   assert.match(customer, /state\.step = 4/);
   assert.match(customer, /customer: state\.customer/);
   assert.match(shell, /client-v2\.js\?v=20261124-v119/);
-  assert.match(entry, /client-v2-store\.js\?v=20261124-v99/);
+  assert.match(entry, /client-v2-store\.js\?v=20261124-v100/);
 });
 
 test('applied coupons show verified savings immediately and retain payment transparency', async () => {
@@ -227,7 +227,7 @@ test('storefront validates coupons before showing success and keeps the itemized
   assert.match(css, /\.quote-row\.quote-discount strong/);
   assert.match(html, /client-v2\.js\?v=20261124-v119/);
   assert.match(html, /client-v2\.css\?v=20261124-v119/);
-  assert.match(entry, /client-v2-store\.js\?v=20261124-v99/);
+  assert.match(entry, /client-v2-store\.js\?v=20261124-v100/);
 });
 
 test('upsell uses compact accessible popup with scrollable details and visible choice buttons', () => {
@@ -505,7 +505,7 @@ test('customer simulation continues to briefing with direct interactive upgrade 
   assert.match(storefront, /A confirmação avançada com lista de convidados é um adicional separado/);
   assert.match(area, /export function inputHtml/);
   assert.ok(appShell.includes('/js/client-v2.js?v=20261124-v119'));
-  assert.ok(entry.includes('./client-v2-store.js?v=20261124-v99'));
+  assert.ok(entry.includes('./client-v2-store.js?v=20261124-v100'));
   assert.ok(entry.includes('./client-v2-area.js?v=20261124-v119'));
 });
 
@@ -1254,7 +1254,7 @@ test('checkout price breakdown stays visible in mobile frontend even after deplo
   const area = readFileSync('public/js/client-v2-area.js', 'utf8');
   assert.ok(shell.includes('/js/client-v2.js?v=20261124-v119'));
   assert.ok(entry.includes('./client-v2-area.js?v=20261124-v119'));
-  assert.ok(entry.includes('./client-v2-store.js?v=20261124-v99'));
+  assert.ok(entry.includes('./client-v2-store.js?v=20261124-v100'));
   assert.match(store, /Acréscimo no cartão/);
   assert.match(store, /quote.cardFeeCents/);
   assert.match(area, /data-card-extra/);
@@ -1653,7 +1653,7 @@ test('manual order link recognizes direct Pix and opens briefing without another
   const shell = readFileSync('public/client-v2.html', 'utf8');
   const entry = readFileSync('public/js/client-v2.js', 'utf8');
   assert.match(shell, /client-v2\.js\?v=20261124-v119/);
-  assert.match(entry, /client-v2-store\.js\?v=20261124-v99/);
+  assert.match(entry, /client-v2-store\.js\?v=20261124-v100/);
 });
 
 test('manual Pix receipt is available inside order detail with a bank-confirmed audited flow', async t => {

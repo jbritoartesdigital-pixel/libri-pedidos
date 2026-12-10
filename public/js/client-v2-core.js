@@ -365,13 +365,7 @@ export function loading(
   subtitle = 'Um instante ✨',
 ) {
   app.innerHTML = `
-    <section class="loading-card studio-private-loading" role="status">
-      <img src="/images/libri-emblem.png" alt="" width="56" height="56">
-      <span class="studio-loading-brand">LIBRI CONVITES</span>
-      <strong>${esc(title)}</strong>
-      <span class="studio-loading-line" aria-hidden="true"></span>
-      <small>${esc(subtitle)}</small>
-    </section>
+    <section class="loading-card studio-private-loading" role="status" aria-label="${esc(title)}"><span class="private-spinner" aria-hidden="true"></span></section>
   `;
 }
 

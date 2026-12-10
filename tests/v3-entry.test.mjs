@@ -58,8 +58,18 @@ test('V3 excludes commercial claims for non-configured products and supports red
 import worker from '../src/index.js';
 test('release switches ordinary storefront links, preserving explicit legacy and direct orders',async()=>{
  const env={LIBRI_V3_CHECKOUT_ENABLED:'true',ASSETS:{fetch:async r=>new Response(new URL(r.url).pathname)}};
- for(const [path,asset] of [['/pedido','/client-v3.html'],['/pedido?utm_source=instagram','/client-v3.html'],['/pedido?catalogo=convites&ocasiao=wedding','/client-v3.html'],['/pedido?lojaEtapa=detail','/client-v3.html'],['/pedido?versao=2&catalogo=convites','/client-v2.html'],['/pedido?versao=2','/client-v2.html'],['/pedido?simular=1','/client-v2.html'],['/pedido?evento=birthday','/client-v2.html'],['/pedido/cinematografico-interativo?cenas=3','/client-v2.html'],['/meu-pedido/ord_'+'a'.repeat(36),'/client-v2.html'],['/admin-v2','/admin-v2.html']]){
+ for(const [path,asset] of [['/pedido','/client-v3.html'],['/pedido?utm_source=instagram','/client-v3.html'],['/pedido?catalogo=convites&ocasiao=wedding','/client-v3.html'],['/pedido?lojaEtapa=detail','/client-v3.html'],['/pedido?versao=2&catalogo=convites','/client-v2.html'],['/pedido?versao=2','/client-v2.html'],['/pedido?simular=1','/client-v2.html'],['/pedido?evento=birthday','/client-v2.html'],['/pedido/cinematografico-interativo?cenas=3&versao=2','/client-v2.html'],['/pedido/manual/ord_'+'a'.repeat(36),'/client-v2.html'],['/meu-pedido/ord_'+'a'.repeat(36),'/client-v2.html'],['/admin-v2','/admin-v2.html']]){
   const r=await worker.fetch(new Request('https://test'+path),env,{waitUntil(){}});assert.equal(await r.text(),asset,path);
  }
  const disabled=await worker.fetch(new Request('https://test/pedido'),{...env,LIBRI_V3_CHECKOUT_ENABLED:'false'},{waitUntil(){}});assert.equal(await disabled.text(),'/client-v2.html');
+});
+
+test('old public model URLs redirect to V3, preserving scene count and attribution',async()=>{
+ const env={LIBRI_V3_CHECKOUT_ENABLED:'true',ASSETS:{fetch:async r=>new Response(new URL(r.url).pathname)}};
+ const models={'cinematografico-video':'cinematic_video','cinematografico-interativo':'cinematic_interactive','interativo':'interactive_essential','interativo-animado':'interactive_animated','interativo-gif':'interactive_gif','livro':'book','infinito':'infinite','premium':'premium'};
+ for(const [slug,code] of Object.entries(models)){
+  const response=await worker.fetch(new Request('https://test/pedido/'+slug+'/?cenas=3&utm_source=whatsapp'),env,{waitUntil(){}});
+  assert.equal(response.status,302);const target=new URL(response.headers.get('location'));assert.equal(target.pathname,'/loja');assert.equal(target.searchParams.get('modelo'),code);assert.equal(target.searchParams.get('cenas'),'3');assert.equal(target.searchParams.get('utm_source'),'whatsapp');
+ }
+ const legacy=await worker.fetch(new Request('https://test/pedido/cinematografico-interativo?cenas=3&versao=2'),env,{waitUntil(){}});assert.equal(await legacy.text(),'/client-v2.html');
 });

@@ -620,6 +620,29 @@ const app = {
     if (env.LIBRI_V3_CHECKOUT_ENABLED==='true'&&['/pedido','/pedido/'].includes(url.pathname)&&url.searchParams.get('versao')!=='2'&&(![...url.searchParams.keys()].some(k=>!/^utm_|^(gclid|fbclid|ref)$/.test(k))||url.searchParams.has('catalogo')||url.searchParams.has('lojaEtapa'))) {
       return serveStaticShell(request,env,'/client-v3.html');
     }
+    // Existing public model links now enter the storefront, not the old wizard.
+    // Do not touch private order URLs or explicit V2/simulation links.
+    const commercialModels={
+      '/pedido/cinematografico-video':'cinematic_video',
+      '/pedido/cinematografico-interativo':'cinematic_interactive',
+      '/pedido/interativo':'interactive_essential',
+      '/pedido/interativo-animado':'interactive_animated',
+      '/pedido/interativo-gif':'interactive_gif',
+      '/pedido/livro':'book',
+      '/pedido/infinito':'infinite',
+      '/pedido/premium':'premium'
+    };
+    const commercialModel=commercialModels[url.pathname.replace(/\/$/,'')];
+    if(env.LIBRI_V3_CHECKOUT_ENABLED==='true'&&commercialModel&&url.searchParams.get('versao')!=='2'&&!url.searchParams.has('simular')&&['GET','HEAD'].includes(request.method)){
+      const target=new URL(url);
+      target.pathname='/loja';
+      target.searchParams.set('modelo',commercialModel);
+      target.searchParams.delete('fluxo');
+      target.searchParams.delete('catalogo');
+      target.searchParams.delete('lojaEtapa');
+      target.searchParams.delete('sacola');
+      return new Response(null,{status:302,headers:{location:target.toString(),'cache-control':'no-store, max-age=0'}});
+    }
     // Dedicated V3 routes remain valid.
     if (['/loja','/loja/','/pedido-v3','/pedido-v3/'].includes(url.pathname)) {
       return serveStaticShell(request, env, '/client-v3.html');

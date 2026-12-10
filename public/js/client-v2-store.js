@@ -10,14 +10,14 @@ import {
   randomId,
   setSubtitle,
   showToast,
-} from './client-v2-core.js';
+} from './client-v2-core.js?v=114';
 
-import { inputHtml } from './client-v2-area.js?v=20261030-safari-retry-1';
+import { inputHtml } from './client-v2-area.js?v=20261124-v119&detail=147';
 import { prepareMercadoPagoTab, sendToMercadoPago, closeMercadoPagoTab, waitingCustomerAreaPath } from './client-v2-mercadopago-tab.js?v=20261027-mp-return-1';
 import { captureFieldViewport, restoreFieldViewport } from './client-v2-viewport.js';
 import { removeCouponFromCart, quoteWithCouponRecovery } from './client-v2-coupon.js';
 import { sceneLinkSelection } from './v2-scene-links.js?v=20261026-scene-links-1';
-import { compactManualAddonGroups, compactManualAddonsHtml, isMomentsPlan } from './client-v2-manual-addon-groups.js?v=20261110-confirmation-clear-1';
+import { compactManualAddonGroups, compactManualAddonsHtml, isMomentsPlan } from './client-v2-manual-addon-groups.js?v=20261210-private-2';
 import { openBlackLibriBeforePayment, openBlackLibriPrizeDetails } from './client-v2-black-libri.js?v=20261124-atelier-gift-v3';
 import { openBlackLibriDemo } from './black-libri-demo.js?v=20261124-atelier-gift-v3';
 
@@ -5309,6 +5309,7 @@ export async function startManualOrder(
       }`,
     );
 
+  document.body.classList.add('libri-legacy-manual');
   let order =
     data.order;
 
@@ -5356,7 +5357,7 @@ export async function startManualOrder(
           </span>
 
           <h1 class="page-title">
-            Oi, ${esc(order.customerName)} 💛
+            Olá, ${esc(String(order.customerName||'').trim().split(/\s+/)[0])}!
           </h1>
 
           <p class="page-subtitle">
@@ -5446,9 +5447,9 @@ export async function startManualOrder(
         ` : ''}
 
         ${addonOffer.editable && addonOffer.available.length && !order.alreadyPaid && !paymentPending ? `
-          <section class="card section-block" id="manualAddonOffer">
+          <section class="card section-block legacy-inline-addons" id="manualAddonOffer" aria-label="Adicionais opcionais">
             <div class="section-title">
-              <h2>Quer deixar seu convite ainda mais especial?</h2>
+              <h2>Adicionais opcionais</h2>
             </div>
             <p class="muted">
               Você pode adicionar opções ao convite antes de pagar.
@@ -5510,6 +5511,7 @@ export async function startManualOrder(
                 </section>
               ` : `
                 ${appliedPrize?'<p class="notice success">Seu presente Black Libri foi aplicado ao pedido!</p>':''}
+                <section class="private-coupon"><strong>Tem um cupom de desconto?</strong><p>${order.pricing.snapshot?.coupon?.code ? 'Cupom: '+esc(order.pricing.snapshot.coupon.code) : 'Fale com a Libri antes de pagar para conferir seu cupom.'}</p></section>
                 ${manualTerms(order)}
                 <div class="action-row">
                   <span></span>
@@ -5717,7 +5719,10 @@ export async function startManualOrder(
       manualUpsellSeen=true;
       const u=manualUpsell,q=u.quote;
       const termsAccepted=!!document.getElementById('manualAcceptTerms')?.checked;
-      const close=modal(u.title,`<div class="manual-upsell-card"><span class="manual-upsell-kicker">UMA SUGESTÃO PARA SEU PEDIDO</span><p>${esc(u.description)}</p><div class="manual-upsell-delta"><small>Por apenas mais</small><strong>${money(q.increaseCents)}</strong></div><div class="manual-upsell-totals"><span>Novo total <b>${money(q.totalCents)}</b></span>${q.depositPercent===50?`<span>Entrada de 50% <b>${money(q.depositCents)}</b></span><span>Saldo posterior <b>${money(q.balanceCents)}</b></span>`:''}</div><p class="muted">Opcional. Seu pedido original continua disponível.</p><div class="action-row"><button type="button" class="btn btn-ghost" id="manualUpsellSkip">Agora não</button><button type="button" class="btn btn-primary" id="manualUpsellAccept">Quero adicionar</button></div></div>`);
+      const offeredAddon=addonOffer.available.find(a=>(u.addonCodes||[]).includes(a.code)&&!contractedAddonCodes.includes(a.code));
+      const artGroup=offeredAddon?.group;
+      const art=artGroup&&['confirmation','filter','save_the_date','reminder','moments','retrospectiva','moments_extra'].includes(artGroup)?'/images/store-covers/adicionais/'+artGroup+'.webp':(u.productCode==='cinematic_interactive'?'/images/store-covers/infantil/cinematic_interactive.webp':'/images/libri-colecao-convites.webp');
+      const close=modal(u.title,`<div class="manual-upsell-card private-upsell"><span class="manual-upsell-kicker">UMA SUGESTÃO PARA SEU PEDIDO</span><img class="private-addon-art" src="${esc(art)}" alt="" loading="eager"><p>${esc(u.description)}</p><div class="manual-upsell-delta"><small>Por apenas mais</small><strong>${money(q.increaseCents)}</strong></div><div class="manual-upsell-totals"><span>Novo total <b>${money(q.totalCents)}</b></span>${q.depositPercent===50?`<span>Entrada de 50% <b>${money(q.depositCents)}</b></span><span>Saldo posterior <b>${money(q.balanceCents)}</b></span>`:''}</div><p class="muted">Opcional. Seu pedido original continua disponível.</p><div class="action-row"><button type="button" class="btn btn-ghost" id="manualUpsellSkip">Agora não</button><button type="button" class="btn btn-primary" id="manualUpsellAccept">Quero adicionar</button></div></div>`);
       document.getElementById('manualUpsellSkip')?.addEventListener('click',()=>{close();continueAction();});
       document.getElementById('manualUpsellAccept')?.addEventListener('click',()=>{
         close();selectedManualAddonCodes=[...u.addonCodes];selectedManualProductCode=u.productCode;selectedManualVariantCode=u.variantCode;manualAddonQuote=q;render();const accept=document.getElementById('manualAcceptTerms');if(accept)accept.checked=termsAccepted;showToast('Sugestão adicionada. Confira o novo total e continue.');

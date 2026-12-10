@@ -13,7 +13,7 @@
     name="description"
     content="Pedidos e área privada da Libri Convites."
   >
-  <link rel="stylesheet" href="/css/client-v2.css?v=20261124-v119-v133">
+  <link rel="stylesheet" href="/css/client-v2.css?v=20261124-v119-v134">
 </head>
 
 <body>
@@ -22,9 +22,7 @@
 
   <header class="site-header">
     <a class="brand" href="/pedido" aria-label="Libri Convites">
-      <span class="brand-mark">L</span>
-      <span class="brand-copy">
-        <strong>Libri Convites</strong>
+      <span class="brand-copy"><img class="private-wordmark" src="/images/1c109090-7567-4c22-8cf3-bacf95b8521e.png" alt="Libri Convites" width="2048" height="2048">
         <small id="brandSubtitle">Pedidos</small>
       </span>
     </a>
@@ -41,13 +39,7 @@
   </header>
 
   <main id="app" class="app-shell" aria-live="polite">
-    <section class="loading-card studio-private-loading" role="status">
-      <img src="/images/libri-emblem.png" alt="" width="56" height="56">
-      <span class="studio-loading-brand">LIBRI CONVITES</span>
-      <strong>Preparando tudo...</strong>
-      <span class="studio-loading-line" aria-hidden="true"></span>
-      <small>Só um instante, por favor.</small>
-    </section>
+    <section class="loading-card studio-private-loading" role="status" aria-label="Carregando"><span class="private-spinner" aria-hidden="true"></span></section>
   </main>
 
   <div
@@ -63,6 +55,6 @@
     aria-hidden="true"
   ></div>
 
-  <script type="module" src="/js/client-v2.js?v=20261124-v119-v144"></script>
+  <script type="module" src="/js/client-v2.js?v=20261124-v119-v145"></script>
 </body>
 </html>

@@ -388,7 +388,7 @@ jobs:
           assert.equal(r.headers.get('access-control-allow-origin'),origin);
           assert.equal(r.headers.get('access-control-allow-credentials'),null);
           const {products}=await r.json(), {catalog}=await (await get('/api/v2/catalog')).json();
-          const allowed=new Set(['cinematic_video','cinematic_interactive','interactive_essential','interactive_gif','interactive_animated','book','infinite']);
+          const allowed=new Set(['cinematic_video','cinematic_interactive','interactive_essential','interactive_gif','interactive_animated','book','infinite','premium']);
           const expected=catalog.products.filter(p=>allowed.has(p.code)&&p.variants.length).map(p=>({code:p.code,name:p.name,shortDescription:p.shortDescription,pricingMode:p.pricingMode,variants:p.variants.map(v=>({code:v.code,label:v.label,sceneCount:v.sceneCount,priceCents:v.priceCents}))}));
           assert.ok(expected.length>0);assert.deepEqual(products,expected);
           assert.match(await (await get('/loja?modelo=cinematic_video')).text(),/client-v3\.js\?v=116/);

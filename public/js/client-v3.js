@@ -1,5 +1,5 @@
 import {loadMuseClips} from './client-v3-shop-muse.js?v=1';
-import {shopDemos,shopPublicDemos,shopVideoOnly} from './client-v3-shop-demos.js?v=7';
+import {shopDemos,shopPublicDemos,shopVideoOnly} from './client-v3-shop-demos.js?v=8';
 import {shopDeliveryHtml,bindShopDelivery} from './client-v3-shop-delivery.js?v=5';
 import {trackStoreStage,setJourneyName} from './store-funnel.js';
 import {mountStorePrivacy} from './store-privacy.js';
@@ -784,11 +784,14 @@ async function loadShopArt(revision){
  for(const node of root.querySelectorAll('[data-shop-examples]')){
    const format=node.dataset.shopExamples,event=activeShopEvent(),samples=items.filter(x=>x.productCode===format),demos=shopDemos(event,format);
    const real=samples.flatMap(x=>{const media=/^\/api\/v2\/gallery\/\d+\/media$/.test(x.mediaPath||'')?x.mediaPath:'',preview=galleryThumbnail(x),url=/^https:\/\//i.test(x.externalUrl||'')?x.externalUrl:'';if(!media&&!preview&&!url)return [];return [{key:url||media||preview,video:x.mediaType==='video'?media:'',preview,title:x.themeLabel||'Criação Libri',url:url||media||preview,real:true}];});
-   const entries=[...real,...demos.map(x=>({...x,key:x.url}))].filter((x,i,a)=>a.findIndex(y=>y.key===x.key)===i);
+   if(!shopMuseGallery)shopMuseGallery=loadMuseClips();
+   const muse=(await shopMuseGallery).filter(x=>x.event===event&&x.format===format).map(x=>({...x,key:x.url,real:true}));
+   if(revision!==shopRenderRevision||!node.isConnected)return;
+   const entries=[...real,...demos.map(x=>({...x,key:x.url})),...muse].filter((x,i,a)=>a.findIndex(y=>y.key===x.key)===i);
    // A cinematic demonstration needs an actual playable video first, not a cover alone.
    if(SCENE_PRODUCTS.has(format))entries.sort((a,b)=>Number(Boolean(b.video))-Number(Boolean(a.video)));
    if(!entries.length){node.innerHTML='<p class="shop-example-note">Ainda não há exemplos publicados para esta celebração e formato. A capa é ilustrativa; sua criação será personalizada.</p>';continue;}
-   const markup=(x,primary=false)=>'<article class="'+(x.real?'shop-real-card':'shop-demo-card')+'">'+(x.video?'<div class="shop-video-frame"><video controls playsinline muted loop preload="'+(primary?'auto':'none')+'" '+(x.preview?'poster="'+clean(x.preview)+'" ':'')+'src="'+clean(x.video)+'"></video>'+(primary?'<button class="shop-sound" type="button" data-action="shop-sound">▶ Reproduzir com som</button>':'')+'</div>':x.preview?'<img src="'+clean(x.preview)+'" loading="lazy" decoding="async" alt="Exemplo de convite">':'')+'<strong>'+clean(x.title)+'</strong><small>'+ (x.real?'Criação Libri autorizada':x.type==='reel'?'Trabalho do portfólio':'Modelo demonstrativo')+'</small><a href="'+clean(x.url)+'" target="_blank" rel="noopener noreferrer">'+(x.type==='reel'?'Assistir ao vídeo':x.real?'Abrir exemplo':'Abrir convite')+'</a></article>';
+   const markup=(x,primary=false)=>'<article class="'+(x.real?'shop-real-card':'shop-demo-card')+'">'+(x.video?'<div class="shop-video-frame"><video controls playsinline muted loop preload="'+(primary?'auto':'none')+'" '+(x.preview?'poster="'+clean(x.preview)+'" ':'')+'src="'+clean(x.video)+'"></video>'+(primary?'<button class="shop-sound" type="button" data-action="shop-sound">▶ Reproduzir com som</button>':'')+'</div>':x.preview?'<img src="'+clean(x.preview)+'" loading="lazy" decoding="async" alt="Exemplo de convite">':'')+'<strong>'+clean(x.title)+'</strong><small>'+ (x.type==='clip'?'Trecho autorizado do portfólio':x.type==='reference'?'Referência de formato semelhante':x.real?'Criação Libri autorizada':x.type==='reel'?'Trabalho do portfólio':'Modelo demonstrativo')+'</small><a href="'+clean(x.url)+'" target="_blank" rel="noopener noreferrer">'+(x.type==='clip'?'Assistir trecho':x.type==='reference'?'Abrir referência Premium':x.type==='reel'?'Assistir ao vídeo':x.real?'Abrir exemplo':'Abrir convite')+'</a></article>';
    node.innerHTML='<details open><summary>Veja o convite em ação</summary><div class="shop-example-gallery">'+markup(entries[0],true)+'</div>'+(entries.length>1?'<details class="shop-example-more"><summary>Ver outros exemplos ('+(entries.length-1)+')</summary><div class="shop-example-gallery">'+entries.slice(1).map(x=>markup(x)).join('')+'</div></details>':'')+'</details>';
    const primary=node.querySelector('video'),sound=node.querySelector('.shop-sound');
    const shouldPlay=shopAudioIntent||!matchMedia('(prefers-reduced-motion: reduce)').matches;

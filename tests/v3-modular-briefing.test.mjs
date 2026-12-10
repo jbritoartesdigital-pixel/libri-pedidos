@@ -962,6 +962,13 @@ test('manual checkout: optional additions, terms, Black and one original order t
  const created=await createV3ManualOrder(env,{...input,deliveryWindow:initial.options[0],expectedTotalCents:initial.totalCents,requestKey:'2b'.repeat(18),confirmed:true});
  const token=created.customerAreaPath.split('/').pop(),c=await getV3ManualCheckout(env,token,'catalog');
  assert.equal(c.orderCode,created.orderCode);assert.equal(c.quote.totalCents,initial.totalCents);assert.equal(c.depositPercent,50);
+ db.sqlite.exec("INSERT INTO v2_coupons(code,discount_type,discount_value) VALUES('MANUAL10','percent',10)");
+ const withCoupon=(await getV3ManualCheckout(env,token,'quote',{couponCode:'manual10',addonCodes:[],extras:[]})).quote;
+ assert.equal(withCoupon.couponComparison.code,'MANUAL10');assert.equal(withCoupon.couponComparison.applied,true);assert.ok(withCoupon.totalCents<initial.totalCents);
+ assert.equal(withCoupon.depositCents+withCoupon.balanceCents,withCoupon.totalCents);
+ assert.equal((await getV3ManualCheckout(env,token,'quote',{couponCode:'',addonCodes:[],extras:[]})).quote.totalCents,initial.totalCents);
+ await assert.rejects(getV3ManualCheckout(env,token,'quote',{couponCode:'CUPOMINEXISTENTE',addonCodes:[],extras:[]}),/Cupom inválido/);
+ assert.equal(mp.posts,0);
  const addon=c.addons.find(x=>x.group==='confirmation');assert.ok(addon);
  const selection={addonCodes:[addon.code],extras:[]};
  const {quote}=await getV3ManualCheckout(env,token,'quote',selection);

@@ -258,7 +258,7 @@ async function smoke(galleryOnly=false){
     assert.equal(await page.locator('[data-cart-addon-index]').count(),0);
     assert.equal(await page.locator('#shop-bag-count').innerText(),'1');
     await click(page,'cart-unified-checkout');
-    await page.locator('[data-shop-view="addons"]').waitFor();assert.equal(await page.locator('.shop-addon-product').count(),5);assert.equal(await page.locator('[data-cart-addon-index]:checked').count(),0);await page.locator('.shop-addon-art').first().evaluate(img=>img.decode());await page.screenshot({path:'artifacts/v3-browser/smoke-addons-390.png',fullPage:true});
+    await page.locator('[data-shop-view="addons"]').waitFor();assert.equal(await page.locator('.shop-addon-product').count(),5);assert.equal(await page.locator('[data-cart-addon-index]:checked').count(),0);await page.locator('.shop-addon-art').first().scrollIntoViewIfNeeded();await page.waitForFunction(()=>[...document.querySelectorAll('.shop-addon-art')].every(img=>img.complete&&img.naturalWidth>0));await page.screenshot({path:'artifacts/v3-browser/smoke-addons-390.png',fullPage:true});
     await click(page,'shop-addons-continue');
     await page.locator('.shop-upsell').waitFor();
     assert.equal(await page.locator('.shop-commercial-offer').getAttribute('data-offer-kind'),'confirmation');assert.equal(await page.locator('.shop-commercial-offer button').count(),2);const buttons=await page.locator('.shop-offer-actions button').evaluateAll(els=>els.map(e=>({width:e.offsetWidth,height:e.offsetHeight})));assert.deepEqual(buttons[0],buttons[1]);assert.equal(await page.locator('.shop-offer-image').count(),1);await page.screenshot({path:'artifacts/v3-browser/smoke-upsell-390.png'});

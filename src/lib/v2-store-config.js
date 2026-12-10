@@ -738,6 +738,7 @@ async function couponsConfig(
             c.restrictions_json,
             c.created_at,
             c.updated_at,
+            EXISTS(SELECT 1 FROM v3_referral_coupons r WHERE r.coupon_id=c.id) AS is_referral,
 
             COUNT(u.id) AS use_count,
 
@@ -769,6 +770,8 @@ async function couponsConfig(
 
         code:
           row.code,
+
+        isReferral: Boolean(row.is_referral),
 
         discountType:
           row.discount_type,

@@ -134,5 +134,5 @@ test('interface compacta preserva fluxo de cotação e cache renovado',()=>{
   assert.match(store,/refreshManualQuote\(\)/);
   assert.match(html,/client-v2\.css\?v=20261124-v119/);
   assert.match(html,/client-v2\.js\?v=20261124-v119/);
-  assert.match(entry,/client-v2-store\.js\?v=20261124-v100/);
+  assert.match(entry,/client-v2-store\.js\?v=20261124-v101/);
 });

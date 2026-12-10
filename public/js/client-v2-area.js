@@ -506,8 +506,8 @@ function statusSidebar(
           </div>
 
           <div class="status-line">
-            <span>Próximo passo</span>
-            <strong>${esc(area.order.nextAction || '')}</strong>
+            <span>Entrega</span>
+            <strong>${esc(area.order.deliveryWindow?.start&&area.order.deliveryWindow?.end?dateBr(area.order.deliveryWindow.start)+' a '+dateBr(area.order.deliveryWindow.end):'A confirmar')}</strong>
           </div>
         </div>
       </section>
@@ -540,7 +540,7 @@ function tabButtons(
       id:
         'preview',
       label:
-        'Prévia',
+        'Prévia anterior',
       visible:
         area.modules.previews.available,
     },
@@ -642,7 +642,7 @@ function summaryHtml(
               ? 'Pagamento pendente'
               : awaitingBalance
                 ? 'Saldo pendente'
-                : `Oi, ${esc(area.customer.name)} 💛`}
+                : area.order.status==='finalized'?'Seu pedido está pronto!':`Olá, ${esc(String(area.customer.name||'').trim().split(/\s+/)[0]||'')}!`}
         </h1>
         <p class="page-subtitle">
           ${unpaidArchived
@@ -655,7 +655,7 @@ function summaryHtml(
               ? 'Finalize o pagamento para liberar o próximo passo do seu pedido.'
               : awaitingBalance
                 ? 'Há um saldo pendente para liberar a entrega. Confira o valor antes de pagar.'
-                : 'Aqui você acompanha os dados, o pagamento e os documentos do seu pedido.'}
+                : area.order.status==='finalized'?'Obrigada por celebrar com a Libri. Consulte os detalhes e documentos da sua criação.':'Acompanhe sua criação e consulte os detalhes quando precisar.'}
         </p>
       </div>
 
@@ -1614,7 +1614,7 @@ export async function startCustomerArea(
         ${statusSidebar(area)}
 
         <div>
-          ${nextStepCard(area,atelieBriefing)}
+          ${activeTab==='summary'&&!paymentFirst?nextStepCard(area,atelieBriefing):''}
           ${tabButtons(area, activeTab)}
           <div id="customerMain">
             ${body}

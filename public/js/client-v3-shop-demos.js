@@ -18,4 +18,4 @@ export const shopVideoOnly=Object.freeze({title:'Safari · História em vídeo',
 export const shopDemos=(event,format)=>(format==='cinematic_video'&&event==='birthday'?[shopVideoOnly]:demos.filter(x=>x.event===event&&x.format===format));
 
 // Full interactive demos only: a reel or a short opening clip is not a complete invitation.
-export const shopFullDemo=(event,format)=>{const matches=demos.filter(x=>x.format===format&&x.type==='demo'&&x.url.startsWith(origin+'/')&&x.url.endsWith('/'));return matches.find(x=>x.event===event)||matches[0]||null;};
+export const shopFullDemo=(event,format)=>{const matches=demos.filter(x=>x.format===format&&x.type==='demo'&&x.url.startsWith(origin+'/')&&x.url.endsWith('/'));return matches.find(x=>x.event===event)||null;};

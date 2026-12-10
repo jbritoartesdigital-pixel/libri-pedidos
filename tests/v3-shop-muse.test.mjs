@@ -21,5 +21,5 @@ test('home artwork remains original; Muse gallery renders videos without posters
  assert.ok(markup.includes('<video data-muse-src="'+video+'" muted loop playsinline preload="none"'));
  assert.ok(!markup.includes('poster='));
  assert.ok(markup.includes('shop-muse-sound')&&markup.includes('<svg')&&markup.includes('shop-gallery-next'));
- assert.ok(!markup.includes('target="_blank"')&&!markup.includes('Som desligado')&&!markup.includes('<p>'));
+ assert.ok(!markup.includes('target="_blank"')&&!markup.includes('Som desligado')&&!markup.includes('shop-portfolio-link'));
 });

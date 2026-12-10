@@ -2,16 +2,16 @@ import {
   errorPage,
   loading,
   pathInfo,
-} from './client-v2-core.js?v=113';
+} from './client-v2-core.js?v=114';
 
 import {
   startManualOrder,
   startStore,
-} from './client-v2-store.js?v=20261124-v99';
+} from './client-v2-store.js?v=20261124-v100';
 
 import {
   startCustomerArea,
-} from './client-v2-area.js?v=20261124-v119&detail=146';
+} from './client-v2-area.js?v=20261124-v119&detail=147';
 
 import {mountStorePrivacy} from './store-privacy.js';
 async function bootstrap() {

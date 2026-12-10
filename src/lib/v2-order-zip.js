@@ -1,3 +1,4 @@
+import {PROJECT_START_INSTRUCTIONS} from './production-project-instructions.js';
 import {contextV3Briefing,buildV3ModuleSchema} from './v3-modular-briefing.js';
 import {
   fail,
@@ -1916,6 +1917,84 @@ function dataForZip(field,value){
  const label=v=>field.options?.find(o=>typeof o==='object'&&o.value===v)?.label??v;
  return Array.isArray(value)?value.map(label).join(', '):String(label(value));
 }
+// Internal production starter; the original exported briefing files remain available.
+function projectStartEntry(entries, productionScope='') {
+  // The invitation briefing already includes the shared event fields in V3.
+  // Keep private administrative contact details and financial totals out of the creative prompt.
+  const paths = [
+    'DADOS_DO_CONVITE/dados-do-convite.txt',
+    'IDENTIDADE_VISUAL/briefing-identidade.txt',
+    'RETROSPECTIVA/briefing-retrospectiva.txt',
+  ];
+  const briefing = paths.map(path => entries.find(e => e.path === path && e.kind === 'text')?.text)
+    .filter(Boolean).join('\n\n');
+  return {path:'00_INICIO_DE_NOVO_PROJETO.txt',kind:'text',text:PROJECT_START_INSTRUCTIONS+'\n\n'+[productionScope,briefing].filter(Boolean).join('\n\n')};
+}
+function sceneLabel(productCode, count) {
+  return ['cinematic_video','cinematic_interactive'].includes(productCode)
+    && Number.isInteger(Number(count)) && Number(count)>0
+    ? 'Cenas contratadas: '+Number(count) : '';
+}
+function legacyProductionScope(bundle) {
+  const item=bundle.items.find(i=>i.item_type==='product');
+  const config=parseJson(item?.configuration_json,{});
+  return [
+    config?.productCode?'Código do produto: '+config.productCode:'',
+    config?.variantCode?'Versão contratada: '+config.variantCode:'',
+    sceneLabel(config?.productCode,config?.sceneCount),
+  ].filter(Boolean).join('\n');
+}
+function modularProductionScope(services) {
+  return ['SERVIÇOS CONTRATADOS',...services.map(s=>[
+    s.snapshot.product.name, s.snapshot.variant?.label,
+    s.product_code?'Código do produto: '+s.product_code:'',
+    s.variant_code?'Versão contratada: '+s.variant_code:'',
+    sceneLabel(s.product_code,s.snapshot.variant?.sceneCount),
+    ...(s.snapshot.addons||[]).map(a=>'Adicional: '+a.name),
+    ...(s.snapshot.v3Extras||[]).map(x=>x.quantity+' × '+x.name),
+    ...(s.snapshot.blackLibri?.gift?['Brinde Black Libri: '+s.snapshot.blackLibri.gift.name]:[]),
+  ].filter(Boolean).join('\n'))].join('\n\n');
+}
+
+// The downloadable filename is human-readable; internal ZIP paths remain stable.
+function downloadNamePart(value, max=80) {
+  const cleaned=String(value ?? '').normalize('NFC').toUpperCase()
+    .replace(/[\u0000-\u001f\u007f<>:"/\\|?*]/g, ' ')
+    .replace(/\s+/g, ' ').trim().replace(/^[. ]+|[. ]+$/g, '')
+    .replace(/[\uD800-\uDFFF]/gu, '');
+  let result='',size=0;
+  for(const c of cleaned){
+    const bytes=encoder.encode(c).length;
+    if(size+bytes>max)break;
+    result+=c;size+=bytes;
+  }
+  return result.trim().replace(/[. ]+$/g, '');
+}
+export function orderZipFilename(order, age, theme) {
+  const code=downloadNamePart(order.order_code,40)||'LIBRI';
+  const honoree=downloadNamePart(order.honoree_display_name)||code;
+  const themeLabel=downloadNamePart(theme);
+  const ageText=downloadNamePart(age,30);
+  let ageLabel='';
+  if(order.event_type==='birthday'&&ageText){
+    if(/^\d{1,3}$/.test(ageText)&&Number(ageText)>0&&Number(ageText)<=120){
+      ageLabel=Number(ageText)+' '+(Number(ageText)===1?'ANO':'ANOS');
+    }else if(/^\d{1,3} (?:ANO|ANOS|MÊS|MES|MESES)$/.test(ageText)){
+      ageLabel=ageText;
+    }
+  }else if(order.event_type==='15_years'){
+    ageLabel='15 ANOS';
+  }
+  const stem=honoree+(ageLabel?' - '+ageLabel:'')+(themeLabel?' ('+themeLabel+')':'');
+  return (/^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)/i.test(stem)?code+' - '+stem:stem)+'.zip';
+}
+function orderZipDisposition(filename) {
+  const ascii=filename.normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+    .replace(/[^\x20-\x7e]/g,'_');
+  const utf8=encodeURIComponent(filename).replace(/['()*]/g,c=>'%'+c.charCodeAt(0).toString(16).toUpperCase());
+  return 'attachment; filename="'+ascii+'"; filename*=UTF-8\x27\x27'+utf8;
+}
+
 export async function downloadV2OrderFolder(
   env,
   orderCode,
@@ -1942,11 +2021,24 @@ export async function downloadV2OrderFolder(
 
   const modular=await env.DB.prepare('SELECT o.public_token FROM v2_orders o JOIN v3_order_checkout_snapshots s ON s.order_id=o.id WHERE o.id=?').bind(bundle.order.id).first();
   let entries;
+  let productionScope='';
+  let age=bundle.briefing.data?.age;
+  let theme=bundle.briefing.data?.theme_or_style;
   if(modular){
     const ctx=await contextV3Briefing(env.DB,modular.public_token);
     if(!ctx||ctx.locked)return fail('Os dados privados estão indisponíveis para este pedido.',403);
+    age=ctx.drafts.shared?.age;
+    theme=ctx.drafts.shared?.theme_or_style;
+    productionScope=modularProductionScope(ctx.services);
     entries=await buildV3ZipEntries(env.DB,bundle,ctx);
-  }else entries=buildEntries(bundle);
+  }else{
+    productionScope=legacyProductionScope(bundle);
+    entries=buildEntries(bundle);
+  }
+
+  if(entries.some(e=>e.path==='DADOS_DO_CONVITE/dados-do-convite.txt')){
+    entries.unshift(projectStartEntry(entries,productionScope));
+  }
 
   entries =
     await prepareR2Entries(
@@ -2024,7 +2116,7 @@ export async function downloadV2OrderFolder(
           'application/zip',
 
         'content-disposition':
-          `attachment; filename="${folderName}.zip"`,
+          orderZipDisposition(orderZipFilename(bundle.order,age,theme)),
 
         'cache-control':
           'private, no-store, max-age=0',

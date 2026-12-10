@@ -1,3 +1,4 @@
+import {zipTextEntry} from './zip-entry-reader.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {database,day,providerMock} from './helpers.mjs';
@@ -1063,7 +1064,25 @@ test('admin edits pristine manual order in place without customer acceptance or 
  b=await getV3ModularBriefing(db,order.publicToken);assert.equal(new URL(b.briefingWhatsappUrl).hostname,'wa.me');assert.match(new URL(b.briefingWhatsappUrl).searchParams.get('text'),new RegExp(order.orderCode));assert.ok(!b.briefingWhatsappUrl.includes(order.publicToken));
  });
 
-import {downloadV2OrderFolder} from '../src/lib/v2-order-zip.js';
+import {downloadV2OrderFolder,orderZipFilename} from '../src/lib/v2-order-zip.js';
+test('Admin ZIP names use honoree, age and theme without unsafe filename characters',()=>{
+ const base={honoree_display_name:'Sophia',customer_name:'Cliente Teste',event_type:'birthday',order_code:'LIBRI-1012'};
+ assert.equal(orderZipFilename(base,4,'Emilly Vicky'),'SOPHIA - 4 ANOS (EMILLY VICKY).zip');
+ assert.equal(orderZipFilename(base,1,'Jardim'),'SOPHIA - 1 ANO (JARDIM).zip');
+ assert.equal(orderZipFilename(base,'6 meses','Jardim'),'SOPHIA - 6 MESES (JARDIM).zip');
+ assert.equal(orderZipFilename(base,undefined,'Jardim'),'SOPHIA (JARDIM).zip');
+ assert.equal(orderZipFilename(base,4,undefined),'SOPHIA - 4 ANOS.zip');
+ assert.equal(orderZipFilename({...base,event_type:'wedding',honoree_display_name:'Ana & João'},4,'Clássico'),'ANA & JOÃO (CLÁSSICO).zip');
+ assert.equal(orderZipFilename({...base,event_type:'15_years'},undefined,'Baile'),'SOPHIA - 15 ANOS (BAILE).zip');
+ assert.equal(orderZipFilename({...base,honoree_display_name:''},undefined),'LIBRI-1012.zip');
+ assert.equal(orderZipFilename({...base,honoree_display_name:'Ana e Laura'},4,'Jardim'),'ANA E LAURA - 4 ANOS (JARDIM).zip');
+ assert.equal(orderZipFilename({...base,honoree_display_name:'CON'},undefined),'LIBRI-1012 - CON.zip');
+ assert.ok(Buffer.byteLength(orderZipFilename({...base,honoree_display_name:'🎂'.repeat(100)},4,'🌸'.repeat(100)))<255);
+ assert.doesNotThrow(()=>encodeURIComponent(orderZipFilename({...base,honoree_display_name:'A'.repeat(79)+'🎂'},4,'Jardim')));
+
+ assert.equal(orderZipFilename({...base,honoree_display_name:'Sophia/Laura'},4,'Emilly "Vicky"'),'SOPHIA LAURA - 4 ANOS (EMILLY VICKY).zip');
+});
+
 test('V120 admin ZIP includes modular questions and authorized originals, not the empty V2 briefing',async t=>{
  const {db,order}=await paid(t);
  await saveV3ModuleDraft(db,order.publicToken,'shared',{revision:0,data:{theme_or_style:'Jardim V120',joint_celebration:'no',age:4}});
@@ -1073,7 +1092,13 @@ test('V120 admin ZIP includes modular questions and authorized originals, not th
  db.sqlite.prepare("INSERT INTO v3_service_uploads(order_id,family,field_key,original_filename,mime_type,size_bytes,r2_key) VALUES(?,'convite','outfit_photos','roupa.jpg','image/jpeg',4,'test-not-authorized')").run(order.orderId);
  const requested=[];const response=await downloadV2OrderFolder({DB:db,FILES:{get:async key=>{requested.push(key);return {body:new Response(new Uint8Array([255,216,255,217])).body};}}},order.orderCode||'LIBRI-9000');
  assert.equal(response.status,200);assert.match(response.headers.get('content-type'),/application\/zip/);
- const bytes=new Uint8Array(await response.arrayBuffer()),raw=new TextDecoder().decode(bytes);assert.match(raw,/Jardim V120/);assert.match(raw,/Musica V120/);assert.match(raw,/FOTOS\/aniversariante_01\.jpg/);assert.match(raw,/IDENTIDADE_VISUAL\/briefing_identidade.txt/);assert.deepEqual(requested,['test-authorized']);assert.ok(!raw.includes(order.publicToken));
+ assert.match(response.headers.get('content-disposition'),/ - 4 ANOS \(JARDIM V120\)\.zip/);
+ const bytes=new Uint8Array(await response.arrayBuffer()),raw=new TextDecoder().decode(bytes);
+ const starter=zipTextEntry(bytes,'00_INICIO_DE_NOVO_PROJETO.txt'),summary=zipTextEntry(bytes,'DADOS_DO_CONVITE/resumo_pedido.txt');
+ assert.match(starter,/SERVIÇOS CONTRATADOS/);assert.match(starter,/BRIEFING \/ PEDIDO:[\s\S]*Jardim V120[\s\S]*Musica V120/);
+ assert.doesNotMatch(starter,/^Cliente:|^WhatsApp:|^Total original:/m);assert.match(summary,/^Cliente:/m);
+ assert.equal((starter.match(/Jardim V120/g)||[]).length,1);
+ assert.match(raw,/00_INICIO_DE_NOVO_PROJETO\.txt/);assert.match(raw,/Mapa de Fontes V29/);assert.match(raw,/Correções Ativas V2\.9 CUMULATIVA/);assert.match(raw,/BRIEFING \/ PEDIDO:[\s\S]*Jardim V120[\s\S]*Musica V120/);assert.match(raw,/Jardim V120/);assert.match(raw,/Musica V120/);assert.match(raw,/FOTOS\/aniversariante_01\.jpg/);assert.match(raw,/IDENTIDADE_VISUAL\/briefing_identidade.txt/);assert.deepEqual(requested,['test-authorized']);assert.ok(!raw.includes(order.publicToken));
 });
 
 import {startV3ServiceFromBriefing} from '../src/lib/v3-service-agenda.js';

@@ -19,7 +19,6 @@ const fail=(message,status=422)=>{const e=new Error(message);e.status=status;thr
 const obj=v=>v&&typeof v==='object'&&!Array.isArray(v);
 const parse=v=>JSON.parse(v||'{}');
 const field=(key,label,type='text',options={})=>({key,label,type,...options});
-const section=(id,title,fields)=>({id,title,fields});
 import {pendingPaidCapacityReview} from './v2-capacity-review.js';
 const filled=v=>Array.isArray(v)?v.length>0:v!==null&&v!==undefined&&String(v).trim()!=='';
 export async function contextV3Briefing(db,token){

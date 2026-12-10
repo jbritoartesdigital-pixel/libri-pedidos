@@ -177,9 +177,6 @@ function selection(overrides = {}) {
     ...overrides
   };
 }
-function moneyBase() {
-  return Number(quote?.productCents || 0) + Number(quote?.addonsCents || 0);
-}
 function comboEligible(combo, addonCodes, productCode) {
   const groups = new Set(addonCodes.map(groupCode).filter(Boolean));
   return (combo.items || []).filter(item => item.required !== false).every(item =>
@@ -488,7 +485,6 @@ function renderFormats(){
  loadFormatThumbnails(state.eventType);
 }
 let customScenes=false;
-function durationVisual(n){return '<span class="v3-duration-visual" aria-hidden="true">'+Array.from({length:n},(_,i)=>'<i style="--scene-index:'+i+'"></i>').join('')+'</span>';}
 function renderScenes() {
  const product=currentProduct();
  if(!product||product.pricingMode!=='scene_count'){state.step='extras';render();return;}
@@ -574,9 +570,6 @@ function openOfferModal(){
   const html=offerHtml();if(!html||!modalRoot.hidden)return;
   modalRoot.innerHTML=html;modalRoot.hidden=false;
   modalRoot.querySelector('[role="dialog"]')?.focus({preventScroll:true});
-}
-function cartDateHtml(){
-  return ''; // A data é informada uma única vez, na contratação.
 }
 let cartExtrasCatalog=Object.create(null);
 const EXTRA_INTENTS={
@@ -728,7 +721,7 @@ async function changeCartAddon(index,group,code){
  catch(e){if(!onShopAddons()){cartError=e.message;renderCart();}}
  finally{cartAddonBusy=false;root.querySelectorAll('[data-cart-addon-index]').forEach(el=>el.disabled=false);}
 }
-let shopCartOffer=null,shopSuggestionBatch=null;
+let shopSuggestionBatch=null;
 function reviewShopUpsell(){state.shopUpsellReviewed=true;save();}
 function shopUpsellCombo(item){
  const variant=getProduct(item.productCode)?.variants.find(v=>v.code===item.variantCode);
@@ -754,43 +747,6 @@ async function showCartSuggestions(){
  if(state.cartItems!==original||state.eventType!==event||state.step!=='cart')return false;
  if(!selected){reviewShopUpsell();return false;}
  shopSuggestionBatch={...selected,original,before,event};trackStoreStage('adicionais');renderShopUpsell(shopSuggestionBatch);return true;
-}
-const shopOffersSeen=new Set();
-async function offerCartUpsell(item){
- const index=state.cartItems.findIndex(x=>x.productCode===item.productCode);
- if(index<0||!cartQuote||!quote||liveQuoteKey!==quoteKey()||!modalRoot.hidden)return;
- const key=JSON.stringify([state.eventType,item.productCode,item.variantCode]);
- if(shopOffersSeen.has(key))return;
- const previousFinished=state.offerFinished,original=state.cartItems;
- try{
-  // Reuse the original compatibility, combo and upgrade recommendations.
-  state.offerFinished=false;
-  const suggestion=await determineOffer();
-  if(!suggestion||state.cartItems!==original||state.step!=='cart'||!modalRoot.hidden)return;
-  let replacement={...item,comboCode:''};
-  if(suggestion.kind==='upgrade')replacement={...replacement,productCode:suggestion.productCode,variantCode:suggestion.variantCode};
-  else if(suggestion.kind==='addon'){
-   const addon=getAddon(suggestion.addonCode);if(!addon)return;
-   replacement.addonCodes=(item.addonCodes||[]).filter(c=>groupCode(c)!==addon.group&&(addon.group!=='moments'||groupCode(c)!=='filter')).concat(addon.code);
-  }else return;
-  const proposed=original.map((x,i)=>i===index?replacement:x);
-  const result=await request('/api/v3/cart/quote',{eventType:state.eventType,eventSubtype:state.eventSubtype,paymentMethod:'pix',items:proposed});
-  if(state.cartItems!==original||state.step!=='cart'||!modalRoot.hidden)return;
-  const delta=result.quote.totalCents-cartQuote.totalCents;
-  shopOffersSeen.add(key);shopCartOffer={original,proposed};
-  modalRoot.innerHTML='<div class="v3-modal-card v3-offer-card shop-upsell" role="dialog" aria-modal="true" aria-labelledby="shop-upsell-title" tabindex="-1"><span class="v3-eyebrow">Uma sugestão para seu convite</span><h2 id="shop-upsell-title">'+clean(suggestion.title)+'</h2><p>'+clean(suggestion.description)+'</p><div class="v3-offer-price">'+(delta>0?'Por mais '+money(delta):delta<0?'Economize '+money(-delta):'Sem acréscimo')+'</div><p>Novo total no Pix: <strong>'+money(result.quote.totalCents)+'</strong></p><div class="v3-action-row"><button type="button" class="v3-btn v3-btn-text" data-action="close-modal">Agora não</button><button type="button" class="v3-btn v3-btn-primary" data-action="shop-accept-upsell">'+(suggestion.kind==='upgrade'?'Quero melhorar meu convite':'Quero adicionar')+'</button></div></div>';
-  modalRoot.hidden=false;modalRoot.querySelector('[role="dialog"]')?.focus({preventScroll:true});
- }catch{/* A recommendation must never block the original purchase. */}
- finally{state.offerFinished=previousFinished;}
-}
-async function acceptShopUpsell(){
- const proposal=shopCartOffer;if(!proposal||proposal.original!==state.cartItems||state.step!=='cart')return;
- const button=modalRoot.querySelector('[data-action="shop-accept-upsell"]');if(button)button.disabled=true;
- try{
-  const result=await request('/api/v3/cart/quote',{eventType:state.eventType,eventSubtype:state.eventSubtype,paymentMethod:'pix',items:proposal.proposed});
-  if(shopCartOffer!==proposal||proposal.original!==state.cartItems||state.step!=='cart')return;
-  state.cartItems=proposal.proposed;cartQuote=result.quote;cartError='';save();modalClose();renderCart();
- }catch(e){if(shopCartOffer===proposal){if(button)button.disabled=false;const p=document.createElement('p');p.setAttribute('role','alert');p.textContent=e.message||'Não foi possível aplicar a sugestão.';modalRoot.querySelector('.shop-upsell')?.prepend(p);}}
 }
 function renderCart() {
   trackStoreStage('carrinho');
@@ -925,15 +881,6 @@ function shopConfig(){
  const options=variants.length>1?'<section class="shop-detail-section"><h2>Quantidade de cenas</h2><p>Cada cena é uma parte animada da história do convite. Mais cenas permitem incluir mais momentos, cenários e detalhes.</p><label class="shop-variant-label" for="shop-variant">Cenas e valor</label><select class="shop-select" id="shop-variant"><option value="">Selecione uma opção</option>'+variants.map(v=>'<option value="'+clean(v.code)+'" '+(v.code===state.variantCode?'selected':'')+'>'+clean(v.sceneCount?v.sceneCount+(Number(v.sceneCount)===1?' cena':' cenas'):v.name)+' · '+money(v.priceCents)+(sceneRecommendation(v.sceneCount)?' · '+clean(sceneRecommendation(v.sceneCount)):'')+'</option>').join('')+'</select><p>A abertura já está incluída. Para uma história curtinha, sugerimos 3 cenas; para uma mais completa, 6.</p></section>':'';
  return options;
 }
-function shopPreviewItems(){
- if(shopView!=='detail')return [];
- const item=shopItems().find(x=>x.code===shopCode);if(!item?.available)return [];
- let next;if(shopFamily==='invitation'){if(!currentVariant())return [];next={productCode:state.productCode,variantCode:state.variantCode,addonCodes:[...state.addonCodes]};}
- else if(shopFamily==='identity')next={productCode:'atelie_'+item.code,variantCode:item.source.variantCode,addonCodes:[]};else next={productCode:item.source.productCode,variantCode:item.source.variantCode,addonCodes:[]};
- if(!next.variantCode)return [];
- const old=state.cartItems.find(x=>x.productCode===next.productCode&&x.variantCode===next.variantCode);if(old?.extras?.length)next.extras=old.extras;
- return state.cartItems.filter(x=>cartFamily(x.productCode)!==cartFamily(next.productCode)).concat(next);
-}
 function shopDeliveryModels(event){event=shopEventBase(event);const models=[];for(const p of catalog?.products||[]){if(!PRODUCTS[p.code]||!commercialEventAllowed(p.code,event))continue;for(const v of p.variants)models.push({label:PRODUCTS[p.code].title+(v.sceneCount?' · '+v.sceneCount+' cenas':'')+' · '+money(v.priceCents),item:{productCode:p.code,variantCode:v.code,addonCodes:[]}});}for(const p of ateliePackages.filter(x=>x.purchaseAvailable&&x.variantCode))models.push({label:'Identidade Visual · '+p.name+' · '+money(p.priceCents),item:{productCode:'atelie_'+p.code,variantCode:p.variantCode,addonCodes:[]}});for(const p of retrosPackages.filter(x=>x.previewAvailable&&x.variantCode))models.push({label:'Retrospectiva · '+p.name+' · '+money(p.previewPriceCents),item:{productCode:p.productCode,variantCode:p.variantCode,addonCodes:[]}});return models;}
 function mountShopDelivery(context,items){bindShopDelivery(root,{date:cartEventDate,eventType:context==='home'?'':state.eventType,items,request,context,modelsForEvent:shopDeliveryModels,eventBase:shopEventBase,homeSelection:homeDeliverySelection,onHomeSelection:value=>{homeDeliverySelection=value;},onDate:date=>{cartEventDate=date;save();}});}
 // Browser history stores only catalogue selection identifiers, no customer or payment data.
@@ -1026,7 +973,10 @@ function renderShop(){
  if(shopView==='home')html=shopHome(servicePrice,(storefrontSettings.featured??['cinematic_video','cinematic_interactive']).flatMap(code=>{const p=getProduct(code);if(!p?.variants.length)return [];const prices=p.variants.map(v=>Number(v.priceCents));return [{code,name:PRODUCTS[code].title,description:formatShort[code],price:prices.length>1?startingPrice(prices):money(prices[0])}];}),storefrontSettings,shopDeliveryHtml(cartEventDate,'home',SHOP_EVENTS),visibleShopPortfolio('',true));
  else if(shopView==='browse')html=shopBrowse(SHOP_EVENTS,shopBrowseFilter,shopFormatOrder.slice().sort(shopPriceOrder).flatMap(code=>{const p=getProduct(code);const event=shopBrowseFilter||SHOP_EVENTS.find(([key])=>shopEventAllowed(code,key))?.[0];if(!p?.variants.length||!event||!shopEventAllowed(code,event))return [];const prices=p.variants.map(v=>Number(v.priceCents));return [{code,event,name:PRODUCTS[code].title,description:formatShort[code],price:prices.length>1?startingPrice(prices):money(prices[0])}];}),visibleShopPortfolio(shopBrowseFilter));
  else if(shopView==='events')html=shopEvents(shopFamily,shopEntry?SHOP_EVENTS.filter(x=>shopEventAllowed(shopEntry,x[0])):SHOP_EVENTS);
- else if(shopView==='subtype')html=shopHeading(labelForEvent(),'Qual é a celebração?')+'<div class="shop-options">'+(EVENT_SUBTYPES[state.eventType]||[]).map(x=>'<button class="shop-option" data-action="shop-subtype" data-value="'+clean(x[0])+'">'+clean(x[1])+' <span>›</span></button>').join('')+'</div>';
+ else if(shopView==='subtype'){
+ const choices=state.eventType==='other'?[...(!shopEntry||shopEventAllowed(shopEntry,'birthday_adult')?[['birthday_adult','Aniversário adulto']]:[]),...(!shopEntry||shopEventAllowed(shopEntry,'celebration')?EVENT_SUBTYPES.celebration.map(([value,label])=>['celebration:'+value,label]):[]),...EVENT_SUBTYPES.other]:EVENT_SUBTYPES[state.eventType]||[];
+ html=shopHeading(labelForEvent(),'Qual é a celebração?')+'<div class="shop-options">'+choices.map(x=>'<button class="shop-option" data-action="shop-subtype" data-value="'+clean(x[0])+'">'+clean(x[1])+' <span>›</span></button>').join('')+'</div>';
+ }
  else if(shopView==='catalog')html=shopCatalogue(shopFamily,activeShopEvent(),shopItems())+(shopFamily==='invitation'?visibleShopPortfolio(activeShopEvent()):'');
  else if(shopView==='detail'){
  const item=shopItems().find(x=>x.code===shopCode);if(!item){shopView='catalog';renderShop();return;}
@@ -1119,15 +1069,18 @@ async function handleShopAction(action,value){
  if(action==='shop-feature'){shopReturnView=shopView==='browse'?'browse':'catalog';if(!PRODUCTS[value]||!getProduct(value)?.variants.length)return true;shopFamily='invitation';shopEntry=value;if(shopView==='browse'&&shopBrowseFilter&&shopEventAllowed(value,shopBrowseFilter)){await shopChooseCategory(shopBrowseFilter);return true;}if(shopView!=='browse'&&state.eventType&&shopEventAllowed(value,activeShopEvent())){shopEntry='';await openShopDetail(value);}else shopNavigate('events');return true;}
  if(action==='shop-family'){shopReturnView='catalog';if(value==='invitation'){restoreCartCelebration();shopFamily='invitation';shopEntry='';state.entryProductCode='';state.entryViewExamples=false;shopBrowseFilter='';shopNavigate('events');return true;}if(!['identity','retrospective'].includes(value))return true;shopFamily=value;shopEntry='';if(state.eventType)shopNavigate('catalog');else shopNavigate('events');return true;}
  if(action==='shop-events'){shopNavigate('events');return true;}
- if(action==='shop-event'){if(shopEventDef(value)&&(!shopEntry||shopEventAllowed(shopEntry,value)))await shopChooseCategory(value);return true;}
- if(action==='shop-subtype'){if((EVENT_SUBTYPES[state.eventType]||[]).some(x=>x[0]===value))await shopEventChosen(state.eventType,value);return true;}
+ if(action==='shop-event'){if(value==='other'&&(!shopEntry||shopEventAllowed(shopEntry,value)))await shopEventChosen('other','','other');else if(shopEventDef(value)&&(!shopEntry||shopEventAllowed(shopEntry,value)))await shopChooseCategory(value);return true;}
+ if(action==='shop-subtype'){
+ if(value==='birthday_adult'&&state.eventType==='other'&&(!shopEntry||shopEventAllowed(shopEntry,value)))await shopChooseCategory(value);
+ else if(state.eventType==='other'&&value.startsWith('celebration:')&&(!shopEntry||shopEventAllowed(shopEntry,'celebration'))&&EVENT_SUBTYPES.celebration.some(x=>x[0]===value.slice(12)))await shopEventChosen('celebration',value.slice(12),'celebration');
+ else if((EVENT_SUBTYPES[state.eventType]||[]).some(x=>x[0]===value))await shopEventChosen(state.eventType,value);return true;
+ }
  if(action==='shop-catalog'){shopNavigate(shopReturnView);return true;}
  if(action==='shop-detail'){shopReturnView='catalog';await openShopDetail(value);return true;}
  if(action==='shop-addon'){if(!currentVariant()||!availableGroups().some(g=>g[0]===value))return true;const options=catalog.addons.filter(a=>a.group===value);if(options.length===1)await advanceGuided(value,hasGroup(value)?null:options[0].code);else openAddonGroup(value,true);return true;}
  if(action==='shop-addons-back'){if(!cartAddonBusy){cartError='';if(shopHistoryEntries.get(shopHistoryCurrent)?.prior!=null)shopBack();else renderCart();}return true;}
  if(action==='shop-extra-qty'){const inAddons=onShopAddons();const [idx,code,delta]=String(value).split('|'),index=Number(idx),item=state.cartItems[index],extra=(cartExtrasCatalog[item?.productCode]||[]).find(x=>x.code===code);if(!extra||cartAddonBusy&&!inAddons)return true;const selection=new Map((item.extras||[]).map(x=>[x.code,x.quantity]));const quantity=Math.max(0,Math.min(extra.maxQuantity,(selection.get(code)||0)+Number(delta)));if(quantity)selection.set(code,quantity);else selection.delete(code);const original=state.cartItems,proposed=original.map((x,i)=>i===index?{...x,extras:[...selection].map(([code,quantity])=>({code,quantity}))}:x);if(inAddons){queueAddonQuote(proposed);return true;}cartAddonBusy=true;try{const result=await request('/api/v3/cart/quote',{eventType:state.eventType,eventSubtype:state.eventSubtype,paymentMethod:'pix',items:proposed});if(state.cartItems===original&&state.step==='cart'&&inAddons===onShopAddons()){const scroll=window.scrollY;rememberCartDetails();state.cartItems=proposed;cartQuote=result.quote;cartError='';save();if(inAddons)renderShopAddons();else renderCart();window.scrollTo({top:scroll,behavior:'instant'});}}catch(e){if(inAddons&&onShopAddons()){cartError=e.message;renderShopAddons();}else if(!inAddons)message(e.message);}finally{cartAddonBusy=false;}return true;}
  if(action==='shop-remove-cart-addon'){const [index,code]=String(value).split('|'),item=state.cartItems[Number(index)];if(item?.addonCodes?.includes(code))await changeCartAddon(Number(index),groupCode(code),'');return true;}
-  if(action==='shop-accept-upsell'){await acceptShopUpsell();return true;}
  if(action==='shop-add'){
   const item=shopItems().find(x=>x.code===shopCode);if(!item?.available)return true;
   let selectionItem;if(shopFamily==='invitation'){if(SCENE_PRODUCTS.has(state.productCode)&&(!currentVariant()||!quote||liveQuoteKey!==quoteKey())){openShopScenePicker();return true;}if(!currentVariant())return true;if(!quote||liveQuoteKey!==quoteKey())await refreshQuote();if(!quote||liveQuoteKey!==quoteKey())return true;selectionItem={productCode:state.productCode,variantCode:state.variantCode,addonCodes:[...state.addonCodes],comboCode:quote.combo?.code||''};}
@@ -1181,7 +1134,7 @@ function confirmShopChange({title,description,total='',accept='Confirmar',cancel
 }
 function modalClose() {
   if(shopConfirmPending){const finish=shopConfirmPending;finish(false);}
-  shopCartOffer=null;shopSuggestionBatch=null;
+  shopSuggestionBatch=null;
   pendingAdd=false;
   if(modalRoot.querySelector('.v3-offer-card')&&offer&&!state.offerFinished){
     state.dismissed.push(offer.id);state.offerFinished=true;offer=null;save();

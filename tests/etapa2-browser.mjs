@@ -276,8 +276,8 @@ async function capture(browser,ref,label) {
     if (isOrganizedAdmin) {
       await page.locator('#findAdminFeature').click();
       await page.locator('#featureFinderQuery').fill('cupom');
-      assert.equal(await page.locator('[data-feature-index]').count(),1,
-        'Localizador precisa mostrar exatamente a função Cupons');
+      assert.deepEqual(await page.locator('[data-feature-index] strong').allTextContents(),['Cupons','Indicações'],
+        'Localizador deve mostrar Cupons e Indicações (cupom automático), sem resultados irrelevantes');
       await page.getByRole('button',{name:'Fechar busca de funções'}).click();
       await page.locator('#adminMoreMenu summary').click();
       assert.equal(await page.getByRole('button',{name:'Ver diagnóstico técnico'}).isVisible(),true,
@@ -739,50 +739,38 @@ async function checkAdminOrderDetailAndroid(browser) {
     await page.locator('#advOrderQuery').fill('Cliente Fictícia');
     await page.locator('[data-searched-order="LIBRI-100001"]').click();
     await page.locator('#orderSummary').waitFor();
-    assert.equal(await page.locator('.order-section-nav [data-order-jump]').count(),6,
-      'Todas as categorias atuais do pedido precisam aparecer');
+    assert.equal(await page.locator('.order-section-nav [data-order-jump]').count(),4,
+      'Ficha reorganizada em quatro categorias');
     const labels=await page.locator('.order-section-nav-links button').allTextContents();
-    assert.deepEqual(labels,['Resumo','Dados e fotos','Pagamentos',
-      'Contrato','Histórico','Outras ações']);
-    assert.equal(await page.locator('#toggleOrderPixReceipt').isVisible(),true,
-      'Registrar Pix deve continuar visível quando o pedido permite');
+    assert.deepEqual(labels,['Resumo','Briefing','Financeiro','Histórico']);
     assert.equal(await page.locator('#editAdminOrder').isVisible(),true);
     assert.equal(await page.locator('#orderPixReceiptPanel').isVisible(),false);
     assert.equal(await page.locator('#orderPreviewDetails').count(),0);
     assert.equal(await page.locator('#toggleOrderPreview').count(),0);
     assert.equal(await page.locator('#publishPreview').count(),0);
     assert.equal(await page.locator('.order-main-actions .btn').count(),3);
-    assert.equal(await page.locator('.order-support-actions .btn').count(),2);
-    const actionGeometry=await page.evaluate(()=>{
-      const ids=['toggleOrderBriefing','editAdminOrder'];
-      const brief=document.getElementById(ids[0]).getBoundingClientRect();
-      const start=document.querySelector('[data-order-action="start_production"]').getBoundingClientRect();
-      const finalize=document.querySelector('[data-order-action="finalize"]').getBoundingClientRect();
-      const edit=document.getElementById(ids[1]).getBoundingClientRect();
-      const whatsapp=document.querySelector('.order-support-actions a').getBoundingClientRect();
-      return {brief:{x:brief.x,y:brief.y,w:brief.width,h:brief.height},
-        start:{x:start.x,y:start.y,w:start.width,h:start.height},
-        finalize:{x:finalize.x,y:finalize.y,w:finalize.width},
-        edit:{x:edit.x,y:edit.y,w:edit.width,h:edit.height},
-        whatsapp:{x:whatsapp.x,y:whatsapp.y,w:whatsapp.width,h:whatsapp.height}};
-    });
-    assert.ok(Math.abs(actionGeometry.brief.y-actionGeometry.start.y)<2);
-    assert.ok(Math.abs(actionGeometry.brief.w-actionGeometry.start.w)<2);
-    assert.ok(actionGeometry.finalize.y>actionGeometry.start.y);
-    assert.ok(actionGeometry.finalize.w>actionGeometry.start.w*1.9);
-    assert.ok(Math.abs(actionGeometry.edit.y-actionGeometry.whatsapp.y)<2);
-    assert.ok(Math.abs(actionGeometry.edit.w-actionGeometry.whatsapp.w)<2);
+    assert.equal(await page.locator('.order-support-actions .btn').count(),3);
+    assert.equal(await page.locator('.order-support-actions a[download]').isVisible(),true,'ZIP continua acessível');
+    const actionGeometry=await page.locator('.order-main-actions .btn').evaluateAll(elements=>elements.map(el=>{
+      const r=el.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height};
+    }));
+    assert.ok(actionGeometry.every(r=>r.h>=44&&r.w>0),'Ações com tamanho adequado ao toque');
+    assert.ok(actionGeometry[1].y>actionGeometry[0].y&&actionGeometry[2].y>actionGeometry[1].y,'Ações empilhadas no celular');
     await page.locator('[data-order-jump="payment"]').click();
     assert.equal(await page.locator('#orderPaymentDetails').getAttribute('open'),'',
-      'Ir para pagamento abre o painel');
+      'Ir para financeiro abre o painel');
+    assert.equal(await page.locator('#toggleOrderPixReceipt').isVisible(),true,
+      'Registrar Pix permanece acessível na aba Financeiro');
     await page.locator('[data-order-jump="briefing"]').click();
     assert.equal(await page.locator('#orderBriefingPanel').isVisible(),true);
-    await page.locator('[data-order-jump="contract"]').click();
-    assert.equal(await page.locator('#orderContractDetails').getAttribute('open'),'');
     await page.locator('[data-order-jump="history"]').click();
     assert.equal(await page.locator('#orderHistoryDetails').getAttribute('open'),'');
-    await page.locator('[data-order-jump="actions"]').click();
-    assert.equal(await page.locator('#orderMoreActions').getAttribute('open'),'');
+    for(const id of ['orderContractDetails','orderMoreActions']){
+      const panel=page.locator('#'+id);
+      assert.equal(await panel.isVisible(),true,'Painel acessível no Histórico: '+id);
+      if(await panel.getAttribute('open')===null)await panel.locator('summary').click();
+      assert.equal(await panel.getAttribute('open'),'');
+    }
     for(const width of [320,390,412]){
       await page.setViewportSize({width,height:844});
       const overflow=await page.evaluate(()=>document.documentElement.scrollWidth);
@@ -793,7 +781,7 @@ async function checkAdminOrderDetailAndroid(browser) {
     await page.screenshot({path:join(out,snap),fullPage:false,animations:'disabled'});
     audit.screens.push(snap);
     assert.deepEqual(errors,[],'Modal do pedido não deve gerar erro JavaScript');
-    audit.tests.push('Android: detalhe do pedido com 6 atalhos, botões alinhados, Pix e edição preservados');
+    audit.tests.push('Android: ficha com quatro abas, ações acessíveis, ZIP, Pix, contrato e edição preservados');
   } finally {
     await ctx.close();
     await new Promise(resolve=>inst.server.close(resolve));

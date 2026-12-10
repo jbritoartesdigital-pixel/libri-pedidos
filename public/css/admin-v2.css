@@ -1935,7 +1935,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var
 .central-quick-item:hover{border-color:var(--rose);background:var(--surface-soft)}
 .central-quick-item small{font-size:12px;font-weight:650;color:var(--muted)}
 .central-quick-item strong{font-size:29px;line-height:1.1;font-variant-numeric:tabular-nums;color:var(--rose-dark)}
-.central-quick-item span{font-size:11px;color:var(--muted)}
+
 .central-quick-item[href="#central-new"]{border-top:3px solid var(--rose)}
 #central-new,#central-payments,#central-ongoing,#central-deadlines{scroll-margin-top:18px}
 .central-service-counts{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:12px}

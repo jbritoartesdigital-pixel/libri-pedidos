@@ -17,3 +17,6 @@ export const shopForestReel=Object.freeze({title:'Uma aventura no Bosque dos Cem
 export const shopPublicDemos=Object.freeze([...demos,shopForestReel]);
 export const shopVideoOnly=Object.freeze({title:'Safari · História em vídeo',format:'cinematic_video',event:'birthday',url:'https://midia.libriconvites.com.br/modelo-safari/abertura.mp4?v=1',video:'https://midia.libriconvites.com.br/modelo-safari/abertura.mp4?v=1',preview:origin+'/modelo-safari/imagens/final.png',type:'demo'});
 export const shopDemos=(event,format)=>(format==='cinematic_video'&&event==='birthday'?[shopVideoOnly,shopForestReel]:demos.filter(x=>x.event===event&&x.format===format));
+
+// Full interactive demos only: a reel or a short opening clip is not a complete invitation.
+export const shopFullDemo=(event,format)=>{const matches=demos.filter(x=>x.format===format&&x.type==='demo'&&x.url.startsWith(origin+'/')&&x.url.endsWith('/'));return matches.find(x=>x.event===event)||matches[0]||null;};

@@ -70,7 +70,7 @@ export function mountV3Checkout(root,{items,eventType,eventSubtype='',eventDate=
     if(busy||attempt)return;
     readForm();const hadUrgency=!!urgentQuote;busy=true;error='';render();
     try{
-      const selection={...cart,paymentMethod:form.paymentMethod,couponCode:form.couponCode,...blackSelection()};
+      const selection={...cart,paymentMethod:form.paymentMethod,couponCode:form.couponCode,...(simulationMode?{simulationPreview:true}:{}),...blackSelection()};
       const [p,t]=await Promise.all([request('/api/v3/cart/quote',selection),request('/api/v3/cart/terms',selection)]);
       quote=p.quote;
       const next=t.terms;

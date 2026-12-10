@@ -61,10 +61,11 @@ jobs:
           smoke = not full and (manual or (env['DRAFT']!='true' and any(not visual(p) for p in all_changed)))
           browser = full or smoke
           functional = browser or any(not visual(p) for p in changed)
+          identical = not manual and subprocess.run(['git','diff','--quiet',env['HEAD'],'HEAD'],capture_output=True).returncode==0
           covers = browser or manual or any(p.startswith('assets/store-covers/') or p=='scripts/prepare-store-covers.py' for p in changed)
           gallery = browser or manual or any(p.startswith('assets/store-gallery/') or p in ('scripts/prepare-store-gallery.py','public/js/client-v3-shop-muse.js') for p in changed)
           with open(env['GITHUB_OUTPUT'],'a') as f:
-              for key,val in [('full',full),('browser',browser),('functional',functional),('covers',covers),('gallery',gallery)]:
+              for key,val in [('full',full),('browser',browser),('functional',functional),('covers',covers),('gallery',gallery),('identical',identical)]:
                   f.write(f'{key}={str(val).lower()}\n')
           with open(env['GITHUB_STEP_SUMMARY'],'a') as f:
               f.write('## Escopo da validação\n\n'+('Auditoria completa' if full else 'Navegação essencial' if smoke else 'Verificação incremental (sem Chromium integral)')+'\n\nAs proteções de publicação permanecem obrigatórias.\n')
@@ -118,6 +119,11 @@ jobs:
           else
             LIBRI_PLAYWRIGHT_MODULE="$RUNNER_TEMP/libri-browser/node_modules/playwright/index.mjs" node tests/browser/v3-store.mjs
           fi
+      - name: Atestar árvore idêntica ao HEAD do PR
+        if: steps.scope.outputs.browser == 'true' && steps.scope.outputs.identical == 'true'
+        env:
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: git diff --exit-code "$PR_HEAD" HEAD
       - name: Capturas de navegador do teste
         if: always() && steps.scope.outputs.browser == 'true'
         uses: actions/upload-artifact@v4

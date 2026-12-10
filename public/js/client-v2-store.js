@@ -5447,7 +5447,7 @@ export async function startManualOrder(
         ` : ''}
 
         ${addonOffer.editable && addonOffer.available.length && !order.alreadyPaid && !paymentPending ? `
-          <button class="btn btn-secondary private-addons-launch" id="manualOpenAddons" type="button" aria-haspopup="dialog">Personalize com adicionais <span>Ver opções ›</span></button><dialog class="private-addon-dialog legacy-addon-dialog" id="manualAddonOffer" aria-label="Adicionais opcionais">
+          <section class="card section-block legacy-inline-addons" id="manualAddonOffer" aria-label="Adicionais opcionais">
             <div class="section-title">
               <h2>Adicionais opcionais</h2>
             </div>
@@ -5459,8 +5459,8 @@ export async function startManualOrder(
             <div class="manual-addon-groups">
               ${compactManualAddonsHtml(addonOffer.available, selectedManualAddonCodes,
                 contractedAddonCodes, money, esc)}
-            </div><button type="button" id="manualCloseAddons" class="btn btn-primary">Concluir seleção</button>
-          </dialog>
+            </div>
+          </section>
         ` : ''}
 
         ${
@@ -5557,8 +5557,6 @@ export async function startManualOrder(
       }
     };
     updateManualSummary();
-    document.getElementById('manualOpenAddons')?.addEventListener('click',()=>document.getElementById('manualAddonOffer')?.showModal());
-    document.getElementById('manualCloseAddons')?.addEventListener('click',()=>document.getElementById('manualAddonOffer')?.close());
     const addonFeedback = document.getElementById('manualAddonQuoteFeedback');
     const paymentButton = document.getElementById('manualPay');
     const refreshManualQuote = async () => {
@@ -5721,7 +5719,10 @@ export async function startManualOrder(
       manualUpsellSeen=true;
       const u=manualUpsell,q=u.quote;
       const termsAccepted=!!document.getElementById('manualAcceptTerms')?.checked;
-      const close=modal(u.title,`<div class="manual-upsell-card"><span class="manual-upsell-kicker">UMA SUGESTÃO PARA SEU PEDIDO</span><p>${esc(u.description)}</p><div class="manual-upsell-delta"><small>Por apenas mais</small><strong>${money(q.increaseCents)}</strong></div><div class="manual-upsell-totals"><span>Novo total <b>${money(q.totalCents)}</b></span>${q.depositPercent===50?`<span>Entrada de 50% <b>${money(q.depositCents)}</b></span><span>Saldo posterior <b>${money(q.balanceCents)}</b></span>`:''}</div><p class="muted">Opcional. Seu pedido original continua disponível.</p><div class="action-row"><button type="button" class="btn btn-ghost" id="manualUpsellSkip">Agora não</button><button type="button" class="btn btn-primary" id="manualUpsellAccept">Quero adicionar</button></div></div>`);
+      const offeredAddon=addonOffer.available.find(a=>(u.addonCodes||[]).includes(a.code)&&!contractedAddonCodes.includes(a.code));
+      const artGroup=offeredAddon?.group;
+      const art=artGroup&&['confirmation','filter','save_the_date','reminder','moments','retrospectiva','moments_extra'].includes(artGroup)?'/images/store-covers/adicionais/'+artGroup+'.webp':(u.productCode==='cinematic_interactive'?'/images/store-covers/infantil/cinematic_interactive.webp':'/images/libri-colecao-convites.webp');
+      const close=modal(u.title,`<div class="manual-upsell-card private-upsell"><span class="manual-upsell-kicker">UMA SUGESTÃO PARA SEU PEDIDO</span><img class="private-addon-art" src="${esc(art)}" alt="" loading="eager"><p>${esc(u.description)}</p><div class="manual-upsell-delta"><small>Por apenas mais</small><strong>${money(q.increaseCents)}</strong></div><div class="manual-upsell-totals"><span>Novo total <b>${money(q.totalCents)}</b></span>${q.depositPercent===50?`<span>Entrada de 50% <b>${money(q.depositCents)}</b></span><span>Saldo posterior <b>${money(q.balanceCents)}</b></span>`:''}</div><p class="muted">Opcional. Seu pedido original continua disponível.</p><div class="action-row"><button type="button" class="btn btn-ghost" id="manualUpsellSkip">Agora não</button><button type="button" class="btn btn-primary" id="manualUpsellAccept">Quero adicionar</button></div></div>`);
       document.getElementById('manualUpsellSkip')?.addEventListener('click',()=>{close();continueAction();});
       document.getElementById('manualUpsellAccept')?.addEventListener('click',()=>{
         close();selectedManualAddonCodes=[...u.addonCodes];selectedManualProductCode=u.productCode;selectedManualVariantCode=u.variantCode;manualAddonQuote=q;render();const accept=document.getElementById('manualAcceptTerms');if(accept)accept.checked=termsAccepted;showToast('Sugestão adicionada. Confira o novo total e continue.');

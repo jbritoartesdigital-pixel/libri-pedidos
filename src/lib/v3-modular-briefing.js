@@ -78,7 +78,7 @@ export async function getV3ModularBriefing(db,token,context=null){
     retro.schema.materials.whatsappUrl=/^\d{10,15}$/.test(phone)?'https://wa.me/'+phone+'?text='+encodeURIComponent(text):null;
     retro.receipt=await db.prepare('SELECT photo_count AS photoCount,video_count AS videoCount,video_durations_json AS videoDurationsJson,raw_video_seconds AS rawVideoSeconds,received_at AS receivedAt,complete_at AS completeAt FROM v3_retro_material_receipts WHERE order_id=?').bind(order.id).first();
   }
-  const schemaContext={order:{event_type:order.event_type,honoree_display_name:order.honoree_display_name,event_date:order.event_date},services:services.map(s=>({family:s.family,product_code:s.product_code,origin_supplement_id:!!s.origin_supplement_id,snapshot:{product:{code:s.snapshot.product.code,name:s.snapshot.product.name},addons:(s.snapshot.addons||[]).map(a=>({code:a.code,name:a.name})),variant:{config:s.family==='identidade_visual'?{atelie:{contractedApplications:s.snapshot.variant?.config?.atelie?.contractedApplications||[],includedMascotPoses:s.snapshot.variant?.config?.atelie?.includedMascotPoses}}:s.family==='retrospectiva'?{retrospective:s.snapshot.variant?.config?.retrospective}:{}},v3Extras:(s.snapshot.v3Extras||[]).map(x=>({code:x.code,quantity:x.quantity})),blackLibri:s.snapshot.blackLibri?.gift?{gift:{name:s.snapshot.blackLibri.gift.name,config:{giftOnly:s.snapshot.blackLibri.gift.config?.giftOnly,blackLibriPrizeCode:s.snapshot.blackLibri.gift.config?.blackLibriPrizeCode}}}:null}}))};
+  const schemaContext={order:{event_type:order.event_type,honoree_display_name:order.honoree_display_name,event_date:order.event_date},services:services.map(s=>({family:s.family,product_code:s.product_code,origin_supplement_id:!!s.origin_supplement_id,snapshot:{honoreeCountContracted:s.snapshot.honoreeCountContracted,product:{code:s.snapshot.product.code,name:s.snapshot.product.name},addons:(s.snapshot.addons||[]).map(a=>({code:a.code,name:a.name})),variant:{config:s.family==='identidade_visual'?{atelie:{contractedApplications:s.snapshot.variant?.config?.atelie?.contractedApplications||[],includedMascotPoses:s.snapshot.variant?.config?.atelie?.includedMascotPoses}}:s.family==='retrospectiva'?{retrospective:s.snapshot.variant?.config?.retrospective}:{}},v3Extras:(s.snapshot.v3Extras||[]).map(x=>({code:x.code,quantity:x.quantity})),blackLibri:s.snapshot.blackLibri?.gift?{gift:{name:s.snapshot.blackLibri.gift.name,config:{giftOnly:s.snapshot.blackLibri.gift.config?.giftOnly,blackLibriPrizeCode:s.snapshot.blackLibri.gift.config?.blackLibriPrizeCode}}}:null}}))};
   const [supplements,financial]=await Promise.all([listV3Supplements(db,order.id),getV3SupplementTotals(db,order.id,order.total_cents)]);
   return {...base,modules,schemaContext,briefingWhatsappUrl,momentsUpgrades,supplements,financial,customerAccessLinks:await readV3AccessLinks(db,ctx)};
 }
@@ -130,6 +130,13 @@ export async function saveV3ModuleDraft(db,token,module,payload={}, {actor='cust
     for(const f of schema.sections.flatMap(s=>s.fields)){
       if(['info','upload'].includes(f.type))continue;
       if(Object.hasOwn(payload.data,f.key))data[f.key]=normalizeField(f,payload.data[f.key]);
+    }
+    if(module==='shared'){
+      const invite=ctx.services.find(s=>s.family==='convite'),n=invite?.snapshot?.honoreeCountContracted;
+      if(ctx.order.event_type==='birthday'&&Number.isInteger(n)&&n>0){
+        data.joint_celebration=n>1?'yes':'no';
+        if(n>1)data.joint_honorees=[ctx.order.honoree_display_name+' · '+(data.age||''),...Array.from({length:n-1},(_,i)=>[data['extra_honoree_name_'+(i+1)],data['extra_honoree_age_'+(i+1)]].filter(Boolean).join(' · '))].filter(Boolean).join('; ');
+      }
     }
     if(module==='convite'){
       if(data.pix_key_type==='phone'&&data.pix_key)data.pix_key=normalizePixPhoneKey(data.pix_key);

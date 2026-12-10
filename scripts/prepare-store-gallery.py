@@ -12,6 +12,7 @@ import subprocess
 import tempfile
 import shutil
 import re
+import hashlib
 
 root = pathlib.Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser(description=__doc__)
@@ -23,6 +24,28 @@ registry_text = (root / "public/js/client-v3-shop-muse.js").read_text()
 registry = json.loads(re.search(r"Object.freeze\((\[.*?\])\.map\(Object.freeze\)\)", registry_text, re.S).group(1))
 ids = [row["id"] for row in registry]
 assert len(ids) == len(set(ids)) == 21
+# Reassemble large reviewed clips transferred in byte-exact parts.
+# Verify full-file SHA-256 before ffmpeg sees the media.
+split_clips = {
+    "03-sophya-15-anos-borboletas-abertura": (2, "39d26a73f1c07166922d63d44db3e8fbbcd3f48fb8ab070c24ff317a2e9e3caf"),
+    "13-julia-15-anos-fundo-do-mar-abertura": (2, "4082fc9226a1afe1c1da1beab5f06ee0465da9d52494bf6bd887559db8bc0fcb"),
+    "14-alice-emilly-vicky-abertura": (3, "8a214aad0e3f4f1d39ce410768889ae3a84ad11d9ce2726bbb3384d2235d5478"),
+}
+for name, (count, digest) in split_clips.items():
+    path = source / (name + ".mp4")
+    parts = [source / (name + f".mp4.part-{i:02d}") for i in range(count)]
+    if path.is_file():
+        if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+            raise SystemExit(f"Reviewed clip checksum mismatch: {name}")
+        continue
+    if not any(part.exists() for part in parts):
+        continue
+    if not all(part.is_file() for part in parts):
+        raise SystemExit(f"Incomplete split reviewed clip: {name}")
+    data = b"".join(part.read_bytes() for part in parts)
+    if hashlib.sha256(data).hexdigest() != digest:
+        raise SystemExit(f"Reassembled clip checksum mismatch: {name}")
+    path.write_bytes(data)
 missing = [name for name in ids if not (source / (name + ".mp4")).is_file()]
 if missing:
     print("Missing reviewed clips: " + ", ".join(missing))

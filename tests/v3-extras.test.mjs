@@ -32,3 +32,21 @@ test('V3 cart extras affect totals and capacity without changing V2 checkout',as
   assert.equal((await response.json()).extras.length,10);
   assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS n FROM v2_payments').get().n,0);
 });
+
+test('birthday additional honorees use the approved per-person price and are reflected in the contracted briefing',async()=>{
+ const db=database(),extra={code:'invite_extra_honoree',quantity:2};
+ for(const [code,price] of [['interactive_essential',2000],['interactive_gif',2000],['interactive_animated',2000],['cinematic_video',4000],['cinematic_interactive',4000]]){
+  const list=listV3Extras('convite',code,'birthday');assert.equal(list[0].priceCents,price);
+  assert.equal(quoteV3Extras('convite',code,[extra],'birthday')[0].totalCents,price*2);
+  assert.deepEqual(listV3Extras('convite',code,'wedding'),[]);
+ }
+ const q=await quoteV3Cart(db,{items:[{productCode:'interactive_essential',variantCode:'interactive_essential_default',addonCodes:[],extras:[extra]}],eventType:'birthday',paymentMethod:'pix'},{includeSnapshots:true});
+ assert.equal(q.items[0].extrasCents,4000);assert.equal(q.items[0].commercialSnapshot.honoreeCountContracted,3);
+ const {buildV3ModuleSchema}=await import('../public/js/briefing-schema-v3.v119.js');
+ const order={event_type:'birthday'},services=[{family:'convite',product_code:'interactive_essential',snapshot:q.items[0].commercialSnapshot}];
+ const shared=buildV3ModuleSchema(order,services,'shared');const keys=shared.sections.flatMap(x=>x.fields.map(f=>f.key));
+ assert.ok(!keys.includes('joint_celebration'));assert.ok(keys.includes('extra_honoree_name_2'));assert.ok(!keys.includes('extra_honoree_name_3'));
+ const upload=buildV3ModuleSchema(order,services,'convite',{convite:{appearance_choice:'yes'}}).uploadRules;
+ assert.deepEqual(upload.filter(x=>x.min>0).map(x=>x.fieldKey),['person_photos','extra_honoree_face_1','extra_honoree_face_2']);
+ assert.throws(()=>quoteV3Extras('convite','interactive_essential',[extra],'wedding'),/incompatível/);
+});

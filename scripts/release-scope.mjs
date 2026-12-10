@@ -20,14 +20,17 @@ function ensureCommit(sha){
  try{git('cat-file','-e',sha+'^{commit}');return true;}catch{}
  try{git('fetch','--no-tags','origin',sha);git('cat-file','-e',sha+'^{commit}');return true;}catch{return false;}
 }
+function sameReleaseWorkflow(a,b){
+ const workflow=s=>git('show',s+':.github/workflows/publicar.yml').split('\n').filter(l=>!l.startsWith('# Release')).join('\n');
+ return workflow(a)===workflow(b);
+}
 function sameTestTree(a,b){
  try{
   const changed=diff(a,b);
   // A release marker comment does not change the tested application. No other
   // path, or substantive publication-workflow edit, can be ignored.
   if(changed.some(p=>p!=='.github/workflows/publicar.yml'))return false;
-  const workflow=s=>git('show',s+':.github/workflows/publicar.yml').split('\n').filter(l=>!l.startsWith('# Release')).join('\n');
-  return !changed.length||workflow(a)===workflow(b);
+  return !changed.length||sameReleaseWorkflow(a,b);
  }catch{return false;}
 }
 async function main(){
@@ -42,14 +45,15 @@ async function main(){
  try{
   const recent=(await api('actions/workflows/publicar.yml/runs?branch=main&status=completed&per_page=20')).workflow_runs||[];
   for(const r of recent){
-   if(String(r.id)===e.GITHUB_RUN_ID||!ensureCommit(r.head_sha))continue;
+   if(String(r.id)===e.GITHUB_RUN_ID)continue;
    const js=await jobs(r.id);
    if(!js.some(j=>j.steps?.some(s=>s.name==='Publicar Worker'&&s.conclusion==='success')))continue;
+   if(!ensureCommit(r.head_sha))break;
    // Never use an older ancestor when the latest actual deployment diverges.
    try{git('merge-base','--is-ancestor',r.head_sha,head);baseline=r.head_sha;}catch{}
    break;
   }
-  if(baseline)paths=diff(baseline,head);
+  if(baseline){paths=diff(baseline,head);if(paths.includes('.github/workflows/publicar.yml')&&sameReleaseWorkflow(baseline,head))paths=paths.filter(p=>p!=='.github/workflows/publicar.yml');}
  }catch(err){console.log('Histórico de publicação indisponível; modo conservador.');baseline='';paths=[];}
  let kind=baseline?classify(paths):'structural';
  if(e.FULL_AUDIT!=='true'&&e.PREFLIGHT!=='true'){
@@ -71,7 +75,7 @@ async function main(){
  if(manual&&e.APPLY_MIGRATIONS==='false')plan.migrations=false;
  if(e.PREFLIGHT==='true'){plan.migrations=false;plan.catalog=false;}
  const cleanup=e.GITHUB_EVENT_NAME==='push'&&e.COMMIT_MESSAGE?.includes('[limpeza-d1-flow-drive]');
- if(cleanup)plan.migrations=true;
+ if(cleanup&&e.PREFLIGHT!=='true')plan.migrations=true;
  const out={kind,baseline,verified,tests:!verified,migrations:plan.migrations,catalog:plan.catalog,cleanup:!!cleanup};
  for(const [k,v] of Object.entries(out))appendFileSync(e.GITHUB_OUTPUT,k+'='+v+'\n');
  appendFileSync(e.GITHUB_STEP_SUMMARY,'## Publicação inteligente\n\nEscopo: '+kind+'\n\nBase publicada: '+(baseline||'não comprovada')+'\n\nValidação reutilizada: '+(verified||'nenhuma; executar gates')+'\n\nMigrations autorizadas: '+plan.migrations+' · Sincronização de catálogo: '+plan.catalog+'\n');

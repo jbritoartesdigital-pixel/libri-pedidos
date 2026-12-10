@@ -8,6 +8,8 @@ async function request(path,body){
 }
 const main=await (await request('/pedido')).text();
 if(!main.includes('id="v3-app"'))throw Error('Loja principal ainda não é V3.');
+const filtered=await (await request('/pedido?catalogo=convites&ocasiao=wedding')).text();
+if(!filtered.includes('id="v3-app"'))throw Error('Catálogo direto não confirmou a loja V3.');
 const legacy=await (await request('/pedido?versao=2')).text();
 if(legacy.includes('id="v3-app"')||!legacy.includes('client-v2.js'))throw Error('Compatibilidade da loja anterior não confirmada.');
 const [atelie,retro]=await Promise.all([request('/api/v2/atelie/catalog').then(r=>r.json()),request('/api/v3/retrospectivas/catalog').then(r=>r.json())]);

@@ -58,7 +58,7 @@ jobs:
           # Unknown paths are deliberately treated as functional changes.
           # The production workflow retains all existing release gates.
           full = manual and env['MANUAL_FULL']=='true'
-          smoke = not full and (manual or (env['DRAFT']!='true' and any(not visual(p) for p in all_changed)))
+          smoke = not full and (manual or (env['DRAFT']!='true' and bool(all_changed)))
           browser = full or smoke
           functional = browser or any(not visual(p) for p in changed)
           identical = not manual and subprocess.run(['git','diff','--quiet',env['HEAD'],'HEAD'],capture_output=True).returncode==0

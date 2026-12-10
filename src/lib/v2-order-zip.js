@@ -1923,10 +1923,10 @@ function downloadNamePart(value, max=80) {
     .replace(/\s+/g, ' ').trim().replace(/^[. ]+|[. ]+$/g, '')
     .slice(0, max).trim().replace(/[. ]+$/g, '');
 }
-export function orderZipFilename(order, age) {
+export function orderZipFilename(order, age, theme) {
   const code=downloadNamePart(order.order_code,40)||'LIBRI';
   const honoree=downloadNamePart(order.honoree_display_name)||code;
-  const customer=downloadNamePart(order.customer_name);
+  const themeLabel=downloadNamePart(theme);
   const ageText=downloadNamePart(age,30);
   let ageLabel='';
   if(order.event_type==='birthday'&&ageText){
@@ -1938,7 +1938,7 @@ export function orderZipFilename(order, age) {
   }else if(order.event_type==='15_years'){
     ageLabel='15 ANOS';
   }
-  return honoree+(ageLabel?' - '+ageLabel:'')+(customer?' ('+customer+')':'')+'.zip';
+  return honoree+(ageLabel?' - '+ageLabel:'')+(themeLabel?' ('+themeLabel+')':'')+'.zip';
 }
 function orderZipDisposition(filename) {
   const ascii=filename.normalize('NFD').replace(/[\u0300-\u036f]/g,'')
@@ -1974,10 +1974,12 @@ export async function downloadV2OrderFolder(
   const modular=await env.DB.prepare('SELECT o.public_token FROM v2_orders o JOIN v3_order_checkout_snapshots s ON s.order_id=o.id WHERE o.id=?').bind(bundle.order.id).first();
   let entries;
   let age=bundle.briefing.data?.age;
+  let theme=bundle.briefing.data?.theme_or_style;
   if(modular){
     const ctx=await contextV3Briefing(env.DB,modular.public_token);
     if(!ctx||ctx.locked)return fail('Os dados privados estão indisponíveis para este pedido.',403);
     age=ctx.drafts.shared?.age;
+    theme=ctx.drafts.shared?.theme_or_style;
     entries=await buildV3ZipEntries(env.DB,bundle,ctx);
   }else entries=buildEntries(bundle);
 
@@ -2057,7 +2059,7 @@ export async function downloadV2OrderFolder(
           'application/zip',
 
         'content-disposition':
-          orderZipDisposition(orderZipFilename(bundle.order,age)),
+          orderZipDisposition(orderZipFilename(bundle.order,age,theme)),
 
         'cache-control':
           'private, no-store, max-age=0',

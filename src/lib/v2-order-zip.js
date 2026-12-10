@@ -1916,6 +1916,21 @@ function dataForZip(field,value){
  const label=v=>field.options?.find(o=>typeof o==='object'&&o.value===v)?.label??v;
  return Array.isArray(value)?value.map(label).join(', '):String(label(value));
 }
+// Internal production starter; the original exported briefing files remain available.
+const PROJECT_START_INSTRUCTIONS = "# INÍCIO DE NOVO PROJETO | LIBRI CONVITES\n\nConsulte integralmente as FONTES OFICIAIS ATIVAS conforme o Mapa de Fontes V29.\n\n**BASE VIGENTE:**\n- Mapa de Fontes V29.\n- Correções Ativas V2.9 CUMULATIVA.\n- Instruções Básicas V19.\n- Sistema Operacional V3.11.\n- Prompt Master Libri Convites 65P.\n- Complemento Pós-V18 V1.2.\n- Módulos específicos conforme o produto contratado.\n\n**HIERARQUIA:**\nDecisões aprovadas neste projeto > Correções Ativas > Project Bible > módulo aplicável > Master 65P > fontes técnicas vigentes > inferências.\n\n**REGRAS DE EXECUÇÃO:**\n- Este é um projeto independente. Não importar dados, personagens, decisões ou soluções específicas de outros convites.\n- Identificar produto, versão, quantidade de cenas, adicionais e escopo real.\n- Criar e manter internamente a Project Bible e o Asset Ledger.\n- Não trabalhar apenas por memória.\n- Não gerar ou editar mídia sem autorização explícita.\n- Trabalhar um asset por vez, respeitando a ordem e os gates de aprovação.\n- OK/próximo aprova a etapa atual e avança ao próximo item aplicável pendente.\n- Não inventar recursos, repetir etapas aprovadas ou transformar produtos single-art em cinematográficos.\n\n**MÓDULOS CONDICIONAIS:**\n- Enkantos V4.4 somente para Jane/Enkantos.\n- Interativo Essencial V1.2 quando contratado.\n- Livro e Infinito conforme seus módulos específicos.\n\n**ETAPA WEB:**\nConsultar Web V1.14, Reprodução V1.4, Index/Entrega V1.5, Áudio Dual V1.2, Index V1.10 candidato e Config V1.12 candidato, preservando a compatibilidade com Config V1.10.\n\nTela cheia obrigatória na capa, vídeo e arte final em celular vertical.\n\nHotspots medidos exclusivamente no original aprovado da biblioteca, nunca no GitHub. Preservar medidas se a arte não mudou.\n\nTodo recurso Localização inclui Google Maps, Waze e Uber, seguindo o padrão visual do João Paulo adaptado ao tema, mesmo sem foto do local.\n\nNão publicar sem autorização e conferência técnica.\n\n**INÍCIO DA PRODUÇÃO:**\nAnalise o briefing abaixo, identifique o produto e avance diretamente à primeira etapa criativa aplicável conforme as fontes. Não apresente resumos genéricos ou repita estas instruções.\n\nBRIEFING / PEDIDO:";
+function projectStartEntry(entries) {
+  const paths = [
+    'DADOS_DO_CONVITE/resumo-pedido.txt',
+    'DADOS_DO_CONVITE/dados-da-comemoracao.txt',
+    'DADOS_DO_CONVITE/dados-do-convite.txt',
+    'IDENTIDADE_VISUAL/briefing-identidade.txt',
+    'RETROSPECTIVA/briefing-retrospectiva.txt',
+  ];
+  const briefing = paths.map(path => entries.find(e => e.path === path && e.kind === 'text')?.text)
+    .filter(Boolean).join('\n\n');
+  return {path:'00_INICIO_DE_NOVO_PROJETO.txt',kind:'text',text:PROJECT_START_INSTRUCTIONS+'\n\n'+briefing};
+}
+
 // The downloadable filename is human-readable; internal ZIP paths remain stable.
 function downloadNamePart(value, max=80) {
   return String(value ?? '').normalize('NFC').toUpperCase()
@@ -1982,6 +1997,10 @@ export async function downloadV2OrderFolder(
     theme=ctx.drafts.shared?.theme_or_style;
     entries=await buildV3ZipEntries(env.DB,bundle,ctx);
   }else entries=buildEntries(bundle);
+
+  if(entries.some(e=>e.path==='DADOS_DO_CONVITE/dados-do-convite.txt')){
+    entries.unshift(projectStartEntry(entries));
+  }
 
   entries =
     await prepareR2Entries(

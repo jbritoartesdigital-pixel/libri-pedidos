@@ -8,6 +8,7 @@ const INTERACTIVE_PRODUCTS =
     'interactive_gif',
     'book',
     'infinite',
+    'premium',
   ]);
 
 const CINEMATIC_PRODUCTS =
@@ -1137,7 +1138,7 @@ export function buildSchema(
 
   if (
     context.product.code
-    === 'infinite'
+    === 'infinite' || context.product.code === 'premium'
   ) {
     productFields.push(
       field(

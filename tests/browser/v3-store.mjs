@@ -113,8 +113,8 @@ const server=createServer(async(req,res)=>{
    res.writeHead(result.status,Object.fromEntries(result.headers));res.end(Buffer.from(await result.arrayBuffer()));return;
   }
   const p=url.pathname==='/loja'?'client-v3.html':url.pathname==='/admin-v2'?'admin-v2.html':url.pathname.startsWith('/meu-pedido/')?'client-v2.html':url.pathname.slice(1);
-  if(!/^(client-v[23]\.html|admin-v2\.html|admin-manifest-v2\.webmanifest|(?:js|css|images|fonts)\/[a-z0-9_.-]+)$/.test(p)){res.writeHead(404);res.end();return;}
-  const mime=p.endsWith('.js')?'text/javascript':p.endsWith('.css')?'text/css':p.endsWith('.png')?'image/png':/\.jpe?g$/i.test(p)?'image/jpeg':p.endsWith('.webp')?'image/webp':p.endsWith('.mp4')?'video/mp4':p.endsWith('.ttf')?'font/ttf':'text/html';
+  if(!/^images\/store-gallery\/(?:manifest\.json|[a-z0-9-]+\.(?:mp4|webp))$/.test(p)&&!/^images\/store-covers\/[a-z0-9-]+\/[a-z0-9_-]+\.webp$/.test(p)&&!/^(client-v[23]\.html|admin-v2\.html|admin-manifest-v2\.webmanifest|(?:js|css|images|fonts)\/[a-z0-9_.-]+)$/.test(p)){res.writeHead(404);res.end();return;}
+  const mime=p.endsWith('.json')?'application/json':p.endsWith('.js')?'text/javascript':p.endsWith('.css')?'text/css':p.endsWith('.png')?'image/png':/\.jpe?g$/i.test(p)?'image/jpeg':p.endsWith('.webp')?'image/webp':p.endsWith('.mp4')?'video/mp4':p.endsWith('.ttf')?'font/ttf':'text/html';
   res.writeHead(200,{'content-type':mime});res.end(await readFile(path.join('public',p)));
  }catch(e){console.error(e);if(!res.headersSent)res.writeHead(500);res.end('fixture error');}
 });
@@ -163,7 +163,76 @@ async function checkout(p){
  assert.equal(await p.locator('#v3-unified-checkout button[type="submit"]').isDisabled(),true);await p.locator('#v3-theme-toggle').click();assert.equal(await p.locator('html').getAttribute('data-v3-theme'),'dark');assert.equal(await p.locator('#v3c-eventDate').inputValue(),day(65));assert.equal(await p.locator('#v3c-eventDate').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(36, 27, 30)');await p.locator('#v3-theme-toggle').click();
  assert.equal(new URL(p.url()).pathname,'/loja');
 }
+async function smoke(){
+ const manifest=JSON.parse(await readFile('public/images/store-gallery/manifest.json','utf8'));
+ assert.equal(manifest.ids.length,21);
+ for(const width of [390,1280]){
+  const context=await browser.newContext({viewport:{width,height:844},reducedMotion:'reduce'});
+  context.setDefaultTimeout(8000);context.setDefaultNavigationTimeout(12000);
+  await context.addInitScript(()=>localStorage.setItem('libriPrivacyV1','deny'));
+  await context.route('**/*',r=>r.request().url().startsWith(origin+'/')?r.continue():r.abort());
+  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
+  try{
+   await page.goto(origin+'/loja',{waitUntil:'domcontentloaded'});
+   await page.locator('[data-shop-view="home"]').waitFor();
+   assert.equal(await page.locator('.shop-family-card').count(),3);
+   await page.waitForFunction(()=>document.querySelectorAll('.shop-portfolio-card').length===21);
+   assert.equal(await page.locator('.shop-portfolio-card a[href*="instagram.com"]').count(),0);
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+   await page.locator('.shop-collection-cover img').nth(2).waitFor();
+   assert.deepEqual(await page.locator('.shop-collection-cover img').evaluateAll(imgs=>imgs.map(i=>i.getAttribute('src'))),['/images/libri-colecao-convites.webp','/images/libri-colecao-identidade.webp','/images/libri-colecao-retrospectiva.webp']);
+   await page.evaluate(async()=>{for(const img of document.querySelectorAll('.shop-collection-cover img'))await img.decode();});
+   if(width===390){
+    const first=page.locator('.shop-portfolio-card').first();
+    const poster=await first.locator('img').getAttribute('src');
+    assert.equal(poster,'/images/store-gallery/'+manifest.ids[0]+'.webp');
+    await first.locator('img').evaluate(img=>img.decode());
+    await page.screenshot({path:'artifacts/v3-browser/smoke-home-390.png'});
+    await click(page,'shop-family','invitation');
+    await page.locator('[data-shop-view="events"]').waitFor();
+    assert.equal(await page.locator('.shop-event-card').count(),4);
+    await click(page,'shop-event','birthday');
+    await page.locator('[data-shop-view="catalog"]').waitFor();
+    assert.equal(await page.locator('.shop-product').count(),5);
+    assert.equal(await page.locator('.shop-product [data-value="premium"]').count(),0);
+    await click(page,'shop-detail','interactive_essential');
+    await page.locator('[data-shop-purchase]:enabled').waitFor();
+    await click(page,'shop-add');
+    await page.locator('.shop-upsell').waitFor();
+    assert.match(await page.locator('.shop-upsell').innerText(),/Novo total no Pix/);
+    await click(page,'close-modal');
+    await page.locator('[data-shop-view="cart"]').waitFor();
+    assert.equal(await page.locator('#shop-bag-count').innerText(),'1');
+    await click(page,'cart-unified-checkout');
+    await page.locator('#v3-unified-checkout').waitFor();
+    await page.locator('#v3c-eventDate').fill(day(65));
+    await page.locator('[name="deliveryWindow"]').first().waitFor();
+    await page.screenshot({path:'artifacts/v3-browser/smoke-checkout-390.png'});
+    await page.goto(origin+unpaidFixture.customerAreaPath,{waitUntil:'domcontentloaded'});
+    await page.locator('[data-v3-action="payment"]').waitFor();
+    assert.equal(await page.locator('[data-v3-tab="shared"]').count(),0);
+    await page.goto(origin+paidFixture.customerAreaPath,{waitUntil:'domcontentloaded'});
+    await page.locator('[data-v3-tab="shared"]').waitFor();
+   }else{
+    await click(page,'shop-family','invitation');
+    await page.locator('[data-shop-view="events"]').waitFor();
+    await click(page,'shop-event','wedding');
+    await page.locator('[data-shop-view="catalog"]').waitFor();
+    assert.equal(await page.locator('.shop-product [data-value="premium"]').count(),1);
+    assert.match(await page.locator('.shop-product').filter({has:page.locator('[data-value="premium"]')}).locator('.shop-price').innerText(),/190/);
+    await page.waitForFunction(()=>document.querySelectorAll('.shop-product [data-approved-cover] img').length===4);
+    await page.locator('.shop-product [data-approved-cover] img').evaluateAll(async imgs=>{for(const img of imgs){await img.decode();if(!img.naturalWidth)throw Error('Capa de casamento inválida');}});
+    await page.screenshot({path:'artifacts/v3-browser/smoke-wedding-1280.png'});
+   }
+  }finally{await context.close();}
+ }
+ assert.deepEqual(errors,[]);assert.equal(blocked,0);
+ assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS n FROM v2_orders').get().n,0);
+ console.log('Chromium smoke: gallery, mobile/desktop, catalogue, upsell, checkout, paid/unpaid briefing; synthetic orders only.');
+}
 try{
+ if(process.env.LIBRI_BROWSER_MODE==='smoke'){await smoke();}
+ else{
  const commercial=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
  await commercial.addInitScript(()=>localStorage.setItem('libriPrivacyV1','deny'));
  await commercial.route('**/*',route=>route.request().url().startsWith(origin+'/')?route.continue():route.abort());
@@ -194,10 +263,10 @@ try{
  for(const width of [390,360,320,1280]){
  const catalogue=await browser.newContext({viewport:{width,height:844},reducedMotion:'reduce'});
  await catalogue.addInitScript(()=>localStorage.setItem('libriPrivacyV1','deny'));
- await catalogue.route('**/*',route=>route.request().url().startsWith(origin+'/')?route.continue():route.abort());
+ await catalogue.route('**/*',route=>!route.request().url().startsWith(origin+'/')?route.abort():new URL(route.request().url()).pathname==='/images/store-gallery/manifest.json'?route.fulfill({json:{ids:[]}}):route.continue());
  const cp=await catalogue.newPage();cp.on('pageerror',e=>errors.push(e.message));
  await cp.goto(origin+'/loja');await cp.locator('[data-shop-view="home"]').waitFor();
- assert.equal(await cp.locator('.shop-family-card').count(),3);assert.equal(await cp.locator('.shop-portfolio-card').count(),11);assert.equal(await cp.locator('.shop-portfolio-card').filter({hasText:'Uma aventura no Bosque dos Cem Acres'}).locator('.shop-portfolio-placeholder svg').count(),1);assert.match(await cp.locator('.shop-portfolio-card').filter({hasText:'Uma aventura no Bosque dos Cem Acres'}).locator('.shop-portfolio-video').innerText(),/Capa ilustrativa/);assert.equal(await cp.locator('.shop-portfolio-card').first().locator('.shop-portfolio-media').getAttribute('data-preview'),'/images/libri-demo-carros.jpg');assert.equal(await cp.locator('.shop-portfolio-card').first().locator('.shop-portfolio-link').getAttribute('href'),'https://libriconvites.com.br/modelo-carros/');assert.equal(await cp.locator('.shop-portfolio-card').first().locator('h3').innerText(),'Carros · História curta');assert.equal(await cp.locator('.shop-portfolio-rail').evaluate(el=>el.scrollWidth>el.clientWidth),true);assert.equal(await cp.locator('.shop-hero').count(),0);assert.equal(await cp.locator('.v3-brand .v98-brand-mark').count(),0);assert.equal(await cp.locator('.v98-brand-wordmark').count(),1);await cp.locator('.v98-brand-wordmark').evaluate(img=>img.decode());assert.ok(await cp.locator('.v98-brand-wordmark').evaluate(img=>img.naturalWidth>0));assert.equal(await cp.locator('.v98-brand-wordmark').getAttribute('src'),'/images/1c109090-7567-4c22-8cf3-bacf95b8521e.png');assert.equal(await cp.locator('.v98-brand-wordmark').evaluate(img=>img.naturalWidth),2048);assert.ok(await cp.locator('.v98-brand-wordmark').evaluate(img=>{const r=img.getBoundingClientRect();return r.width/r.height>3.9&&r.width/r.height<4.5;}));assert.equal(await cp.locator('.v3-main').evaluate(el=>getComputedStyle(el).boxShadow),'none');assert.equal(await cp.locator('.v3-main').evaluate(el=>getComputedStyle(el).borderTopWidth),'0px');assert.equal(await cp.locator('.shop-featured-grid .shop-product').count(),0);assert.equal(await cp.locator('.v3-progress').count(),0);assert.equal(await cp.locator('#v3-live-basket').isVisible(),false);
+ assert.equal(await cp.locator('.shop-family-card').count(),3);assert.equal(await cp.locator('.shop-portfolio-card').count(),0);assert.equal(await cp.locator('.shop-portfolio').filter({hasText:'Novos exemplos serão publicados em breve.'}).count(),1);assert.equal(await cp.locator('.shop-hero').count(),0);assert.equal(await cp.locator('.v3-brand .v98-brand-mark').count(),0);assert.equal(await cp.locator('.v98-brand-wordmark').count(),1);await cp.locator('.v98-brand-wordmark').evaluate(img=>img.decode());assert.ok(await cp.locator('.v98-brand-wordmark').evaluate(img=>img.naturalWidth>0));assert.equal(await cp.locator('.v98-brand-wordmark').getAttribute('src'),'/images/1c109090-7567-4c22-8cf3-bacf95b8521e.png');assert.equal(await cp.locator('.v98-brand-wordmark').evaluate(img=>img.naturalWidth),2048);assert.ok(await cp.locator('.v98-brand-wordmark').evaluate(img=>{const r=img.getBoundingClientRect();return r.width/r.height>3.9&&r.width/r.height<4.5;}));assert.equal(await cp.locator('.v3-main').evaluate(el=>getComputedStyle(el).boxShadow),'none');assert.equal(await cp.locator('.v3-main').evaluate(el=>getComputedStyle(el).borderTopWidth),'0px');assert.equal(await cp.locator('.shop-featured-grid .shop-product').count(),0);assert.equal(await cp.locator('.v3-progress').count(),0);assert.equal(await cp.locator('#v3-live-basket').isVisible(),false);
  assert.equal(await cp.locator('.shop-how-steps li').count(),3);assert.equal(await cp.locator('#shop-whatsapp').getAttribute('href'),'https://wa.me/5561000000000');assert.ok(await cp.locator('#shop-whatsapp').isVisible());assert.equal(await cp.locator('meta[property="og:title"]').getAttribute('content'),'Libri Convites | Seu ateliê de celebrações');assert.equal(await cp.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
  assert.equal(await cp.locator('[data-approved-cover]').count(),3);
  assert.equal(await cp.locator('.shop-hero-cta').count(),0);assert.ok(await cp.locator('.shop-portfolio').evaluate(el=>el.getBoundingClientRect().top>document.querySelector('.shop-collection-section').getBoundingClientRect().bottom-1));assert.equal(await cp.locator('.shop-family-card [data-shop-cover]').count(),0);await cp.locator('.shop-collection-cover img').nth(2).waitFor();assert.equal(await cp.locator('.shop-collection-cover img').count(),3);for(const img of await cp.locator('.shop-collection-cover img').all())assert.ok(await img.evaluate(el=>el.naturalWidth>0));assert.equal(await cp.locator('.shop-portfolio h2').innerText(),'Galeria');
@@ -209,13 +278,13 @@ try{
  if(width===1280){assert.ok(await cp.locator('.v3-main').evaluate(el=>el.getBoundingClientRect().width>=1100));assert.equal(await cp.locator('.shop-family-grid').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),3);}
  assert.equal(await cp.locator('meta[property="og:image:width"]').getAttribute('content'),'1200');assert.equal(await cp.locator('meta[property="og:image:height"]').getAttribute('content'),'630');
  if(width===390){const size=await cp.evaluate(async()=>{const img=new Image();img.src='/images/libri-store-share-v2.png';await img.decode();return [img.naturalWidth,img.naturalHeight]});assert.deepEqual(size,[1200,630]);}
- if(width===390){assert.equal(await cp.locator('#shop-event-date').isVisible(),false);await cp.locator('.shop-agenda-disclosure summary').click();assert.equal(await cp.locator('#shop-delivery-event').inputValue(),'');await cp.locator('#shop-event-date').fill(day(65));await cp.locator('.shop-delivery-result').filter({hasText:'Data informada.'}).waitFor();await cp.locator('#shop-delivery-event').selectOption('birthday');await cp.locator('#shop-delivery-model').selectOption({index:1});await cp.locator('.shop-delivery-result').filter({hasText:'Há previsão disponível.'}).waitFor();}
+ assert.equal(await cp.locator('#shop-event-date').count(),0);assert.equal(await cp.locator('.shop-agenda-disclosure').count(),0);
  await cp.screenshot({path:'artifacts/v3-browser/vitrine-home-'+width+'.png',fullPage:true});
- await click(cp,'shop-family','invitation');await cp.locator('[data-shop-view="events"]').waitFor();assert.equal(await cp.locator('.shop-nav-back').count(),0);assert.equal(await cp.locator('.shop-event-card').count(),9);assert.ok(await cp.locator('.shop-event-grid').evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight));await click(cp,'shop-event','birthday');await cp.locator('[data-shop-view="catalog"]').waitFor();assert.equal(await cp.locator('.shop-product').count(),5);const prices=await cp.locator('.shop-product .shop-price').allTextContents();const cents=prices.map(s=>Number(s.replace(/[^0-9,]/g,'').replace(',','.')));assert.deepEqual(cents,[...cents].sort((a,b)=>b-a));await click(cp,'shop-browse');await cp.locator('[data-shop-view="browse"]').waitFor();assert.equal(await cp.locator('.shop-product').count(),7);
- await click(cp,'shop-filter','birthday');assert.equal(new URL(cp.url()).searchParams.get('ocasiao'),'birthday');await cp.goBack();await cp.locator('[data-action="shop-filter"][data-value=""][aria-pressed="true"]').waitFor();await click(cp,'shop-filter','birthday');assert.equal(await cp.locator('.shop-product').count(),5);assert.equal(await cp.locator('.shop-product [data-value="book"]').count(),0);
+ await click(cp,'shop-family','invitation');await cp.locator('[data-shop-view="events"]').waitFor();assert.equal(await cp.locator('.shop-nav-back').count(),0);assert.equal(await cp.locator('.shop-event-card').count(),4);assert.ok(await cp.locator('.shop-event-grid').evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight));await click(cp,'shop-event','birthday');await cp.locator('[data-shop-view="catalog"]').waitFor();assert.equal(await cp.locator('.shop-product').count(),5);const prices=await cp.locator('.shop-product .shop-price').allTextContents();const cents=prices.map(s=>Number(s.replace(/[^0-9,]/g,'').replace(',','.')));assert.deepEqual(cents,[...cents].sort((a,b)=>b-a));await click(cp,'shop-browse');await cp.locator('[data-shop-view="browse"]').waitFor();assert.equal(await cp.locator('.shop-product').count(),8);assert.equal(await cp.locator('.shop-product [data-value="premium"]').count(),1);
+ await click(cp,'shop-filter','birthday');assert.equal(new URL(cp.url()).searchParams.get('ocasiao'),'birthday');await cp.goBack();await cp.locator('[data-action="shop-filter"][data-value=""][aria-pressed="true"]').waitFor();await click(cp,'shop-filter','birthday');assert.equal(await cp.locator('.shop-product').count(),5);assert.equal(await cp.locator('.shop-product [data-value="book"]').count(),0);assert.equal(await cp.locator('.shop-product [data-value="premium"]').count(),0);
  await click(cp,'shop-feature','cinematic_video');await cp.locator('[data-shop-view="detail"]').waitFor();await click(cp,'shop-back');await cp.locator('[data-shop-view="events"], [data-shop-view="browse"]').waitFor();if(await cp.locator('[data-shop-view="events"]').isVisible())await cp.goBack();await cp.locator('[data-shop-view="browse"]').waitFor();assert.equal(await cp.locator('[data-action="shop-filter"][data-value="birthday"]').getAttribute('aria-pressed'),'true');
- await click(cp,'shop-filter','birthday_adult');assert.equal(await cp.locator('.shop-product').count(),5);await click(cp,'shop-feature','cinematic_video');await cp.locator('[data-shop-view="detail"]').waitFor();await cp.locator('.shop-example-note').waitFor();assert.equal(await cp.locator('.shop-demo-card').count(),0);await click(cp,'shop-back');await cp.locator('[data-shop-view="browse"]').waitFor();await click(cp,'shop-filter','wedding');assert.equal(await cp.locator('.shop-portfolio-card').count(),2);assert.equal(await cp.locator('.shop-portfolio-card a[href*="modelo-carros"]').count(),0);assert.equal(await cp.locator('.shop-product [data-value="book"]').count(),1);assert.ok(await cp.locator('.shop-product [data-shop-format="book"] :is(svg,img)').count());await cp.locator('.shop-product [data-shop-format="infinite"] img').waitFor();
- await cp.locator('.v3-brand').click();await cp.locator('[data-shop-view="home"]').waitFor();if(width===390){assert.equal(await cp.locator('#shop-event-date').inputValue(),day(65));assert.equal(await cp.locator('#shop-delivery-event').inputValue(),'birthday');}
+ await click(cp,'shop-filter','birthday_adult');assert.equal(await cp.locator('.shop-product').count(),7);await click(cp,'shop-feature','cinematic_video');await cp.locator('[data-shop-view="detail"]').waitFor();await cp.locator('.shop-example-note').waitFor();assert.equal(await cp.locator('.shop-demo-card').count(),0);await click(cp,'shop-back');await cp.locator('[data-shop-view="browse"]').waitFor();await click(cp,'shop-filter','wedding');assert.equal(await cp.locator('.shop-portfolio-card').count(),0);assert.equal(await cp.locator('.shop-portfolio-card a[href*="modelo-carros"]').count(),0);assert.equal(await cp.locator('.shop-product [data-value="book"]').count(),1);assert.equal(await cp.locator('.shop-product [data-value="premium"]').count(),1);assert.ok(await cp.locator('.shop-product [data-shop-format="book"] :is(svg,img)').count());await cp.locator('.shop-product [data-shop-format="infinite"] img').waitFor();
+ await cp.locator('.v3-brand').click();await cp.locator('[data-shop-view="home"]').waitFor();assert.equal(await cp.locator('#shop-event-date').count(),0);
  await click(cp,'shop-family','invitation');await cp.locator('[data-shop-view="events"]').waitFor();await click(cp,'shop-event','birthday');await cp.locator('[data-shop-view="catalog"]').waitFor();await click(cp,'shop-browse');await cp.locator('[data-shop-view="browse"]').waitFor();await click(cp,'shop-feature','cinematic_video');await cp.locator('[data-shop-view="events"]').waitFor();await click(cp,'shop-event','birthday');await cp.locator('[data-shop-view="detail"]').waitFor();await click(cp,'shop-back');await cp.locator('[data-shop-view="events"], [data-shop-view="browse"]').waitFor();if(await cp.locator('[data-shop-view="events"]').isVisible())await cp.goBack();await cp.locator('[data-shop-view="browse"]').waitFor();await cp.locator('.v3-brand').click();await click(cp,'shop-family','invitation');await cp.locator('[data-shop-view="events"]').waitFor();await click(cp,'shop-event','birthday');await cp.locator('[data-shop-view="catalog"]').waitFor();await click(cp,'shop-browse');await cp.locator('[data-shop-view="browse"]').waitFor();await click(cp,'shop-feature','interactive_essential');await cp.locator('[data-shop-view="events"]').waitFor();assert.ok(await cp.locator('.shop-event-card').count()>0);assert.equal(await cp.locator('[data-action="shop-event"][data-value="birthday_adult"]').count(),1);await cp.screenshot({path:'artifacts/v3-browser/vitrine-eventos-'+width+'.png',fullPage:true});
  await click(cp,'shop-event','birthday');await cp.locator('[data-shop-view="detail"]').waitFor();await click(cp,'shop-back');await cp.locator('[data-shop-view="events"], [data-shop-view="browse"]').waitFor();if(await cp.locator('[data-shop-view="events"]').isVisible())await cp.goBack();await cp.locator('[data-shop-view="browse"]').waitFor();await click(cp,'shop-filter','birthday');assert.equal(await cp.locator('.shop-product').count(),5);if(width<=700)assert.equal(await cp.locator('.shop-product-grid').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),2);assert.equal(await cp.locator('.shop-product-copy .shop-benefit').count(),5);assert.equal(await cp.locator('.shop-comparison').count(),1);assert.equal(await cp.locator('.shop-product-grid [data-value="book"]').count(),0);if(width===390){await click(cp,'shop-feature','interactive_essential');await cp.locator('.shop-demo-card a[href="https://libriconvites.com.br/modelo-frozen-essencial/"]').waitFor();assert.equal(await cp.locator('.shop-demo-card a[href*="modelo-frozen-gif"]').count(),0);await click(cp,'shop-back');await cp.locator('[data-shop-view="events"], [data-shop-view="browse"]').waitFor();if(await cp.locator('[data-shop-view="events"]').isVisible())await cp.goBack();await cp.locator('[data-shop-view="browse"]').waitFor();}
  assert.equal(await cp.locator('.shop-product h2').first().evaluate(el=>getComputedStyle(el).textTransform),'none');
@@ -224,9 +293,9 @@ try{
  await click(cp,'shop-feature','cinematic_video');await cp.locator('#shop-variant').waitFor();await cp.locator('.shop-demo-card a[href*="modelo-safari/abertura.mp4"]').waitFor();assert.ok(await cp.locator('.shop-detail-media :is(svg,img,video)').count()>0);assert.equal(await cp.locator('.shop-nav-back').count(),1);assert.equal(await cp.locator('.shop-nav-back').innerText(),'← Voltar');assert.equal(await cp.locator('#shop-personalize').count(),1);assert.equal(await cp.locator('.shop-add-on').count(),0);
  assert.equal(await cp.locator('[data-action="shop-add"]').isEnabled(),false);
  await cp.locator('#shop-variant').scrollIntoViewIfNeeded();const scrollBeforeScenes=await cp.evaluate(()=>scrollY);await cp.locator('#shop-variant').selectOption({index:1});await cp.locator('[data-action="shop-add"]:enabled').waitFor();assert.ok(Math.abs(await cp.evaluate(()=>scrollY)-scrollBeforeScenes)<=2,'Escolher cenas não deve reiniciar a página');
- if(width===390){assert.equal(await cp.locator('#shop-event-date').inputValue(),day(65));await cp.locator('.shop-delivery-result').filter({hasText:'Há previsão disponível.'}).waitFor();}
+ assert.equal(await cp.locator('#shop-event-date').count(),0);
  await cp.screenshot({path:'artifacts/v3-browser/vitrine-produto-'+width+'.png',fullPage:true});
- if(width===390){await click(cp,'shop-add');await cp.locator('.shop-upsell').waitFor();assert.match(await cp.locator('#shop-upsell-title').innerText(),/deixar seu vídeo interativo/);assert.match(await cp.locator('.shop-upsell').innerText(),/Novo total no Pix/);await click(cp,'close-modal');await cp.locator('[data-action="cart-unified-checkout"]').waitFor();await cp.locator('.shop-delivery-result').filter({hasText:'Há previsão disponível.'}).waitFor();assert.equal(await cp.locator('[data-action="dismiss-offer"]').count(),0);assert.equal(await cp.locator('[data-shop-view="cart"] .shop-cart-item').count(),1);assert.equal(await cp.locator('.shop-cart-addons').count(),1);assert.equal(await cp.locator('.shop-cart-summary .v3-total').count(),1);assert.equal(await cp.locator('#shop-bag-count').innerText(),'1');await cp.screenshot({path:'artifacts/v3-browser/vitrine-sacola-390.png',fullPage:true});await click(cp,'cart-more');await cp.locator('[data-shop-view="home"]').waitFor();assert.equal(await cp.locator('#shop-bag-count').innerText(),'1');await click(cp,'shop-family','invitation');await cp.locator('[data-shop-view="events"]').waitFor();await click(cp,'shop-event','wedding');await cp.locator('#shop-change-title').waitFor();await click(cp,'shop-keep-cart');await cp.locator('[data-shop-view="cart"]').waitFor();assert.equal(await cp.locator('#shop-bag-count').innerText(),'1');await click(cp,'cart-more');await cp.locator('[data-shop-view="home"]').waitFor();await click(cp,'shop-family','identity');await cp.locator('[data-shop-view="catalog"]').waitFor();await click(cp,'shop-detail','essencia');await cp.locator('[data-action="shop-add"]').waitFor();await click(cp,'shop-add');await cp.locator('[data-action="cart-unified-checkout"]').waitFor();assert.equal(await cp.evaluate(()=>JSON.parse(localStorage.getItem('libriV3Draft')).cartItems.length),2);await cp.locator('.shop-cart-item').filter({hasText:'Essência'}).locator('[data-action="cart-extra-start"]').click();await cp.locator('.shop-extra-modal').waitFor();assert.ok(await cp.locator('.shop-extra-group').count()>1);assert.equal(await cp.locator('[data-action="guided-cart-expand"]').count(),0);await click(cp,'close-modal');assert.equal(await cp.evaluate(()=>JSON.parse(localStorage.getItem('libriV3Draft')).cartItems.length),2);await cp.locator('.shop-delivery-result').filter({hasText:'para todos os serviços selecionados'}).waitFor();await checkout(cp);}
+ if(width===390){await click(cp,'shop-add');await cp.locator('.shop-upsell').waitFor();assert.match(await cp.locator('#shop-upsell-title').innerText(),/deixar seu vídeo interativo/);assert.match(await cp.locator('.shop-upsell').innerText(),/Novo total no Pix/);await click(cp,'close-modal');await cp.locator('[data-action="cart-unified-checkout"]').waitFor();assert.equal(await cp.locator('#shop-event-date').count(),0);assert.equal(await cp.locator('[data-action="dismiss-offer"]').count(),0);assert.equal(await cp.locator('[data-shop-view="cart"] .shop-cart-item').count(),1);assert.equal(await cp.locator('.shop-cart-addons').count(),1);assert.equal(await cp.locator('.shop-cart-summary .v3-total').count(),1);assert.equal(await cp.locator('#shop-bag-count').innerText(),'1');await cp.screenshot({path:'artifacts/v3-browser/vitrine-sacola-390.png',fullPage:true});await click(cp,'cart-more');await cp.locator('[data-shop-view="home"]').waitFor();assert.equal(await cp.locator('#shop-bag-count').innerText(),'1');await click(cp,'shop-family','invitation');await cp.locator('[data-shop-view="events"]').waitFor();await click(cp,'shop-event','wedding');await cp.locator('#shop-change-title').waitFor();await click(cp,'shop-keep-cart');await cp.locator('[data-shop-view="cart"]').waitFor();assert.equal(await cp.locator('#shop-bag-count').innerText(),'1');await click(cp,'cart-more');await cp.locator('[data-shop-view="home"]').waitFor();await click(cp,'shop-family','identity');await cp.locator('[data-shop-view="catalog"]').waitFor();await click(cp,'shop-detail','essencia');await cp.locator('[data-action="shop-add"]').waitFor();await click(cp,'shop-add');await cp.locator('[data-action="cart-unified-checkout"]').waitFor();assert.equal(await cp.evaluate(()=>JSON.parse(localStorage.getItem('libriV3Draft')).cartItems.length),2);await cp.locator('.shop-cart-item').filter({hasText:'Essência'}).locator('[data-action="cart-extra-start"]').click();await cp.locator('.shop-extra-modal').waitFor();assert.ok(await cp.locator('.shop-extra-group').count()>1);assert.equal(await cp.locator('[data-action="guided-cart-expand"]').count(),0);await click(cp,'close-modal');assert.equal(await cp.evaluate(()=>JSON.parse(localStorage.getItem('libriV3Draft')).cartItems.length),2);assert.equal(await cp.locator('#shop-event-date').count(),0);await checkout(cp);}
  await catalogue.close();
  }
  // Validate the new storefront path independently, including the optional confirmation offer and real quote.
@@ -239,7 +308,23 @@ try{
  await mediaContext.addInitScript(()=>localStorage.setItem('libriPrivacyV1','deny'));
  await mediaContext.route('**/*',r=>r.request().url().startsWith(origin+'/')?r.continue():r.abort());
  const mp=await mediaContext.newPage();await mp.goto(origin+'/loja?modelo=infinite');await mp.locator('[data-shop-view="events"]').waitFor();await click(mp,'shop-event','wedding');await mp.locator('[data-shop-view="detail"]').waitFor();const preview=mp.locator('.shop-example-gallery video').first();await preview.waitFor();assert.equal(await preview.getAttribute('src'),'/images/libri-demo-infinito.mp4');assert.equal(await preview.getAttribute('poster'),'/images/libri-demo-infinito.jpg');assert.equal(await preview.evaluate(v=>v.autoplay&&v.playsInline),true);await mp.waitForFunction(()=>{const v=document.querySelector('.shop-example-gallery video');return v&&v.currentTime>0;});if(await preview.evaluate(v=>v.muted)){await click(mp,'shop-sound');await mp.waitForFunction(()=>!document.querySelector('.shop-example-gallery video').muted);}assert.equal(await preview.evaluate(v=>v.muted),false);await mediaContext.close();
- // Approved gallery entries must appear in home, the selected celebration catalogue and detail.
+ // Real reviewed clips generated by the build must have valid local media and actual posters.
+ const galleryManifest=await readFile('public/images/store-gallery/manifest.json','utf8').then(JSON.parse).catch(e=>{if(e.code==='ENOENT')return {ids:[]};throw e;});
+ if(galleryManifest.ids.length){
+  const gc=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
+  await gc.route('**/*',r=>r.request().url().startsWith(origin+'/')?r.continue():r.abort());
+  const g=await gc.newPage();await g.goto(origin+'/loja');await g.waitForFunction(count=>document.querySelectorAll('.shop-portfolio-card').length===count,galleryManifest.ids.length);assert.equal(await g.locator('.shop-portfolio-card a[href*="instagram.com"]').count(),0);
+  for(const id of galleryManifest.ids){
+   const base='/images/store-gallery/'+id;
+   const card=g.locator('.shop-portfolio-card').filter({has:g.locator('a[href="'+base+'.mp4"]')});
+   await card.waitFor();
+   assert.equal(await card.locator('img').getAttribute('src'),base+'.webp');
+   await card.locator('img').evaluate(async img=>{await img.decode();if(!img.naturalWidth)throw Error('Missing gallery poster');});
+   const media=await g.request.get(origin+base+'.mp4');assert.equal(media.status(),200);assert.match(media.headers()['content-type'],/video\/mp4/);assert.ok((await media.body()).length>0);
+  }
+  await g.screenshot({path:'artifacts/v3-browser/galeria-muse.png',fullPage:true});await gc.close();
+ }
+ // The curated Muse gallery excludes legacy dynamic entries; authorized detail examples remain supported.
  const galleryContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
  await galleryContext.addInitScript(()=>localStorage.setItem('libriPrivacyV1','deny'));
  await galleryContext.route('**/*',async route=>{
@@ -247,7 +332,7 @@ try{
  if(u.pathname==='/api/v2/gallery'&&u.searchParams.get('showcase')==='1'){
  const response=await route.fetch(),json=await response.json();if(!u.searchParams.get('eventType')||u.searchParams.get('eventType')==='wedding')json.items=[...(json.items||[]),{id:987654,productCode:'interactive_essential',eventType:'wedding',themeLabel:'Exemplo autorizado sintético',externalUrl:'https://example.com/teste-autorizado',mediaType:'external'}];return route.fulfill({response,json});
  }return route.continue();});
- const gp=await galleryContext.newPage();await gp.goto(origin+'/loja');await gp.locator('.shop-portfolio-card').filter({hasText:'Exemplo autorizado sintético'}).waitFor();await click(gp,'shop-family','invitation');await click(gp,'shop-event','wedding');await gp.locator('.shop-portfolio-card').filter({hasText:'Exemplo autorizado sintético'}).waitFor();await click(gp,'shop-detail','interactive_essential');await gp.locator('.shop-real-card').filter({hasText:'Exemplo autorizado sintético'}).waitFor();await galleryContext.close();
+ const gp=await galleryContext.newPage();await gp.goto(origin+'/loja');await gp.locator('.shop-portfolio').waitFor();assert.equal(await gp.locator('.shop-portfolio-card').filter({hasText:'Exemplo autorizado sintético'}).count(),0);await click(gp,'shop-family','invitation');await click(gp,'shop-event','wedding');await gp.locator('.shop-portfolio').waitFor();assert.equal(await gp.locator('.shop-portfolio-card').filter({hasText:'Exemplo autorizado sintético'}).count(),0);await click(gp,'shop-detail','interactive_essential');await gp.locator('.shop-real-card').filter({hasText:'Exemplo autorizado sintético'}).waitFor();await galleryContext.close();
 
  const contactContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
  await contactContext.addInitScript(()=>localStorage.setItem('libriPrivacyV1','deny'));
@@ -263,7 +348,7 @@ try{
  const directContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
  await directContext.addInitScript(()=>localStorage.setItem('libriPrivacyV1','deny'));
  await directContext.route('**/*',route=>route.request().url().startsWith(origin+'/')?route.continue():route.abort());
- const directPage=await directContext.newPage();directPage.on('pageerror',e=>errors.push(e.message));await directPage.goto(origin+'/loja?modelo=book&ver=exemplos');await directPage.locator('[data-shop-view="events"]').waitFor();assert.equal(await directPage.locator('[data-action="shop-event"]').count(),1);await click(directPage,'shop-event','wedding');await directPage.locator('[data-shop-view="detail"]').waitFor();assert.match(await directPage.locator('.shop-heading h1').innerText(),/Livro/);assert.equal(new URL(directPage.url()).searchParams.has('modelo'),false);await directContext.close();
+ const directPage=await directContext.newPage();directPage.on('pageerror',e=>errors.push(e.message));await directPage.goto(origin+'/loja?modelo=book&ver=exemplos');await directPage.locator('[data-shop-view="events"]').waitFor();assert.equal(await directPage.locator('[data-action="shop-event"]').count(),7);await click(directPage,'shop-event','wedding');await directPage.locator('[data-shop-view="detail"]').waitFor();assert.match(await directPage.locator('.shop-heading h1').innerText(),/Livro/);assert.equal(new URL(directPage.url()).searchParams.has('modelo'),false);await directContext.close();
  const loadContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
  await loadContext.addInitScript(()=>localStorage.setItem('libriPrivacyV1','deny'));
  const loadPage=await loadContext.newPage();
@@ -593,4 +678,5 @@ try{
  assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS n FROM v2_orders').get().n,0);
  assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS n FROM v3_store_journeys').get().n,0);
  console.log('Chromium: invite, Atelie, retro, three services, checkout terms, locked/unlocked customer shell, persisted draft, admin detail; test-only mock provider.');
-}finally{await browser.close();await new Promise(resolve=>server.close(resolve));db.sqlite.close();fixtureDb.sqlite.close();manualDb.sqlite.close();legacyDb.sqlite.close();}
+ }
+}finally{await browser.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));db.sqlite.close();fixtureDb.sqlite.close();manualDb.sqlite.close();legacyDb.sqlite.close();}

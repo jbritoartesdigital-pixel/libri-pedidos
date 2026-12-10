@@ -2,11 +2,19 @@ name: V3 | Verificar antes de publicar
 on:
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
+    inputs:
+      full:
+        description: 'Auditoria completa de navegador (além das verificações rápidas)'
+        type: boolean
+        required: true
+        default: true
 permissions:
   contents: read
+# Keep iterative draft checks separate from explicit full audits.
 concurrency:
-  group: libri-v3-verify-${{ github.event.pull_request.number || github.ref }}
+  group: libri-v3-verify-${{ github.event.pull_request.number || github.ref }}-${{ (github.event_name == 'workflow_dispatch' || !github.event.pull_request.draft) && 'review' || 'iteration' }}
   cancel-in-progress: true
 jobs:
   validate:
@@ -15,25 +23,99 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Determinar escopo das mudanças
+        id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+          ACTION: ${{ github.event.action }}
+          BEFORE: ${{ github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          DRAFT: ${{ github.event.pull_request.draft }}
+          MANUAL_FULL: ${{ inputs.full }}
+        run: |
+          python3 - <<'PY'
+          import os, re, subprocess
+          env = os.environ
+          manual = env['EVENT'] == 'workflow_dispatch'
+          def diff(a, b):
+              return subprocess.check_output(['git','diff','--name-only','-z',a,b]).decode().strip('\0').split('\0')
+          def visual(p):
+              return bool(re.fullmatch(r'public/css/[^/]+\.css|public/images/.+\.(?:webp|png|jpe?g|svg|gif|ico)|assets/store-covers/[^/]+\.bin',p,re.I))
+          if manual:
+              changed = all_changed = ['manual']
+          else:
+              head, base = env['HEAD'], env['BASE']
+              merge_base = subprocess.check_output(['git','merge-base',base,head],text=True).strip()
+              all_changed = diff(merge_base,head)
+              before = env['BEFORE']
+              if env['ACTION']=='synchronize' and before and subprocess.run(['git','cat-file','-e',before+'^{commit}'],capture_output=True).returncode==0:
+                  changed = diff(before,head)
+              else:
+                  changed = all_changed
+          # Unknown paths are deliberately treated as functional changes.
+          # The production workflow retains all existing release gates.
+          full = manual and env['MANUAL_FULL']=='true'
+          smoke = not full and (manual or (env['DRAFT']!='true' and any(not visual(p) for p in all_changed)))
+          browser = full or smoke
+          functional = browser or any(not visual(p) for p in changed)
+          covers = browser or manual or any(p.startswith('assets/store-covers/') or p=='scripts/prepare-store-covers.py' for p in changed)
+          gallery = browser or manual or any(p.startswith('assets/store-gallery/') or p in ('scripts/prepare-store-gallery.py','public/js/client-v3-shop-muse.js') for p in changed)
+          with open(env['GITHUB_OUTPUT'],'a') as f:
+              for key,val in [('full',full),('browser',browser),('functional',functional),('covers',covers),('gallery',gallery)]:
+                  f.write(f'{key}={str(val).lower()}\n')
+          with open(env['GITHUB_STEP_SUMMARY'],'a') as f:
+              f.write('## Escopo da validação\n\n'+('Auditoria completa' if full else 'Navegação essencial' if smoke else 'Verificação incremental (sem Chromium integral)')+'\n\nAs proteções de publicação permanecem obrigatórias.\n')
+          PY
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
       - uses: pnpm/action-setup@v4
       - name: Instalar dependências
         run: pnpm install --frozen-lockfile
+      - name: Preparar as 42 capas aprovadas da loja
+        if: steps.scope.outputs.covers == 'true'
+        run: python3 scripts/prepare-store-covers.py
+      - name: Disponibilizar FFmpeg para miniaturas
+        if: steps.scope.outputs.gallery == 'true'
+        run: |
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            sudo apt-get update && sudo apt-get install -y ffmpeg
+          fi
+          ffmpeg -version
+      - name: Preparar os 21 clipes autorizados e suas miniaturas
+        if: steps.scope.outputs.gallery == 'true'
+        run: python3 scripts/prepare-store-gallery.py
       - name: Conferir sintaxe e imports
         run: npm run check
       - name: Testes automatizados
+        if: steps.scope.outputs.functional == 'true'
         run: npm test
       - name: Validar migrations em SQLite (sem produção)
+        if: steps.scope.outputs.functional == 'true'
         run: python3 scripts/check-migrations.py
-      - name: Navegação real Chromium (banco de teste, sem pagamentos)
+      - name: Restaurar cache do Chromium
+        if: steps.scope.outputs.browser == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: libri-chromium-${{ runner.os }}-ubuntu24-1.58.2
+      - name: Navegação Chromium (essencial ou auditoria manual)
+        if: steps.scope.outputs.browser == 'true'
+        env:
+          LIBRI_BROWSER_MODE: ${{ steps.scope.outputs.full == 'true' && 'full' || 'smoke' }}
         run: |
           npm install --prefix "$RUNNER_TEMP/libri-browser" --no-save --no-audit --no-fund playwright@1.58.2
           "$RUNNER_TEMP/libri-browser/node_modules/.bin/playwright" install --with-deps chromium
-          LIBRI_PLAYWRIGHT_MODULE="$RUNNER_TEMP/libri-browser/node_modules/playwright/index.mjs" node tests/browser/v3-store.mjs
+          if [ "$LIBRI_BROWSER_MODE" = smoke ]; then
+            LIBRI_PLAYWRIGHT_MODULE="$RUNNER_TEMP/libri-browser/node_modules/playwright/index.mjs" timeout 180s node tests/browser/v3-store.mjs
+          else
+            LIBRI_PLAYWRIGHT_MODULE="$RUNNER_TEMP/libri-browser/node_modules/playwright/index.mjs" node tests/browser/v3-store.mjs
+          fi
       - name: Capturas de navegador do teste
-        if: always()
+        if: always() && steps.scope.outputs.browser == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: libri-v3-browser

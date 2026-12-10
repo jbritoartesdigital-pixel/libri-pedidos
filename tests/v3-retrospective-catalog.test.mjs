@@ -20,7 +20,8 @@ test('Retrospectivas V3 usam os seis pacotes aprovados, mas sem venda direta',as
   assert.ok(catalog.every(p=>p.maxVideoSeconds===60 && p.materialsChannel==='whatsapp' && p.scopeApproved && p.specificTerms.includes('90 dias')));
   assert.deepEqual(catalog.map(p=>p.captionsIncluded),[false,false,true,true,true,true]);
   assert.deepEqual(db.sqlite.prepare("SELECT price_cents FROM v2_addons WHERE addon_group='retrospectiva' ORDER BY sort_order").all().map(x=>x.price_cents),[8900,11900,16900,23900,30900,37900]);
-  assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS n FROM v2_products').get().n,7);
+  assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS n FROM v2_products').get().n,8);
+  assert.equal(db.sqlite.prepare("SELECT price_cents FROM v2_product_variants WHERE code='premium_default'").get().price_cents,19000);
   assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS n FROM v2_orders').get().n,0);
 });
 test('Catálogo público de Retrospectivas oculta valores internos e não altera adicionais',async()=>{

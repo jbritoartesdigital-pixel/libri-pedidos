@@ -9,11 +9,13 @@ const demos=Object.freeze([
  demo('modelo-safari','Safari · História longa','cinematic_interactive','birthday','imagens/final.png','https://midia.libriconvites.com.br/modelo-safari/abertura.mp4?v=1'),
  demo('modelo-branca-de-neve','Branca de Neve · História curta','cinematic_interactive','birthday','imagens/final.png','https://midia.libriconvites.com.br/modelo-branca-de-neve/abertura.mp4?v=1'),
  demo('modelo-cerejinha','Cerejinha · História longa','cinematic_interactive','birthday','imagens/final.png','https://midia.libriconvites.com.br/modelo-cerejinha/abertura.mp4?v=1'),
- demo('demo-clara-e-henrique','Clara & Henrique · Convite de casamento com rolagem','infinite','wedding','/images/libri-demo-infinito.jpg','/images/libri-demo-infinito.mp4'),
+ demo('demo-clara-e-henrique','Clara & Henrique · Premium','premium','wedding','/images/libri-demo-infinito.jpg','/images/libri-demo-infinito.mp4'),
+ Object.freeze({...demo('demo-clara-e-henrique','Referência de navegação contínua · Premium','infinite','wedding','/images/libri-demo-infinito.jpg','/images/libri-demo-infinito.mp4'),type:'reference'}),
  Object.freeze({title:'Casamento em livro · Apresentação em vídeo',format:'book',event:'wedding',url:'https://www.instagram.com/reel/DgWGwLmuyL4/',preview:'',type:'reel'})
 ]);
-// Existing public portfolio reel, not a private invitation. Illustration is not a frame of the video.
-export const shopForestReel=Object.freeze({title:'Uma aventura no Bosque dos Cem Acres',format:'cinematic_video',event:'birthday',url:'https://www.instagram.com/reel/DgqmdHKuCq3/',preview:'',illustrative:true,type:'reel'});
-export const shopPublicDemos=Object.freeze([...demos,shopForestReel]);
+export const shopPublicDemos=demos;
 export const shopVideoOnly=Object.freeze({title:'Safari · História em vídeo',format:'cinematic_video',event:'birthday',url:'https://midia.libriconvites.com.br/modelo-safari/abertura.mp4?v=1',video:'https://midia.libriconvites.com.br/modelo-safari/abertura.mp4?v=1',preview:origin+'/modelo-safari/imagens/final.png',type:'demo'});
-export const shopDemos=(event,format)=>(format==='cinematic_video'&&event==='birthday'?[shopVideoOnly,shopForestReel]:demos.filter(x=>x.event===event&&x.format===format));
+export const shopDemos=(event,format)=>(format==='cinematic_video'&&event==='birthday'?[shopVideoOnly]:demos.filter(x=>x.event===event&&x.format===format));
+
+// Full interactive demos only: a reel or a short opening clip is not a complete invitation.
+export const shopFullDemo=(event,format)=>{const matches=demos.filter(x=>x.format===format&&x.type==='demo'&&x.url.startsWith(origin+'/')&&x.url.endsWith('/'));return matches.find(x=>x.event===event)||matches[0]||null;};

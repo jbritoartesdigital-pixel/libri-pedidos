@@ -673,7 +673,7 @@ function summaryHtml(
       ${area.payment?.returnState === 'checking' ? '<div class="notice info">Pagamento enviado. Estamos confirmando com o Mercado Pago.</div>' : ''}
       ${area.payment?.returnState === 'pending' ? '<div class="notice info">Pagamento ainda pendente no Mercado Pago. Você pode atualizar o status em alguns instantes.</div>' : ''}
       ${area.payment?.returnState === 'failure' ? '<div class="notice info">O pagamento não foi concluído. Você pode tentar novamente sem criar outro pedido.</div>' : ''}
-      ${area.urgency?.status === 'pending' ? '<div class="notice info">Seu encaixe está em análise. Nenhum pagamento é solicitado antes da aprovação.</div>' : ''}
+      ${area.urgency?.status === 'pending' ? `<div class="notice info"><strong>Seu encaixe está em análise.</strong><p>Nenhum pagamento é solicitado antes da aprovação. Guarde o código ${esc(area.order.code)} para acompanhar a solicitação.</p>${area.support?.whatsappUrl ? `<a class="btn btn-primary" href="${esc(area.support.whatsappUrl)}" target="_blank" rel="noopener noreferrer">Consultar meu encaixe pelo WhatsApp</a>` : ''}</div>` : ''}
       ${area.urgency?.status === 'rejected' ? `<div class="notice info">Encaixe não aprovado. ${esc(area.urgency.note || '')}</div>` : ''}
       ${unpaidArchived ? `<div class="notice info">
         <strong>Seu pedido não foi excluído.</strong> O prazo de 24 horas terminou, mas guardamos as informações.

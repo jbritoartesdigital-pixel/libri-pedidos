@@ -357,3 +357,18 @@ body:has(.v97-checkout) #libri-privacy{position:static;flex-shrink:0;margin:8px 
 .v105-cart-addons .v3-line button{flex-shrink:0;min-height:40px;padding:6px 10px;font-size:12px}
 .shop-portfolio-video{max-width:90%;white-space:normal;text-align:center}
 @media(max-width:700px){.shop-detail-media:has(.shop-examples video) .shop-example-gallery video{max-height:34svh}.shop-detail-media .shop-examples{margin-bottom:8px}.shop-examples details>summary{font-size:18px;margin-bottom:6px}.shop-product .shop-cover{border-radius:8px}.shop-cart-total-top{font-size:15px}}
+
+/* Four compact illustrated occasion cards; keep the first choice within the viewport. */
+.shop-event-grid.shop-event-grid-illustrated{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;max-width:740px;margin-inline:auto;align-items:start}
+.shop-event-grid-illustrated .shop-event-card{display:block;padding:0 0 9px;overflow:hidden;text-align:center}
+.shop-event-illustration{display:block;width:100%;height:clamp(88px,19vh,170px);object-fit:cover;object-position:center}
+.shop-event-grid-illustrated .shop-event-card strong{display:block;padding:8px 5px 0;font-size:14px;margin:0}
+.shop-event-other summary{cursor:pointer;list-style:none}.shop-event-other summary::-webkit-details-marker{display:none}
+.shop-event-other-options{display:grid;gap:5px;padding:8px}.shop-event-other-options .shop-event-change{margin:0;font-size:12px}
+.shop-event-other[open]{grid-column:1/-1}.shop-event-other[open] .shop-event-illustration{height:90px}
+.shop-event-other[open] .shop-event-other-options{grid-template-columns:repeat(2,minmax(0,1fr))}
+.shop-filters{flex-wrap:nowrap;overflow-x:auto;gap:5px;margin:0 0 6px}.shop-filters button{min-height:36px;padding:6px 10px}
+@media(max-height:740px){.shop-event-illustration{height:clamp(72px,16vh,120px)}}
+
+/* Optional invitation additions: small approved thumbnail with title and selector. */
+.shop-cart-addons .shop-addon-option{display:grid;grid-template-columns:48px minmax(0,1fr);align-items:center;gap:4px 10px;margin:12px 0}.shop-addon-thumb{display:block;width:48px;height:48px;object-fit:cover;border-radius:7px;grid-row:span 2}.shop-addon-option>.shop-select{grid-column:2;margin:0;min-width:0}.shop-addon-option>span{font-weight:500}

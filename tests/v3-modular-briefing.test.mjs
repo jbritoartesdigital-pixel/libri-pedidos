@@ -1,3 +1,4 @@
+import {zipTextEntry} from './zip-entry-reader.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {database,day,providerMock} from './helpers.mjs';
@@ -1087,7 +1088,12 @@ test('V120 admin ZIP includes modular questions and authorized originals, not th
  const requested=[];const response=await downloadV2OrderFolder({DB:db,FILES:{get:async key=>{requested.push(key);return {body:new Response(new Uint8Array([255,216,255,217])).body};}}},order.orderCode||'LIBRI-9000');
  assert.equal(response.status,200);assert.match(response.headers.get('content-type'),/application\/zip/);
  assert.match(response.headers.get('content-disposition'),/ - 4 ANOS \(JARDIM V120\)\.zip/);
- const bytes=new Uint8Array(await response.arrayBuffer()),raw=new TextDecoder().decode(bytes);assert.match(raw,/00_INICIO_DE_NOVO_PROJETO\.txt/);assert.match(raw,/Mapa de Fontes V29/);assert.match(raw,/Correções Ativas V2\.9 CUMULATIVA/);assert.match(raw,/BRIEFING \/ PEDIDO:[\s\S]*Jardim V120[\s\S]*Musica V120/);assert.match(raw,/Jardim V120/);assert.match(raw,/Musica V120/);assert.match(raw,/FOTOS\/aniversariante_01\.jpg/);assert.match(raw,/IDENTIDADE_VISUAL\/briefing_identidade.txt/);assert.deepEqual(requested,['test-authorized']);assert.ok(!raw.includes(order.publicToken));
+ const bytes=new Uint8Array(await response.arrayBuffer()),raw=new TextDecoder().decode(bytes);
+ const starter=zipTextEntry(bytes,'00_INICIO_DE_NOVO_PROJETO.txt'),summary=zipTextEntry(bytes,'DADOS_DO_CONVITE/resumo_pedido.txt');
+ assert.match(starter,/SERVIÇOS CONTRATADOS/);assert.match(starter,/BRIEFING \/ PEDIDO:[\s\S]*Jardim V120[\s\S]*Musica V120/);
+ assert.doesNotMatch(starter,/^Cliente:|^WhatsApp:|^Total original:/m);assert.match(summary,/^Cliente:/m);
+ assert.equal((starter.match(/Jardim V120/g)||[]).length,1);
+ assert.match(raw,/00_INICIO_DE_NOVO_PROJETO\.txt/);assert.match(raw,/Mapa de Fontes V29/);assert.match(raw,/Correções Ativas V2\.9 CUMULATIVA/);assert.match(raw,/BRIEFING \/ PEDIDO:[\s\S]*Jardim V120[\s\S]*Musica V120/);assert.match(raw,/Jardim V120/);assert.match(raw,/Musica V120/);assert.match(raw,/FOTOS\/aniversariante_01\.jpg/);assert.match(raw,/IDENTIDADE_VISUAL\/briefing_identidade.txt/);assert.deepEqual(requested,['test-authorized']);assert.ok(!raw.includes(order.publicToken));
 });
 
 import {startV3ServiceFromBriefing} from '../src/lib/v3-service-agenda.js';

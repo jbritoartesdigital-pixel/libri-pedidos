@@ -1,7 +1,10 @@
 import {contextV3Briefing} from './v3-modular-briefing.js';
 import {withV2PaymentLock} from './v2-payment-lock.js';
+export function referralExpiry(issuedAt=new Date()){
+ const end=new Date(issuedAt);const day=end.getUTCDate();end.setUTCDate(1);end.setUTCFullYear(end.getUTCFullYear()+1);const last=new Date(end);last.setUTCMonth(last.getUTCMonth()+1,0);end.setUTCDate(Math.min(day,last.getUTCDate()));return end.toISOString();
+}
 export async function referralForCustomer(db,customerId){
- const r=await db.prepare(`SELECT c.code,c.active,c.discount_type AS discountType,c.discount_value AS discountValue,
+ const r=await db.prepare(`SELECT c.code,c.active,c.valid_until AS validUntil,c.discount_type AS discountType,c.discount_value AS discountValue,
   (SELECT COUNT(DISTINCT u.order_id) FROM v2_coupon_uses u JOIN v2_orders o ON o.id=u.order_id WHERE u.coupon_id=c.id AND o.customer_id!=r.customer_id AND o.status!='cancelled'
   AND EXISTS(SELECT 1 FROM v2_payments p WHERE p.order_id=o.id AND p.status='approved' AND p.payment_type!='refund')
   AND NOT EXISTS(SELECT 1 FROM v2_payments p WHERE p.order_id=o.id AND (p.status='refunded' OR (p.payment_type='refund' AND p.status='approved')))
@@ -23,7 +26,7 @@ export async function createReferralForOrder(db,orderCode,input={}){
   const existing=await referralForCustomer(db,ctx.order.customer_id);if(existing)return existing;
   const code='IND-'+crypto.randomUUID().replace(/-/g,'').slice(0,16).toUpperCase();
   try{await db.batch([
-   db.prepare('INSERT INTO v2_coupons(code,discount_type,discount_value,max_uses,max_uses_per_customer,active) VALUES(?,?,?,?,1,1)').bind(code,input.discountType,input.discountValue,input.maxUses),
+   db.prepare('INSERT INTO v2_coupons(code,discount_type,discount_value,max_uses,max_uses_per_customer,active,valid_until) VALUES(?,?,?,?,1,1,?)').bind(code,input.discountType,input.discountValue,input.maxUses,referralExpiry()),
    db.prepare('INSERT INTO v3_referral_coupons(customer_id,coupon_id,source_order_id) SELECT ?,id,? FROM v2_coupons WHERE code=?').bind(ctx.order.customer_id,ctx.order.id,code)
   ]);}catch(e){const current=await referralForCustomer(db,ctx.order.customer_id);if(current)return current;throw e;}
   return referralForCustomer(db,ctx.order.customer_id);
@@ -59,5 +62,5 @@ export async function customerReferral(db,token){
  if(!existing||!existing.active)return null;
  const coupon=await db.prepare("SELECT max_uses,valid_until,valid_from FROM v2_coupons WHERE code=?").bind(existing.code).first();
  if(!coupon||(coupon.valid_until&&Date.parse(coupon.valid_until)<Date.now())||(coupon.valid_from&&Date.parse(coupon.valid_from)>Date.now()))return null;
- return {code:existing.code,discountType:existing.discountType,discountValue:existing.discountValue};
+ return {code:existing.code,discountType:existing.discountType,discountValue:existing.discountValue,validUntil:coupon.valid_until||null};
 }

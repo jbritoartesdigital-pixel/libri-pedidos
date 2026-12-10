@@ -39,6 +39,7 @@ const INTERACTIVE_PRODUCTS =
     'interactive_gif',
     'book',
     'infinite',
+    'premium',
   ]);
 
 const CINEMATIC_PRODUCTS =

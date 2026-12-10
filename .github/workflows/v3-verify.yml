@@ -86,9 +86,11 @@ jobs:
       - name: Preparar as 42 capas aprovadas da loja
         if: steps.scope.outputs.covers == 'true'
         run: python3 scripts/prepare-store-covers.py
-      - name: Preparar os 21 vídeos Muse (sem FFmpeg)
+      - name: Preparar e otimizar os 21 vídeos Muse
         if: steps.scope.outputs.gallery == 'true'
-        run: python3 scripts/prepare-store-gallery.py
+        run: |
+          if ! command -v ffmpeg || ! command -v ffprobe; then sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg; fi
+          python3 scripts/prepare-store-gallery.py --optimize
 
       - name: Conferir sintaxe e imports
         run: npm run check

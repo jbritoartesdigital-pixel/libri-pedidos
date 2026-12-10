@@ -594,3 +594,37 @@ html[data-libri-shop="on"] #libri-privacy button{min-height:32px;font-size:11px}
  .shop-collection-section .shop-family-card .shop-benefit{margin-bottom:8px}
  .shop-collection-section .shop-family-card .shop-product-link{margin-top:0;padding-top:5px}
 }
+
+.shop-compare-grid{display:grid;gap:8px;padding:12px 0}
+.shop-compare-card{border:1px solid var(--shop-line);border-radius:10px;padding:12px}
+.shop-compare-heading{display:flex;align-items:start;justify-content:space-between;gap:8px;font-size:14px}
+.shop-compare-heading b{color:var(--shop-accent);white-space:nowrap}
+.shop-compare-features{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px}
+.shop-compare-features span{display:grid;gap:3px;background:var(--shop-paper);border:1px solid var(--shop-line);border-radius:7px;padding:7px;font-size:12px;line-height:1.4;overflow-wrap:anywhere}
+.shop-compare-features small{font-size:10px;color:var(--shop-muted)}
+.shop-scene-recommendation{display:block;color:var(--wine);font-size:11px;margin-top:3px}
+.shop-resume-bag{display:flex;justify-content:space-between;align-items:center;width:100%;background:var(--shop-paper);border:1px solid var(--shop-line);color:var(--shop-ink);border-radius:9px;padding:10px 14px;text-align:left;gap:10px;margin:0 0 10px;cursor:pointer}
+.shop-resume-bag strong,.shop-resume-bag small{display:block}.shop-resume-bag strong{font-size:14px}.shop-resume-bag small{font-size:12px;color:var(--shop-muted);margin-top:3px}
+@media(max-width:350px){.shop-compare-features{grid-template-columns:1fr}.shop-compare-heading{flex-wrap:wrap}}
+
+/* Add-ons deserve a full product page, while the bag shows only selections. */
+.shop-cart-included{grid-column:1/-1;margin:0;color:var(--shop-accent);font-size:12px}
+.shop-selected-extras{grid-column:1/-1;display:grid;gap:5px;font-size:12px}
+.shop-selected-extras>div{display:flex;gap:10px;justify-content:space-between}
+.shop-addons-page{padding-bottom:20px}.shop-addons-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.shop-addon-product{min-width:0;border:1px solid var(--shop-line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;background:var(--shop-paper)}
+.shop-addon-art{display:block;width:100%;aspect-ratio:1;object-fit:contain;background:var(--shop-paper)}
+.shop-addon-product-copy{padding:14px;display:grid;gap:8px}
+.shop-addon-product-copy h2{font:500 23px/1.2 var(--store-serif);margin:0;color:var(--shop-ink)}
+.shop-addon-product-copy p{font-size:13px;line-height:1.5;margin:0;color:var(--shop-muted)}
+.shop-addon-choices{display:grid;gap:6px}
+.shop-addon-choices label{display:grid;grid-template-columns:20px minmax(0,1fr) auto;align-items:center;gap:8px;cursor:pointer;border:1px solid var(--shop-line);padding:9px 10px;border-radius:8px;min-height:44px;font-size:13px}
+.shop-addon-choices label:has(input:checked){border-color:var(--shop-accent);background:var(--shop-paper)}
+.shop-addon-choices input{margin:0;width:18px;height:18px;accent-color:var(--shop-accent)}
+.shop-addon-choices b{white-space:nowrap;color:var(--shop-accent)}
+.shop-addons-family{font:500 22px/1.25 var(--store-serif);margin:20px 0 10px}
+.shop-addons-page .shop-package-extras{margin-top:12px;padding:12px}
+.shop-addons-footer{position:sticky;bottom:0;z-index:5;background:var(--shop-paper);border-top:1px solid var(--shop-line);padding:10px 0 max(10px,env(safe-area-inset-bottom));margin-top:16px;display:grid;gap:7px}
+.shop-addons-footer .v3-total{margin:0;padding:8px 12px}.shop-addons-footer .shop-primary{width:100%;min-height:48px}
+.shop-collection-hint{display:none}
+@media(max-width:700px){.shop-addons-grid{grid-template-columns:minmax(0,1fr);gap:14px}.shop-addon-product{display:grid;grid-template-columns:minmax(0,40%) minmax(0,1fr);align-items:start}.shop-addon-art{margin-top:10px}.shop-addon-product-copy{padding:12px 10px;gap:7px}.shop-addon-product-copy h2{font-size:19px}.shop-addon-product-copy p{font-size:12px}.shop-addon-choices label{padding:7px;gap:5px;grid-template-columns:18px minmax(0,1fr);font-size:12px}.shop-addon-choices b{grid-column:2}.shop-collection-hint{display:block;font-size:12px;line-height:1.4;color:var(--shop-muted);margin:0 0 9px}.shop-collection-hint span{color:var(--shop-accent);padding-left:3px}.shop-collection-section>.shop-section-heading{margin-bottom:4px}}

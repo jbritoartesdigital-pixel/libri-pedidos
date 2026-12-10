@@ -369,3 +369,6 @@ body:has(.v97-checkout) #libri-privacy{position:static;flex-shrink:0;margin:8px 
 .shop-event-other[open] .shop-event-other-options{grid-template-columns:repeat(2,minmax(0,1fr))}
 .shop-filters{flex-wrap:nowrap;overflow-x:auto;gap:5px;margin:0 0 6px}.shop-filters button{min-height:36px;padding:6px 10px}
 @media(max-height:740px){.shop-event-illustration{height:clamp(72px,16vh,120px)}}
+
+/* Optional invitation additions: small approved thumbnail with title and selector. */
+.shop-cart-addons .shop-addon-option{display:grid;grid-template-columns:48px minmax(0,1fr);align-items:center;gap:4px 10px;margin:12px 0}.shop-addon-thumb{display:block;width:48px;height:48px;object-fit:cover;border-radius:7px;grid-row:span 2}.shop-addon-option>.shop-select{grid-column:2;margin:0;min-width:0}.shop-addon-option>span{font-weight:500}

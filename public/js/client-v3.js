@@ -114,10 +114,10 @@ shopBrowseFilter=SHOP_EVENTS.some(x=>x[0]===state.shopBrowseFilter)?state.shopBr
 // Store selection identifiers only: no personal data, prices or payment authority.
 state.cartItems = Array.isArray(state.cartItems) ? state.cartItems.filter(x=>x&&typeof x.productCode==='string'&&typeof x.variantCode==='string'&&Array.isArray(x.addonCodes)).slice(0,3) : [];
 const cartFamily = code => code.startsWith('atelie_')?'identity':/^retrospectiva(?:_|$)/.test(code)?'retrospective':'invitation';
-function putCart(item) {
+function putCart(item,{replacementConfirmed=false}={}) {
   const old=state.cartItems.find(x=>cartFamily(x.productCode)===cartFamily(item.productCode));
   if(old){
-    if(old.productCode!==item.productCode||old.variantCode!==item.variantCode){if(!window.confirm('Substituir o serviço anterior por este? Confira novamente os itens e adicionais do novo pacote.'))return false;}
+    if(old.productCode!==item.productCode||old.variantCode!==item.variantCode){if(!replacementConfirmed&&!window.confirm('Substituir o serviço anterior por este? Confira novamente os itens e adicionais do novo pacote.'))return false;}
     else if(old.extras?.length&&!item.extras)item={...item,extras:old.extras};
   }
   cartQuote=null;
@@ -616,7 +616,10 @@ async function moveExtraFlow({skip=false}={}){
  try{
   const data=await request('/api/v3/cart/quote',{eventType:state.eventType,paymentMethod:'pix',items:proposedItems});
   if(extraFlow!==f)return;
-  if(!window.confirm('Confirmar personalização? Novo total no Pix: '+money(data.quote.totalCents)+'. Nenhuma cobrança será criada agora.')){f.busy=false;renderExtraQuestion();return;}
+  const original=state.cartItems;
+  const accepted=legacyCommercial?window.confirm('Confirmar personalização? Novo total no Pix: '+money(data.quote.totalCents)+'. Nenhuma cobrança será criada agora.'):await confirmShopChange({title:'Confirmar adicionais?',description:'Confira o novo valor. Nenhuma cobrança será criada agora.',total:money(data.quote.totalCents),accept:'Aplicar adicionais'});
+  if(extraFlow!==f||state.cartItems!==original)return;
+  if(!accepted){f.busy=false;renderExtraQuestion();return;}
   state.cartItems=proposedItems;modalClose();await openCart();
  }catch(e){f.busy=false;renderExtraQuestion();const msg=document.createElement('p');msg.setAttribute('role','alert');msg.textContent=e.message;modalRoot.querySelector('.v3-modal-card')?.prepend(msg);}
 }
@@ -637,8 +640,12 @@ function showCartServiceOptions(family){
 function cartInvitationAddons(item,i){
  if(!PRODUCTS[item.productCode])return '';
  const groups=ADDON_GROUPS.filter(g=>(g[0]!=='confirmation'||INTERACTIVE.has(item.productCode))&&(g[0]!=='filter'||!(item.addonCodes||[]).some(code=>groupCode(code)==='moments'))&&catalog.addons.some(a=>a.group===g[0]));
- if(!groups.length)return '';
- return '<details class="shop-cart-addons" data-cart-group="invite-'+clean(item.productCode)+'" '+(cartOpenDetails.has('invite-'+item.productCode)?'open':'')+'><summary>Adicionar opcionais ao convite</summary>'+(INTERACTIVE.has(item.productCode)?'<p>Confirmação pelo WhatsApp incluída gratuitamente.</p>':'')+groups.map(([group,name])=>'<label class="shop-addon-option"><img class="shop-addon-thumb" src="/images/store-covers/adicionais/'+clean(group)+'.webp" alt="" loading="lazy" decoding="async"><span>'+clean(name)+'</span><select class="shop-select" data-cart-addon-index="'+i+'" data-cart-addon-group="'+clean(group)+'"><option value="">Não incluir</option>'+catalog.addons.filter(a=>a.group===group).map(a=>'<option value="'+clean(a.code)+'" '+((item.addonCodes||[]).includes(a.code)?'selected':'')+'>'+clean(a.name)+' · '+money(a.priceCents)+'</option>').join('')+'</select></label>').join('')+'</details>';
+ const interactive=INTERACTIVE.has(item.productCode);
+ if(!groups.length&&!interactive)return '';
+ const confirmation='<div class="shop-cart-confirmation"><span class="shop-cart-confirmation-icon" aria-hidden="true">✓</span><div><strong>Confirmação pelo WhatsApp</strong><small>Já incluída no seu convite · R$ 0,00</small></div></div>';
+ const rows=groups.map(([group,name])=>{const options=catalog.addons.filter(a=>a.group===group),selected=options.find(a=>(item.addonCodes||[]).includes(a.code)),label=group==='confirmation'?'Confirmação com formulário e painel':name;
+ return '<label class="shop-addon-option"><img class="shop-addon-thumb" src="/images/store-covers/adicionais/'+clean(group)+'.webp" alt="" loading="lazy" decoding="async"><span>'+clean(label)+(group==='confirmation'?'<small>Gerencie as respostas em um painel.</small>':'')+'</span><select aria-label="'+clean(label)+'" class="shop-select" data-cart-addon-index="'+i+'" data-cart-addon-group="'+clean(group)+'"><option value="">'+(group==='confirmation'?'Manter WhatsApp grátis':'Não incluir')+'</option>'+options.map(a=>'<option value="'+clean(a.code)+'" '+(selected?.code===a.code?'selected':'')+'>'+clean(group==='confirmation'&&options.length===1?'Adicionar formulário':a.name)+' · '+money(a.priceCents)+'</option>').join('')+'</select></label>';}).join('');
+ return (interactive?confirmation:'')+(groups.length?'<details class="shop-cart-addons" data-cart-group="invite-'+clean(item.productCode)+'" '+(cartOpenDetails.has('invite-'+item.productCode)?'open':'')+'><summary>Personalize com adicionais <span>Opcional</span></summary>'+rows+'</details>':'');
 }
 let cartAddonBusy=false;
 async function changeCartAddon(index,group,code){
@@ -708,11 +715,11 @@ function renderCart() {
   }).join('');
   const totals=cartQuote?'<div class="v3-lines">'+(cartQuote.discountCents?'<div class="v3-line"><span>Subtotal</span><b>'+money(cartQuote.grossCents)+'</b></div>':'')+
     (cartQuote.discountCents?'<div class="v3-line v105-cart-discount"><span>'+ (cartQuote.combinedDiscountPercent?'Desconto combinado ('+cartQuote.combinedDiscountPercent+'%)':'Desconto do convite') +'</span><b>− '+money(cartQuote.discountCents)+'</b></div>':'')+
-    '</div><div class="v3-total"><div><strong>Total no Pix</strong><small>Valor estimado, antes de escolher a data</small></div><b>'+money(cartQuote.totalCents)+'</b></div>':'';
+    '</div><div class="v3-total"><div><strong>Total no Pix</strong><small>Antes de escolher a data</small></div><b>'+money(cartQuote.totalCents)+'</b></div>':'';
   const notice=cartError?'<div class="v3-notice" role="alert">'+clean(cartError)+'</div>':'';
   if(editorial){
     setShopMode(true);const revision=++shopRenderRevision;
-    root.innerHTML='<section class="shop-shell shop-cart" data-shop-view="cart"><button type="button" class="shop-nav-back" data-action="shop-back">← Voltar</button>'+shopHeading('Sua seleção','Sua sacola',items.length+' '+(items.length===1?'serviço selecionado':'serviços selecionados'))+(cartQuote?'<p class="shop-cart-total-top" role="status"><strong>Total no Pix: '+money(cartQuote.totalCents)+'</strong></p>':'')+'<div class="shop-cart-layout"><div class="shop-cart-lines"><div class="v3-cart-list">'+(lines||'<p>Sua sacola está vazia.</p>')+'</div></div><aside class="shop-cart-summary v97-cart-summary"><h2>Resumo do pedido</h2>'+totals+notice+'<button class="shop-link shop-add-service" type="button" data-action="cart-more">Adicionar outro serviço</button>'+(items.length&&cartQuote&&!cartError?'<button class="shop-primary" type="button" data-action="cart-unified-checkout">Continuar para entrega e pagamento</button>':'')+'<p class="shop-cart-hint">Confira a previsão de entrega e o valor final antes de pagar. O briefing vem depois da confirmação.</p></aside></div></section>';
+    root.innerHTML='<section class="shop-shell shop-cart" data-shop-view="cart"><button type="button" class="shop-nav-back" data-action="shop-back">← Voltar</button>'+shopHeading('Sua seleção','Sua sacola',items.length+' '+(items.length===1?'serviço selecionado':'serviços selecionados'))+'<div class="shop-cart-layout"><div class="shop-cart-lines"><div class="v3-cart-list">'+(lines||'<p>Sua sacola está vazia.</p>')+'</div></div><aside class="shop-cart-summary v97-cart-summary"><h2>Resumo do pedido</h2>'+totals+notice+''+(items.length&&cartQuote&&!cartError?'<button class="shop-primary shop-cart-continue" type="button" data-action="cart-unified-checkout">Continuar pedido <span aria-hidden="true">›</span></button>':'')+'<button class="shop-link shop-add-service" type="button" data-action="cart-more">+ Adicionar outro serviço</button><p class="shop-cart-hint">Na próxima etapa, escolha a data e confira o valor final antes de pagar.</p></aside></div></section>';
     root.setAttribute('aria-busy','false');shopBag();mountShopPortfolio(root);void loadShopArt(revision);markShopHistory('cart');root.querySelectorAll('[data-cart-addon-index]').forEach(sel=>sel.addEventListener('change',async()=>{sel.disabled=true;await changeCartAddon(Number(sel.dataset.cartAddonIndex),sel.dataset.cartAddonGroup,sel.value);}));return;
   }
   panel('Seu pedido','Confira o que você escolheu.',
@@ -970,7 +977,12 @@ async function handleShopAction(action,value){
   let selectionItem;if(shopFamily==='invitation'){if(!currentVariant())return true;if(!quote||liveQuoteKey!==quoteKey())await refreshQuote();if(!quote||liveQuoteKey!==quoteKey())return true;selectionItem={productCode:state.productCode,variantCode:state.variantCode,addonCodes:[...state.addonCodes],comboCode:quote.combo?.code||''};}
   else if(shopFamily==='identity'){if(!item.source.variantCode)return true;selectionItem={productCode:'atelie_'+item.code,variantCode:item.source.variantCode,addonCodes:[]};}
   else selectionItem={productCode:item.source.productCode,variantCode:item.source.variantCode,addonCodes:[]};
-  if(putCart(selectionItem)){shopView='';setShopMode(false);await openCart();if(shopFamily==='invitation')await offerCartUpsell(selectionItem);}return true;
+  const original=state.cartItems,old=original.find(x=>cartFamily(x.productCode)===cartFamily(selectionItem.productCode)),selectedFamily=shopFamily;
+  if(old&&(old.productCode!==selectionItem.productCode||old.variantCode!==selectionItem.variantCode)){
+   const approved=await confirmShopChange({title:'Trocar serviço da sacola?',description:'O serviço anterior será substituído. Confira os itens e adicionais do novo pacote.',accept:'Substituir serviço',cancel:'Manter anterior'});
+   if(!approved||state.cartItems!==original||shopView!=='detail')return true;
+  }
+  if(putCart(selectionItem,{replacementConfirmed:true})){shopView='';setShopMode(false);await openCart();if(selectedFamily==='invitation')await offerCartUpsell(selectionItem);}return true;
  }
  return false;
 }
@@ -998,7 +1010,21 @@ function render() {
     default: state.step='event';renderEvent();
   }
 }
+let shopConfirmPending=null;
+function confirmShopChange({title,description,total='',accept='Confirmar',cancel='Voltar'}){
+ if(shopConfirmPending)return Promise.resolve(false);
+ return new Promise(resolve=>{
+  const finish=value=>{shopConfirmPending=null;modalRoot.hidden=true;modalRoot.innerHTML='';resolve(value);};
+  shopConfirmPending=finish;
+  modalRoot.innerHTML='<div class="v3-modal-card shop-confirm-card" role="dialog" aria-modal="true" aria-labelledby="shop-confirm-title" tabindex="-1"><h2 id="shop-confirm-title">'+clean(title)+'</h2><p>'+clean(description)+'</p>'+(total?'<div class="shop-confirm-total"><span>Total no Pix</span><strong>'+clean(total)+'</strong></div>':'')+'<div class="v3-action-row"><button type="button" class="v3-btn v3-btn-text" data-confirm-no>'+clean(cancel)+'</button><button type="button" class="v3-btn v3-btn-primary" data-confirm-yes>'+clean(accept)+'</button></div></div>';
+  modalRoot.hidden=false;
+  modalRoot.querySelector('[data-confirm-no]').addEventListener('click',()=>finish(false),{once:true});
+  modalRoot.querySelector('[data-confirm-yes]').addEventListener('click',()=>finish(true),{once:true});
+  modalRoot.querySelector('[role="dialog"]').focus({preventScroll:true});
+ });
+}
 function modalClose() {
+  if(shopConfirmPending){const finish=shopConfirmPending;finish(false);}
   shopCartOffer=null;
   pendingAdd=false;
   if(modalRoot.querySelector('.v3-offer-card')&&offer&&!state.offerFinished){

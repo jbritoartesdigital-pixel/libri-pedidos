@@ -17,6 +17,7 @@ export function mountV3Checkout(root,{items,eventType,eventSubtype='',eventDate=
   const hasInvite=cart.items.some(i=>! /^(atelie_|retrospectiva)/.test(i.productCode));
   const blackSelection=()=>blackClaim?{blackLibriClaimId:blackClaim.id,clientRequestId:attemptKey,customer:{name:form.name,whatsapp:form.whatsapp,email:form.email}}:{};
   function readForm(){
+    
     const couponDetails=root.querySelector('#v3-coupon-details');if(couponDetails)couponOpen=couponDetails.open;
     for(const k of ['name','whatsapp','instagram','honoreeName','eventDate','paymentMethod','couponCode']){
       const el=root.querySelector('[name="'+k+'"]');if(el)form[k]=el.value;
@@ -96,7 +97,7 @@ export function mountV3Checkout(root,{items,eventType,eventSubtype='',eventDate=
       if(!quote||!terms||(!form.deliveryWindow&&!(urgentQuote&&urgentAccepted))||!accepted.has('general')||terms.services.some(x=>!accepted.has(x.family))){error='Confira a agenda e aceite todas as condições.';render();return;}
       if(simulationMode){
         if(urgentQuote&&urgentAccepted){error='Para simular um pagamento confirmado, escolha uma data com entrega normal disponível. O encaixe ainda dependeria de aprovação.';render();return;}
-        try{const {beginCustomerSimulation}=await import('./client-v3-customer-simulation.js?v=1');beginCustomerSimulation({quote,eventType,form,window:form.deliveryWindow});detach();}
+        try{const {beginCustomerSimulation}=await import('./client-v3-customer-simulation.js?v=2');beginCustomerSimulation({quote,eventType,form,window:form.deliveryWindow});detach();}
         catch(e){error=e.message||'Não foi possível iniciar a simulação.';render();}
         return;
       }

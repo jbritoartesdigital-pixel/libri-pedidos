@@ -1176,8 +1176,9 @@ test('V126 invitation photo requirements follow explicit appearance and no separ
   const s=buildV3ModuleSchema(order,services,'convite',{convite:{appearance_choice:choice,outfit_choice:'send_photo'}});
   assert.ok(!s.sections.flatMap(s=>s.fields).some(f=>f.key==='private_photo_authorization'));
   const rule=s.uploadRules.find(r=>r.fieldKey==='person_photos');
-  if(choice==='no')assert.equal(rule,undefined);else{assert.equal(rule.min,choice==='yes'?2:0);assert.equal(rule.requiresUploadAuthorization,true);}
+  if(choice==='no')assert.equal(rule,undefined);else{assert.equal(rule.min,choice==='yes'?1:0);assert.equal(rule.requiresUploadAuthorization,true);}
   if(choice!=='yes')assert.ok(s.uploadRules.every(r=>r.min===0));
+  if(choice==='yes'){assert.deepEqual(s.uploadRules.filter(r=>r.min>0).map(r=>r.fieldKey),['person_photos']);assert.ok(s.uploadRules.some(r=>r.fieldKey==='person_full_body'&&r.min===0&&r.requiresUploadAuthorization));assert.ok(s.uploadRules.some(r=>r.fieldKey==='decoration_photos'&&r.min===0));assert.ok(s.uploadRules.some(r=>r.fieldKey==='outfit_photos'&&r.min===0));}
  }
 });
 test('V126 submission exposes module and field keys for missing information',async t=>{
@@ -1334,4 +1335,23 @@ test('linked album upgrade charges only the difference after delivery without ch
  assert.equal(scope.addons.some(x=>x.code==='moments_premium'),true);
  assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS n FROM v2_payments WHERE order_id=?').get(order.orderId).n,1);
  assert.equal((await linkedV3MomentsOptions(env,token))[0].code,'moments_exclusive');
+});
+
+import {contextV3Briefing} from '../src/lib/v3-modular-briefing.js';
+import {readV3AccessLinks,saveV3AccessLinks} from '../src/lib/v3-customer-access-links.js';
+test('customer access links are scoped to purchased add-ons and unavailable before payment',async()=>{
+ const {db,input}=await setup(['confirmation_libri']);
+ const order=await createV3OrderRecords(db,input);
+ const ctx=await contextV3Briefing(db,order.publicToken);
+ assert.deepEqual((await readV3AccessLinks(db,ctx,{admin:true})).map(x=>x.key),['rsvpPublic','rsvpManager']);
+ const saved=await saveV3AccessLinks(db,ctx,{confirmed:true,links:{rsvpPublic:'https://rsvp.libriconvites.com.br/evento',rsvpManager:'https://rsvp.libriconvites.com.br/gerenciar'}});
+ assert.equal(saved[0].url,'https://rsvp.libriconvites.com.br/evento');
+ assert.deepEqual(await readV3AccessLinks(db,ctx),[]);
+ await assert.rejects(saveV3AccessLinks(db,ctx,{confirmed:true,links:{momentsPublic:'https://moments.libriconvites.com.br/evento'}}),/não contratado/);
+ await assert.rejects(saveV3AccessLinks(db,ctx,{confirmed:true,links:{rsvpPublic:'https://libriconvites.com.br.evil.example/test'}}),/HTTPS/);
+ const released={...ctx,locked:false};
+ assert.equal((await readV3AccessLinks(db,released)).length,2);
+ await saveV3AccessLinks(db,ctx,{confirmed:true,links:{rsvpManager:''}});
+ assert.equal((await readV3AccessLinks(db,released)).length,1);
+ assert.deepEqual(await readV3AccessLinks(db,{...released,cancellation:{status:'completed'}}),[]);
 });

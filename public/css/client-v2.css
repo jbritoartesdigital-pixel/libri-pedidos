@@ -2411,3 +2411,43 @@ body:is(.libri-v3-area-body,.libri-manual-body,.libri-legacy-area,.libri-legacy-
 @media(max-width:420px){.private-order-progress li{font-size:10px}.libri-v3-area .private-wizard{padding:14px}.private-form-footer>.btn{font-size:12px}}
 
 .private-simulation-banner{padding:10px 16px;background:#e9d6d7;color:#392b30;font-size:12px;text-align:center;line-height:1.6}.private-simulation-banner a{color:inherit;text-decoration:underline;font-weight:700}.manual-quote-status{font-size:11px;margin:0;color:var(--private-muted)}
+
+/* Private portal: paint the viewport including the bottom safe area. */
+html:has(body.libri-v3-area-body){background:#fbf5f3;min-height:100%;overflow-x:clip}
+body.libri-v3-area-body{min-height:100dvh;padding-bottom:max(16px,env(safe-area-inset-bottom));display:flow-root}
+@media(prefers-color-scheme:dark){html:has(body.libri-v3-area-body){background:#211b20;color-scheme:dark}}
+.private-desktop-layout,.private-desktop-main,.private-desktop-side{display:grid;gap:12px;min-width:0;align-content:start}
+.private-section-link{text-decoration:none}
+@media(min-width:950px){
+ body.libri-v3-area-body .site-header,#app.libri-v3-area{width:min(1120px,calc(100% - 64px));max-width:1120px}
+ .private-desktop-layout{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px;align-items:start}
+ .private-desktop-main,.private-desktop-side{gap:14px}
+ .libri-v3-area .private-wizard{max-width:850px;width:100%;margin-inline:auto}
+}
+
+.private-access-description{display:block;color:var(--private-muted);font-size:11px;font-weight:400;margin-top:3px;line-height:1.4}
+
+/* Match the commercial storefront: warm ivory and rose, never purple-on-white. */
+body.libri-v3-area-body{--private-bg:#fcfaf7;--private-surface:#fff;--private-ink:#392b2d;--private-muted:#796a6b;--private-line:#e9e0db;--private-rose:#87545e;--bg:var(--private-bg);--surface:var(--private-surface);--surface-solid:var(--private-surface);--ink:var(--private-ink);--muted:var(--private-muted);--line:var(--private-line);--rose:var(--private-rose)}
+html:has(body.libri-v3-area-body){background:#fcfaf7}
+@media(prefers-color-scheme:dark){body.libri-v3-area-body{--private-bg:#20181b;--private-surface:#302427;--private-ink:#f6e9e2;--private-muted:#d2bcb5;--private-line:#654c50;--private-rose:#e4b6a5}html:has(body.libri-v3-area-body){background:#20181b}}
+.libri-v3-area .private-wizard :is(.input,.textarea,.choice-card){background:var(--private-surface);color:var(--private-ink);border:1px solid var(--private-line);box-shadow:none}
+.libri-v3-area .private-wizard .choice-card:has(input:checked){border-color:var(--private-rose);background:color-mix(in srgb,var(--private-rose) 13%,var(--private-surface));color:var(--private-ink)}
+.libri-v3-area .private-wizard .choice-card{min-height:48px;padding:10px 12px;border-radius:10px}
+.libri-v3-area .private-wizard .choice-card input{accent-color:var(--private-rose)}
+.libri-v3-area .private-wizard :is(label,.choice-card span){color:var(--private-ink)}
+.libri-v3-area .private-wizard :is(.field-help,small,p){color:var(--private-muted);line-height:1.55}
+.libri-v3-area .private-wizard .field{gap:6px;margin-bottom:14px}
+.libri-v3-area .private-wizard .private-form-step>p{font-size:13px}
+.libri-v3-area .private-upload-section{display:grid;gap:12px}
+.libri-v3-area .private-upload-intro{margin:0;font-size:12px}
+.libri-v3-area .private-upload-card{display:grid;gap:7px;border:1px solid var(--private-line);border-radius:12px;padding:12px;margin:0;background:var(--private-surface)}
+.libri-v3-area .private-upload-title{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.libri-v3-area .private-upload-title small{font-size:11px;font-weight:500}
+.libri-v3-area .private-upload-card p{margin:0;font-size:13px}
+.libri-v3-area .private-upload-picker{position:relative;display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px 12px;border:1px dashed var(--private-rose);border-radius:9px;color:var(--private-rose)!important;font-size:13px;font-weight:700;cursor:pointer}
+.libri-v3-area .private-upload-picker input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.libri-v3-area .private-upload-picker:focus-within{outline:2px solid var(--private-rose);outline-offset:2px}
+.libri-v3-area .private-upload-picker.disabled{opacity:.55;cursor:default}
+.libri-v3-area .private-upload-file{padding:8px 10px;border:1px solid var(--private-line);border-radius:9px;font-size:12px;overflow-wrap:anywhere}
+@media(min-width:950px){.libri-v3-area .private-upload-section{grid-template-columns:repeat(2,minmax(0,1fr))}.libri-v3-area .private-upload-intro{grid-column:1/-1}}

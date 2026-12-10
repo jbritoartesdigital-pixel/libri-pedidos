@@ -178,8 +178,8 @@ async function smoke(galleryOnly=false){
    await page.locator('[data-shop-view="home"]').waitFor();
    assert.equal(await page.locator('.shop-family-card').count(),3);assert.equal(await page.locator('.shop-collection-hint').count(),1);
    assert.equal(await page.locator('.shop-family-card .shop-product-link').count(),3);
-   assert.equal(await page.locator('.shop-faq-group').count(),0);
-   assert.deepEqual(await page.locator('.shop-faq summary').allTextContents(),["Quando recebo minha criação?","Como é feito o pagamento?","Quando envio as informações da festa?","Posso pedir ajustes?","Os modelos vêm prontos para minha festa?"]);
+   assert.equal(await page.locator('.shop-faq-group').count(),5);
+   assert.deepEqual(await page.locator('.shop-faq summary').allTextContents(),["Como faço meu pedido?","Os modelos são personalizados?","Posso contratar mais de um serviço?","Tenho desconto ao contratar mais de um serviço?","Meu filho pode aparecer no convite animado?","Qual a diferença entre convite em vídeo e interativo?","Preciso instalar algum aplicativo?","Posso escolher qualquer tema para meu convite?","Meu filho pode aparecer junto com os personagens favoritos dele?","Como funciona a confirmação de presença?","Posso incluir sugestões de presentes no convite?","Meu convite interativo tem prazo de validade?","A identidade visual inclui produtos impressos?","Posso contratar uma identidade sem mascotinho?","Como envio as fotos da retrospectiva?","Quanto tempo terá minha retrospectiva?","Qual é o prazo de entrega?","Minha festa está próxima. Posso contratar?","Quais são as formas de pagamento?","Posso solicitar alterações?","Como recebo minha criação?","Por quanto tempo posso baixar meus arquivos?"]);
    assert.equal(await page.locator('.shop-faq details[open]').count(),0);
    await page.locator('.shop-faq summary').first().click();
    assert.equal(await page.locator('.shop-faq details[open]').count(),1);

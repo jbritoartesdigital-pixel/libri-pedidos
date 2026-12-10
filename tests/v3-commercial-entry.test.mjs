@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {commercialEntryCode,commercialEventAllowed} from '../public/js/client-v3-commercial-entry.js';
+import {commercialEntryCode,commercialEventAllowed,storeEventAllowed} from '../public/js/client-v3-commercial-entry.js';
 import {readFileSync} from 'node:fs';
 test('commercial links only select live invitation products, never prices or hidden items',()=>{
  const rows=[{code:'cinematic_video',variants:[{code:'cinematic_video_1'}]},{code:'book',variants:[]},{code:'atelie_essencia',variants:[{}]}];
@@ -46,4 +46,15 @@ test('live catalogue projection reflects the active database, never internal set
   assert.equal(DB.sqlite.prepare('SELECT COUNT(*) AS n FROM v2_orders').get().n,0);
   assert.equal(DB.sqlite.prepare('SELECT COUNT(*) AS n FROM v2_payments').get().n,0);
  }finally{DB.sqlite.close();}
+});
+
+test('storefront assortment follows the four approved categories without altering legacy rules',()=>{
+ const codes=['cinematic_video','cinematic_interactive','interactive_essential','interactive_gif','interactive_animated','book','infinite','premium'];
+ const list=e=>codes.filter(c=>storeEventAllowed(c,e));
+ assert.deepEqual(list('birthday'),['cinematic_video','cinematic_interactive','interactive_essential','interactive_gif','interactive_animated']);
+ assert.deepEqual(list('15_years'),['cinematic_video','cinematic_interactive','interactive_essential','interactive_animated','infinite']);
+ assert.deepEqual(list('wedding'),['interactive_essential','book','infinite','premium']);
+ for(const e of ['birthday_adult','celebration','baptism','graduation','corporate','other'])assert.deepEqual(list(e),codes.slice(0,7));
+ assert.deepEqual(list('unknown'),[]);
+ assert.equal(commercialEventAllowed('book','birthday'),false);
 });

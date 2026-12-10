@@ -50,6 +50,21 @@ class ReleasePlanTest(unittest.TestCase):
             finally:
                 os.chdir(previous)
 
+    def test_structural_reuses_only_verified_receipt(self):
+        for proof, force, expected in [(123, "false", "true"), (None, "false", "false"), (123, "true", "false")]:
+            with tempfile.TemporaryDirectory() as d:
+                old = Path.cwd()
+                try:
+                    os.chdir(d)
+                    with patch.object(rp, "published_base", return_value="base"), patch.object(rp, "git", side_effect=[b"src/lib/cart.js\\0", b""]), patch.object(rp, "validated_receipt", return_value=proof) as receipt, patch.object(rp, "output") as out, patch.dict(os.environ, {"FORCE_FULL": force, "GITHUB_STEP_SUMMARY": str(Path(d)/"summary")}, clear=False):
+                        rp.plan()
+                        self.assertEqual(out.call_args.kwargs["scope"], "structural")
+                        self.assertEqual(out.call_args.kwargs["reuse"], expected)
+                        if force == "true":
+                            receipt.assert_not_called()
+                finally:
+                    os.chdir(old)
+
     def run_pending(self, listing, new, env):
         previous = Path.cwd()
         with tempfile.TemporaryDirectory() as d:

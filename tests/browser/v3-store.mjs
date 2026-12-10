@@ -113,8 +113,8 @@ const server=createServer(async(req,res)=>{
    res.writeHead(result.status,Object.fromEntries(result.headers));res.end(Buffer.from(await result.arrayBuffer()));return;
   }
   const p=url.pathname==='/loja'?'client-v3.html':url.pathname==='/admin-v2'?'admin-v2.html':url.pathname.startsWith('/meu-pedido/')?'client-v2.html':url.pathname.slice(1);
-  if(!/^images\/store-covers\/[a-z0-9-]+\/[a-z0-9_-]+\.webp$/.test(p)&&!/^(client-v[23]\.html|admin-v2\.html|admin-manifest-v2\.webmanifest|(?:js|css|images|fonts)\/[a-z0-9_.-]+)$/.test(p)){res.writeHead(404);res.end();return;}
-  const mime=p.endsWith('.js')?'text/javascript':p.endsWith('.css')?'text/css':p.endsWith('.png')?'image/png':/\.jpe?g$/i.test(p)?'image/jpeg':p.endsWith('.webp')?'image/webp':p.endsWith('.mp4')?'video/mp4':p.endsWith('.ttf')?'font/ttf':'text/html';
+  if(!/^images\/store-gallery\/(?:manifest\.json|[a-z0-9-]+\.(?:mp4|webp))$/.test(p)&&!/^images\/store-covers\/[a-z0-9-]+\/[a-z0-9_-]+\.webp$/.test(p)&&!/^(client-v[23]\.html|admin-v2\.html|admin-manifest-v2\.webmanifest|(?:js|css|images|fonts)\/[a-z0-9_.-]+)$/.test(p)){res.writeHead(404);res.end();return;}
+  const mime=p.endsWith('.json')?'application/json':p.endsWith('.js')?'text/javascript':p.endsWith('.css')?'text/css':p.endsWith('.png')?'image/png':/\.jpe?g$/i.test(p)?'image/jpeg':p.endsWith('.webp')?'image/webp':p.endsWith('.mp4')?'video/mp4':p.endsWith('.ttf')?'font/ttf':'text/html';
   res.writeHead(200,{'content-type':mime});res.end(await readFile(path.join('public',p)));
  }catch(e){console.error(e);if(!res.headersSent)res.writeHead(500);res.end('fixture error');}
 });
@@ -194,7 +194,7 @@ try{
  for(const width of [390,360,320,1280]){
  const catalogue=await browser.newContext({viewport:{width,height:844},reducedMotion:'reduce'});
  await catalogue.addInitScript(()=>localStorage.setItem('libriPrivacyV1','deny'));
- await catalogue.route('**/*',route=>route.request().url().startsWith(origin+'/')?route.continue():route.abort());
+ await catalogue.route('**/*',route=>!route.request().url().startsWith(origin+'/')?route.abort():new URL(route.request().url()).pathname==='/images/store-gallery/manifest.json'?route.fulfill({json:{ids:[]}}):route.continue());
  const cp=await catalogue.newPage();cp.on('pageerror',e=>errors.push(e.message));
  await cp.goto(origin+'/loja');await cp.locator('[data-shop-view="home"]').waitFor();
  assert.equal(await cp.locator('.shop-family-card').count(),3);assert.equal(await cp.locator('.shop-portfolio-card').count(),11);assert.equal(await cp.locator('.shop-portfolio-card').filter({hasText:'Uma aventura no Bosque dos Cem Acres'}).locator('.shop-portfolio-placeholder svg').count(),1);assert.match(await cp.locator('.shop-portfolio-card').filter({hasText:'Uma aventura no Bosque dos Cem Acres'}).locator('.shop-portfolio-video').innerText(),/Capa ilustrativa/);assert.equal(await cp.locator('.shop-portfolio-card').first().locator('.shop-portfolio-media').getAttribute('data-preview'),'/images/libri-demo-carros.jpg');assert.equal(await cp.locator('.shop-portfolio-card').first().locator('.shop-portfolio-link').getAttribute('href'),'https://libriconvites.com.br/modelo-carros/');assert.equal(await cp.locator('.shop-portfolio-card').first().locator('h3').innerText(),'Carros · História curta');assert.equal(await cp.locator('.shop-portfolio-rail').evaluate(el=>el.scrollWidth>el.clientWidth),true);assert.equal(await cp.locator('.shop-hero').count(),0);assert.equal(await cp.locator('.v3-brand .v98-brand-mark').count(),0);assert.equal(await cp.locator('.v98-brand-wordmark').count(),1);await cp.locator('.v98-brand-wordmark').evaluate(img=>img.decode());assert.ok(await cp.locator('.v98-brand-wordmark').evaluate(img=>img.naturalWidth>0));assert.equal(await cp.locator('.v98-brand-wordmark').getAttribute('src'),'/images/1c109090-7567-4c22-8cf3-bacf95b8521e.png');assert.equal(await cp.locator('.v98-brand-wordmark').evaluate(img=>img.naturalWidth),2048);assert.ok(await cp.locator('.v98-brand-wordmark').evaluate(img=>{const r=img.getBoundingClientRect();return r.width/r.height>3.9&&r.width/r.height<4.5;}));assert.equal(await cp.locator('.v3-main').evaluate(el=>getComputedStyle(el).boxShadow),'none');assert.equal(await cp.locator('.v3-main').evaluate(el=>getComputedStyle(el).borderTopWidth),'0px');assert.equal(await cp.locator('.shop-featured-grid .shop-product').count(),0);assert.equal(await cp.locator('.v3-progress').count(),0);assert.equal(await cp.locator('#v3-live-basket').isVisible(),false);
@@ -239,6 +239,22 @@ try{
  await mediaContext.addInitScript(()=>localStorage.setItem('libriPrivacyV1','deny'));
  await mediaContext.route('**/*',r=>r.request().url().startsWith(origin+'/')?r.continue():r.abort());
  const mp=await mediaContext.newPage();await mp.goto(origin+'/loja?modelo=infinite');await mp.locator('[data-shop-view="events"]').waitFor();await click(mp,'shop-event','wedding');await mp.locator('[data-shop-view="detail"]').waitFor();const preview=mp.locator('.shop-example-gallery video').first();await preview.waitFor();assert.equal(await preview.getAttribute('src'),'/images/libri-demo-infinito.mp4');assert.equal(await preview.getAttribute('poster'),'/images/libri-demo-infinito.jpg');assert.equal(await preview.evaluate(v=>v.autoplay&&v.playsInline),true);await mp.waitForFunction(()=>{const v=document.querySelector('.shop-example-gallery video');return v&&v.currentTime>0;});if(await preview.evaluate(v=>v.muted)){await click(mp,'shop-sound');await mp.waitForFunction(()=>!document.querySelector('.shop-example-gallery video').muted);}assert.equal(await preview.evaluate(v=>v.muted),false);await mediaContext.close();
+ // Real reviewed clips generated by the build must have valid local media and actual posters.
+ const galleryManifest=await readFile('public/images/store-gallery/manifest.json','utf8').then(JSON.parse).catch(e=>{if(e.code==='ENOENT')return {ids:[]};throw e;});
+ if(galleryManifest.ids.length){
+  const gc=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
+  await gc.route('**/*',r=>r.request().url().startsWith(origin+'/')?r.continue():r.abort());
+  const g=await gc.newPage();await g.goto(origin+'/loja');
+  for(const id of galleryManifest.ids){
+   const base='/images/store-gallery/'+id;
+   const card=g.locator('.shop-portfolio-card').filter({has:g.locator('a[href="'+base+'.mp4"]')});
+   await card.waitFor();
+   assert.equal(await card.locator('img').getAttribute('src'),base+'.webp');
+   await card.locator('img').evaluate(async img=>{await img.decode();if(!img.naturalWidth)throw Error('Missing gallery poster');});
+   const media=await g.request.get(origin+base+'.mp4');assert.equal(media.status(),200);assert.match(media.headers()['content-type'],/video\/mp4/);assert.ok((await media.body()).length>0);
+  }
+  await g.screenshot({path:'artifacts/v3-browser/galeria-muse.png',fullPage:true});await gc.close();
+ }
  // Approved gallery entries must appear in home, the selected celebration catalogue and detail.
  const galleryContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
  await galleryContext.addInitScript(()=>localStorage.setItem('libriPrivacyV1','deny'));

@@ -22,8 +22,8 @@ const section=(id,title,fields)=>({id,title,fields});
 import {pendingPaidCapacityReview} from './v2-capacity-review.js';
 const filled=v=>Array.isArray(v)?v.length>0:v!==null&&v!==undefined&&String(v).trim()!=='';
 export async function contextV3Briefing(db,token){
-  const order=await db.prepare(`SELECT o.*,p.total_cents,p.payment_method,p.deposit_percent,p.balance_cents
-    FROM v2_orders o JOIN v3_order_checkout_snapshots s ON s.order_id=o.id
+  const order=await db.prepare(`SELECT o.*,p.total_cents,p.payment_method,p.deposit_percent,p.balance_cents,c.name AS customer_display_name
+    FROM v2_orders o JOIN v3_order_checkout_snapshots s ON s.order_id=o.id JOIN v2_customers c ON c.id=o.customer_id
     JOIN v2_order_pricing p ON p.order_id=o.id WHERE o.public_token=?`).bind(token).first();
   if(!order)return null;
   const [serviceRows,finance,cancellation]=await Promise.all([db.prepare('SELECT * FROM v3_order_services WHERE order_id=? ORDER BY id').bind(order.id).all(),originalV3FinancialState(db,order.id),getV3Cancellation(db,order.id)]);
@@ -46,7 +46,10 @@ export async function getV3ModularBriefing(db,token,context=null){
     variantName:s.snapshot.variant?.label||'',submittedAt:s.briefing_submitted_at,complementNote:s.complement_note,reviewedAt:s.reviewed_at,deliveryWindow:s.delivery_start?{start:s.delivery_start,end:s.delivery_end}:null,scheduledAt:s.scheduled_at,dependsOnIdentity:s.depends_on_identity===null?null:Boolean(s.depends_on_identity),totalCents:s.effective_snapshot_json?s.snapshot.totalCents:s.total_cents,originalTotalCents:s.total_cents,productionDays:s.production_days,
     blackLibri:s.snapshot.blackLibri||null,extras:(s.snapshot.v3Extras||[]).map(x=>({name:x.name,quantity:x.quantity,totalCents:x.totalCents}))}));
   const [urgency,capacityReview]=await Promise.all([db.prepare('SELECT status,urgency_percent AS percent,decision_note AS note,requested_delivery_start AS start,requested_delivery_end AS end FROM v2_urgency_requests WHERE order_id=?').bind(order.id).first(),locked?false:pendingPaidCapacityReview(db,order.id)]);
-  const base={cancellation,urgency,capacityReview,orderCode:order.order_code,locked,orderStatus:order.status,aggregate:summarizeV3Order(services,{locked,orderStatus:order.status,capacityReview}),payment:{totalCents:order.total_cents,method:order.payment_method,depositPercent:order.deposit_percent,depositCents:finance?.row.deposit_cents,receivedCents:finance?.paidCents||0,remainingCents:finance?.remainingCents??order.total_cents,fullyPaid:!!finance?.fullyPaid},
+  const setting=await db.prepare("SELECT value FROM v2_settings WHERE key='libri_whatsapp'").first();
+  const phone=String(setting?.value||'').replace(/\D/g,'');
+  const supportWhatsappUrl=/^\d{10,15}$/.test(phone)?'https://wa.me/'+phone+'?text='+encodeURIComponent('Olá, Libri! Gostaria de falar sobre meu pedido '+order.order_code+'.'):null;
+  const base={customerFirstName:String(order.customer_display_name||'').trim().split(/\s+/)[0]||'',supportWhatsappUrl,cancellation,urgency,capacityReview,orderCode:order.order_code,locked,orderStatus:order.status,aggregate:summarizeV3Order(services,{locked,orderStatus:order.status,capacityReview}),payment:{totalCents:order.total_cents,method:order.payment_method,depositPercent:order.deposit_percent,depositCents:finance?.row.deposit_cents,receivedCents:finance?.paidCents||0,remainingCents:finance?.remainingCents??order.total_cents,fullyPaid:!!finance?.fullyPaid},
     deliveryWindow:{start:order.delivery_start,end:order.delivery_end,provisional:services.some(s=>s.production_days>0)},event:{honoreeName:order.honoree_display_name,date:order.event_date,type:order.event_type},services:purchased};
   if(locked)return {...base,modules:[],revision:await pendingV3Revision(db,order.id)};
   await Promise.all(services.map(async(s,i)=>{[purchased[i].progress,purchased[i].delivery]=await Promise.all([getV3ServiceProgress(db,s),getV3Delivery(db,s)]);}));
@@ -59,8 +62,7 @@ export async function getV3ModularBriefing(db,token,context=null){
     m.uploads=uploads.filter(u=>u.family===m.module&&services.some(s=>s.family===m.module&&(!s.originals_until||Date.now()<Date.parse(s.originals_until)))).map(u=>({id:u.id,fieldKey:u.field_key,originalFilename:u.original_filename,mimeType:u.mime_type,sizeBytes:u.size_bytes,
       contentPath:'/api/v2/customer-area/'+token+'/v3/briefing/'+u.family+'/uploads/'+u.id+'/content'}));
   }
-  const setting=await db.prepare("SELECT value FROM v2_settings WHERE key='libri_whatsapp'").first();
-  const phone=String(setting?.value||'').replace(/\D/g,'');
+
   // Private, paid orders only. A request is not a payment or album entitlement.
   const albumService=services.find(s=>s.family==='convite'&&s.production_status!=='cancelled');
   const momentsUpgrades=(!order.archived_at&&finance?.fullyPaid===true&&albumService&&/^\d{10,15}$/.test(phone))

@@ -628,3 +628,26 @@ html[data-libri-shop="on"] #libri-privacy button{min-height:32px;font-size:11px}
 .shop-addons-footer .v3-total{margin:0;padding:8px 12px}.shop-addons-footer .shop-primary{width:100%;min-height:48px}
 .shop-collection-hint{display:none}
 @media(max-width:700px){.shop-addons-grid{grid-template-columns:minmax(0,1fr);gap:14px}.shop-addon-product{display:grid;grid-template-columns:minmax(0,40%) minmax(0,1fr);align-items:start}.shop-addon-art{margin-top:10px}.shop-addon-product-copy{padding:12px 10px;gap:7px}.shop-addon-product-copy h2{font-size:19px}.shop-addon-product-copy p{font-size:12px}.shop-addon-choices label{padding:7px;gap:5px;grid-template-columns:18px minmax(0,1fr);font-size:12px}.shop-addon-choices b{grid-column:2}.shop-collection-hint{display:block;font-size:12px;line-height:1.4;color:var(--shop-muted);margin:0 0 9px}.shop-collection-hint span{color:var(--shop-accent);padding-left:3px}.shop-collection-section>.shop-section-heading{margin-bottom:4px}}
+
+/* Boutique: a warm paper canvas, quiet ivory cards, and one clear commercial CTA.
+   The original collection artwork and aspect ratio remain unchanged. */
+html[data-libri-shop="on"]:not([data-v3-theme="dark"]) body{background:#f5eae5}
+html[data-libri-shop="on"]:not([data-v3-theme="dark"]) .v3-header-shell{background:#fffcf9!important;border-bottom-color:#e6d5cd!important}
+html[data-libri-shop="on"]:not([data-v3-theme="dark"]) .shop-shell{--shop-paper:#fffcf9;--shop-ink:#493237;--shop-muted:#695357;--shop-accent:#87545e;--shop-line:#e6d5cd}
+html[data-libri-shop="on"]:not([data-v3-theme="dark"]) .v98-brand-wordmark{filter:contrast(1.13) saturate(1.08) brightness(.94)}
+.shop-shell[data-shop-view="home"] .shop-collection-section{margin-top:8px}
+.shop-collection-section .shop-family-card,.shop-shell :is(.shop-catalog-card){border:1px solid var(--shop-line);border-radius:10px;background:var(--shop-paper);overflow:hidden;box-shadow:0 5px 16px rgba(84,47,54,.055)}
+.shop-collection-section .shop-family-card .shop-cover,.shop-shell .shop-catalog-card .shop-cover{border-radius:0}
+.shop-collection-section .shop-family-card .shop-product-copy,.shop-shell .shop-catalog-card .shop-product-copy{padding:13px 15px 15px}
+.shop-collection-section .shop-family-card .shop-price,.shop-shell .shop-catalog-card .shop-price{font-size:16px;font-weight:750;color:var(--shop-ink);min-height:0}
+.shop-collection-section .shop-family-card .shop-product-copy h2{margin-bottom:5px}
+.shop-collection-section .shop-family-card .shop-benefit,.shop-shell .shop-catalog-card .shop-benefit{margin:7px 0 12px}
+.shop-collection-section .shop-family-card .shop-product-link,.shop-shell .shop-catalog-card .shop-product-link{display:flex;justify-content:space-between;align-items:center;min-height:40px;margin-top:auto;padding:9px 12px;border:0;border-radius:6px;background:#87545e;color:#fff;font-size:13px!important;font-weight:700!important;box-sizing:border-box}
+html[data-v3-theme="dark"] .shop-collection-section .shop-family-card .shop-product-link,html[data-v3-theme="dark"] .shop-shell .shop-catalog-card .shop-product-link{background:#e4b6a5;color:#392b2d}
+.shop-collection-section .shop-image-button:focus-visible,.shop-shell .shop-catalog-card .shop-image-button:focus-visible{outline:2px solid var(--shop-accent);outline-offset:-3px}
+@media(max-width:700px){
+ .shop-shell[data-shop-view="home"] .shop-collection-section{margin-top:5px}
+ .shop-collection-section .shop-family-card .shop-product-copy,.shop-shell .shop-catalog-card .shop-product-copy{padding:12px 12px 14px}
+ .shop-collection-section .shop-family-card .shop-price,.shop-shell .shop-catalog-card .shop-price{font-size:15px}
+ .shop-shell .shop-catalog-card .shop-product-link{font-size:12px!important;padding-inline:9px}
+}

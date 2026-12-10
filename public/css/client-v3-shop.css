@@ -529,3 +529,19 @@ html .shop-checkout-editorial .v3-term-row label{display:flex;align-items:center
 html .shop-checkout-editorial .shop-checkout-action{flex:none;padding:9px 0 max(6px,env(safe-area-inset-bottom));border-top:1px solid var(--shop-line);margin:0;background:transparent}
 html .shop-checkout-editorial .shop-checkout-action .v3-btn-primary{width:100%;min-height:52px;border-radius:9px;font-size:15px}
 @media(min-width:901px){html .shop-checkout-editorial #v3-unified-checkout>fieldset{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 36px}html .shop-checkout-editorial .v3-checkout-block{padding:18px 0!important}html .shop-checkout-editorial .shop-checkout-action{justify-content:flex-end}html .shop-checkout-editorial .shop-checkout-action .v3-btn-primary{width:min(100%,380px)}}
+
+/* Second review: compact purchase journey, discreet privacy and continuous gallery. */
+html[data-libri-shop="on"] .v3-site{display:flex!important;flex-direction:column;min-height:100dvh!important}
+html[data-libri-shop="on"] #libri-privacy{margin:auto 18px 8px auto!important;width:auto!important;max-width:calc(100% - 36px);padding:10px 0 0!important;font-size:11px}
+html[data-libri-shop="on"] #libri-privacy .libri-privacy-links{justify-content:flex-end;gap:0 12px}
+html[data-libri-shop="on"] #libri-privacy button{min-height:32px;font-size:11px}
+.shop-muse-rail{scroll-snap-type:none!important;scroll-behavior:auto!important}
+.shop-muse-loading{background:linear-gradient(135deg,#f4eae6,#d7bfc2);min-height:100%}
+.shop-detail-editorial .shop-detail-copy .shop-examples{margin-top:6px}
+.shop-detail-editorial .shop-detail-copy .shop-purchase{position:static;box-shadow:none}
+.shop-addon-checks{grid-column:2;display:grid;gap:8px}
+.shop-addon-checks label{display:flex;align-items:center;gap:8px;font-size:13px;min-height:32px;cursor:pointer}
+.shop-addon-checks input{width:18px;height:18px;accent-color:#9e6475;flex-shrink:0}
+.shop-package-extras .v3-extra-quantity{padding:8px 0}
+.shop-upsell .shop-addon-checks{padding:10px 0}
+@media(max-width:700px){.shop-detail-editorial .shop-detail-media{display:none}.shop-detail-editorial:has(.shop-detail-copy .shop-examples:empty) .shop-detail-media{display:block}.shop-detail-editorial .shop-detail-copy{gap:8px}.shop-detail-editorial .shop-detail-copy .shop-purchase{padding:4px 0}.shop-detail-editorial .shop-detail-copy .shop-examples{margin:0}}

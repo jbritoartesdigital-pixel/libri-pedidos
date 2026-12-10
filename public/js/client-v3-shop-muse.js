@@ -159,3 +159,7 @@ export async function loadMuseClips(fetcher=fetch){
   return museClipRegistry.filter(x=>approved.has(x.id)).map(x=>{const base='/images/store-gallery/'+x.id;const d=manifest.dimensions?.[x.id],ratio=d&&Number.isFinite(d.width)&&Number.isFinite(d.height)&&d.width>0&&d.height>0?d.width/d.height:9/16;const isDemo=/-demo$|-casamento-demo$|-modelo(?:-|$)/.test(x.id),real=x.id.includes('-real-')||!isDemo;return {...x,ratio,preview:'',url:base+'.mp4',video:base+'.mp4',type:'clip',real};});
  }catch{return [];}
 }
+
+// Public storefront curation only; original clips remain available for review.
+const excludedGalleryIds=new Set(['06-manuella-boiadeira-abertura','09-clara-e-henrique-casamento-demo','19-cha-casa-nova-infinito','20-infinito-minnie-modelo']);
+export function museGalleryClips(entries){return entries.filter(x=>!excludedGalleryIds.has(x.id)&&!/(chá de panela|ana(?: paula)?\s*(?:e|&)\s*(?:carlos )?roberto)/i.test(x.title||''));}

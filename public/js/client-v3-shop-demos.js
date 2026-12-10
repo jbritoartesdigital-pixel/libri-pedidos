@@ -10,7 +10,7 @@ const demos=Object.freeze([
  demo('modelo-branca-de-neve','Branca de Neve · História curta','cinematic_interactive','birthday','imagens/final.png','https://midia.libriconvites.com.br/modelo-branca-de-neve/abertura.mp4?v=1'),
  demo('modelo-cerejinha','Cerejinha · História longa','cinematic_interactive','birthday','imagens/final.png','https://midia.libriconvites.com.br/modelo-cerejinha/abertura.mp4?v=1'),
  demo('demo-clara-e-henrique','Clara & Henrique · Premium','premium','wedding','/images/libri-demo-infinito.jpg','/images/libri-demo-infinito.mp4'),
- Object.freeze({...demo('demo-clara-e-henrique','Referência de navegação contínua · Premium','infinite','wedding','/images/libri-demo-infinito.jpg','/images/libri-demo-infinito.mp4'),type:'reference'}),
+ Object.freeze({...demo('casamento-de-ana-paula-carlos-roberto','Ana & Roberto · Infinito','infinite','wedding','imagens/preview.jpg'),real:true,type:'work'}),
  Object.freeze({title:'Casamento em livro · Apresentação em vídeo',format:'book',event:'wedding',url:'https://www.instagram.com/reel/DgWGwLmuyL4/',preview:'',type:'reel'})
 ]);
 export const shopPublicDemos=demos;

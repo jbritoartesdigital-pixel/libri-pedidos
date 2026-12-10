@@ -25,3 +25,6 @@ test('home artwork remains original; Muse gallery renders videos without posters
 });
 
 test('Wedding examples distinguish an approved real work from a model',async()=>{const ids=museClipRegistry.filter(x=>x.event==='wedding').map(x=>x.id);const entries=await loadMuseClips(async()=>({ok:true,json:async()=>({ids})}));assert.equal(entries.find(x=>x.id.includes('-real-livro')).real,true);assert.equal(entries.find(x=>x.id.includes('-casamento-demo')).real,false);assert.equal(entries.find(x=>x.id.includes('-modelo-envelope')).real,false);});
+
+import {museGalleryClips} from '../public/js/client-v3-shop-muse.js';
+test('storefront curation retains source registry but excludes unsuitable excerpts',()=>{const visible=museGalleryClips(museClipRegistry);assert.equal(visible.length,17);for(const id of ['06-manuella-boiadeira-abertura','09-clara-e-henrique-casamento-demo','19-cha-casa-nova-infinito','20-infinito-minnie-modelo'])assert.ok(!visible.some(x=>x.id===id));assert.equal(museClipRegistry.length,21);});

@@ -176,7 +176,7 @@ async function smoke(galleryOnly=false){
    await page.goto(origin+'/loja',{waitUntil:'domcontentloaded'});
    await page.locator('[data-shop-view="home"]').waitFor();
    assert.equal(await page.locator('.shop-family-card').count(),3);
-   await page.waitForFunction(()=>document.querySelectorAll('.shop-portfolio-card').length===21);
+   await page.waitForFunction(()=>document.querySelectorAll('.shop-portfolio-card').length===17);
    assert.equal(await page.locator('.shop-portfolio-card a[href*="instagram.com"]').count(),0);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
    await page.locator('.shop-collection-cover img').nth(2).waitFor();
@@ -225,12 +225,14 @@ async function smoke(galleryOnly=false){
     await click(page,'shop-detail','interactive_essential');
     await page.locator('[data-shop-purchase]:enabled').waitFor();
     await click(page,'shop-add');
-    await page.locator('.shop-upsell').waitFor();
-    assert.match(await page.locator('.shop-upsell').innerText(),/Novo total no Pix/);
-    await click(page,'close-modal');
     await page.locator('[data-shop-view="cart"]').waitFor();
+    assert.equal(await page.locator('.shop-upsell').count(),0);
+    assert.equal(await page.locator('.shop-cart-addons[open]').count(),1);
     assert.equal(await page.locator('#shop-bag-count').innerText(),'1');
     await click(page,'cart-unified-checkout');
+    await page.locator('.shop-upsell').waitFor();
+    assert.ok(await page.locator('[data-shop-suggestion]').count()>0);
+    await click(page,'shop-suggestions-skip');
     await page.locator('#v3-unified-checkout').waitFor();
     await page.locator('#v3c-eventDate').fill(day(65));
     await page.locator('[name="deliveryWindow"]').first().waitFor();

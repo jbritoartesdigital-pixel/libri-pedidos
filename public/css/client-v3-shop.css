@@ -544,4 +544,6 @@ html[data-libri-shop="on"] #libri-privacy button{min-height:32px;font-size:11px}
 .shop-addon-checks input{width:18px;height:18px;accent-color:#9e6475;flex-shrink:0}
 .shop-package-extras .v3-extra-quantity{padding:8px 0}
 .shop-upsell .shop-addon-checks{padding:10px 0}
-@media(max-width:700px){.shop-detail-editorial .shop-detail-media{display:none}.shop-detail-editorial:has(.shop-detail-copy .shop-examples:empty) .shop-detail-media{display:block}.shop-detail-editorial .shop-detail-copy{gap:8px}.shop-detail-editorial .shop-detail-copy .shop-purchase{padding:4px 0}.shop-detail-editorial .shop-detail-copy .shop-examples{margin:0}}
+@media(max-width:700px){.shop-detail-editorial .shop-detail-media{display:block;order:2}.shop-detail-editorial .shop-detail-title{order:0}.shop-detail-editorial .shop-detail-copy{order:1}.shop-detail-editorial:has(.shop-detail-preview) .shop-detail-media{display:none}.shop-detail-editorial .shop-detail-copy{gap:8px}.shop-detail-editorial .shop-detail-copy .shop-purchase{padding:4px 0}.shop-detail-editorial .shop-detail-copy .shop-examples{margin:0}}
+
+.shop-portfolio-live.is-unavailable .shop-muse-loading>span{animation:none;border:0}.shop-portfolio-live.is-unavailable .shop-muse-loading::after{content:'Prévia temporariamente indisponível';font-size:12px;text-align:center;color:#7b5261;padding:14px}.shop-portfolio-live.is-unavailable .shop-muse-sound{visibility:hidden}

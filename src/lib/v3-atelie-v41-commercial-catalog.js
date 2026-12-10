@@ -3,7 +3,7 @@
 export const ATELIE_V41_APPROVED_CATALOG = Object.freeze({
   essencia: {
     name: 'Essência',
-    priceCents:15900,
+    priceCents:14900,
     pointsUnits:300,
     revisionLimit:1,
     mascotPoses:3,
@@ -33,7 +33,7 @@ export const ATELIE_V41_APPROVED_CATALOG = Object.freeze({
   },
   encanto: {
     name:'Encanto',
-    priceCents:29900,
+    priceCents:24900,
     pointsUnits:500,
     revisionLimit:1,
     mascotPoses:4,
@@ -64,7 +64,7 @@ export const ATELIE_V41_APPROVED_CATALOG = Object.freeze({
   },
   universo: {
     name:'Universo',
-    priceCents:54900,
+    priceCents:39900,
     pointsUnits:800,
     revisionLimit:2,
     mascotPoses:5,

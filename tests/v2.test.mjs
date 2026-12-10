@@ -3135,6 +3135,9 @@ test('ZIP export keeps real JPEG PNG TXT and PDF file extensions for ChatGPT and
   const response = await downloadV2OrderFolder(e, checkout.order.code);
   assert.equal(response.status, 200);
   const raw = new TextDecoder().decode(await response.arrayBuffer());
+  assert.match(raw, /00_INICIO_DE_NOVO_PROJETO\.txt/);
+  assert.match(raw, /Mapa de Fontes V29/);
+  assert.match(raw, /BRIEFING \/ PEDIDO:[\s\S]*Pacote de mídias/);
   assert.match(raw, /DADOS_DO_CONVITE\/dados_do_convite\.txt/);
   assert.match(raw, /DADOS_DO_CONVITE\/resumo_pedido\.txt/);
   assert.match(raw, /FOTOS\/aniversariante_01\.jpeg/);

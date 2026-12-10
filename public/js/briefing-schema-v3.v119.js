@@ -59,7 +59,7 @@ export function buildV3ModuleSchema(order,services,module,drafts={}){
     const original=inviteSchema.uploadRules,person=original.find(r=>r.fieldKey==='person_photos'),outfit=original.find(r=>r.fieldKey==='outfit_photos'),refs=original.find(r=>r.fieldKey==='reference_files');
     const personal=r=>({...r,authorized:data.private_photo_authorization==='sim',requiresUploadAuthorization:true});
     const uploadRules=[
-      ...(person?[personal({...person,label:'Foto do rosto',help:'Uma foto nítida do aniversariante.',min:data.appearance_choice==='yes'?1:0}),personal({...person,fieldKey:'person_full_body',label:'Foto de corpo inteiro',help:'Opcional: uma foto em pé.',min:0,max:3}),personal({...outfit||person,fieldKey:'outfit_photos',label:'Foto da roupa',help:'Opcional: envie a roupa desejada.',min:0,max:2})]:[]),
+      ...(person?[personal({...person,label:'Foto do rosto',help:'Uma foto nítida do aniversariante.',min:data.appearance_choice==='yes'?1:0}),personal({...person,fieldKey:'person_full_body',label:'Foto de corpo inteiro',help:'Opcional: uma foto em pé.',min:0,max:3}),personal({...outfit||person,fieldKey:outfit?'outfit_photos':'clothing_reference_photos',label:'Foto da roupa',help:'Opcional: envie a roupa desejada.',min:0,max:2})]:[]),
       {...refs,fieldKey:'decoration_photos',label:'Foto da decoração',help:'Opcional: cores, mesa ou decoração da festa.',min:0,max:4},
       {...refs,label:'Outras referências',help:'Opcional: inspirações que ajudem na criação.',min:0}
     ];

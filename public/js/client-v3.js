@@ -6,7 +6,7 @@ import {mountStorePrivacy} from './store-privacy.js';
 import {pendingV3CheckoutKey,mountV3PaymentRecovery} from './client-v3-payment-recovery.js?v=79';
 import { mountV3Checkout } from './client-v3-checkout.js?v=110';
 import {commercialEntryCode, commercialEventAllowed, storeEventAllowed} from './client-v3-commercial-entry.js?v=3';
-import {shopHome,shopEvents,shopCatalogue,shopDetail,shopHeading,shopCartCover,shopBrowse,mountShopTestimonials,shopPortfolio,mountShopPortfolio,approvedCover} from './client-v3-shop.js?v=38';
+import {shopHome,shopEvents,shopCatalogue,shopDetail,shopHeading,shopCartCover,shopBrowse,mountShopTestimonials,shopPortfolio,mountShopPortfolio,approvedCover} from './client-v3-shop.js?v=39';
 import {SHOP_UPSELL_COPY,rankShopUpsells,firstShopUpsell,shopUpsellPrice} from './client-v3-shop-upsell.js?v=1';
 import {INVITATION_INCLUDES} from './client-v3-shop-includes.js?v=1';
 import {sceneRecommendation,storefrontStage} from './client-v3-shop-compare.js?v=1';
@@ -644,15 +644,41 @@ function showCartServiceOptions(family){
  modalRoot.innerHTML='<div class="v3-modal-card" role="dialog" aria-modal="true" tabindex="-1"><h2>'+(isIdentity?'Identidade visual':'Retrospectiva')+'</h2><p>Escolha um pacote. O valor e a entrega serão conferidos no carrinho.</p><div class="v115-cart-services">'+options.map(p=>'<button type="button" class="v115-cart-service" data-action="'+(isIdentity?'cart-add-identity':'retro-details')+'" data-value="'+clean(p.code)+'"><span>'+clean(p.name)+'<small>'+clean(p.description)+'</small></span><b>'+money(p.price)+'</b></button>').join('')+'</div><button class="v3-btn v3-btn-text" type="button" data-action="close-modal">← Voltar</button></div>';
  modalRoot.hidden=false;modalRoot.querySelector('[role="dialog"]')?.focus({preventScroll:true});
 }
+function invitationAddonGroups(item){
+ if(!PRODUCTS[item.productCode])return [];
+ return ADDON_GROUPS.filter(g=>(g[0]!=='confirmation'||INTERACTIVE.has(item.productCode))&&(g[0]!=='filter'||!(item.addonCodes||[]).some(code=>groupCode(code)==='moments'))&&catalog.addons.some(a=>a.group===g[0]));
+}
+function addonOptionLabel(group,addon){
+ if(group==='save_the_date'||group==='reminder')return /animad/i.test(addon.name)?'Animado':'Estático';
+ return addon.name;
+}
 function cartInvitationAddons(item,i){
- if(!PRODUCTS[item.productCode])return '';
- const groups=ADDON_GROUPS.filter(g=>(g[0]!=='confirmation'||INTERACTIVE.has(item.productCode))&&(g[0]!=='filter'||!(item.addonCodes||[]).some(code=>groupCode(code)==='moments'))&&catalog.addons.some(a=>a.group===g[0]));
- const interactive=INTERACTIVE.has(item.productCode);
- if(!groups.length&&!interactive)return '';
- const confirmation='<div class="shop-cart-confirmation"><span class="shop-cart-confirmation-icon" aria-hidden="true">✓</span><div><strong>Confirmação pelo WhatsApp</strong><small>Incluída no convite</small></div></div>';
- const rows=groups.map(([group,name])=>{const options=catalog.addons.filter(a=>a.group===group),selected=options.find(a=>(item.addonCodes||[]).includes(a.code)),label=group==='confirmation'?'Confirmação com formulário e painel':name;
- return '<div class="shop-addon-option"><img class="shop-addon-thumb" src="/images/store-covers/adicionais/'+clean(group)+'.webp" alt="" loading="lazy" decoding="async"><span>'+clean(label)+'</span><div class="shop-addon-checks">'+options.map(a=>'<label><input type="checkbox" data-cart-addon-index="'+i+'" data-cart-addon-group="'+clean(group)+'" value="'+clean(a.code)+'" '+(selected?.code===a.code?'checked':'')+'><span>'+clean(a.name)+' · '+money(a.priceCents)+'</span></label>').join('')+'</div></div>';}).join('');
- return (interactive?confirmation:'')+(groups.length?'<details class="shop-cart-addons" data-cart-group="invite-'+clean(item.productCode)+'" '+(!cartClosedDetails.has('invite-'+item.productCode)?'open':'')+'><summary>Adicionais opcionais'+((item.addonCodes||[]).length?'<span>'+(item.addonCodes||[]).length+' selecionado(s)</span>':'')+'</summary>'+rows+'</details>':'');
+ return invitationAddonGroups(item).map(([group,name,description])=>{
+ const options=catalog.addons.filter(a=>a.group===group),selected=options.find(a=>(item.addonCodes||[]).includes(a.code));
+ const title=({confirmation:'Confirmação personalizada',filter:'Filtro personalizado',moments:'Álbum da festa'})[group]||name;
+ return '<article class="shop-addon-product"><img class="shop-addon-art" src="/images/store-covers/adicionais/'+clean(group)+'.webp" alt="'+clean(title)+'" loading="lazy" decoding="async"><div class="shop-addon-product-copy"><h2>'+clean(title)+'</h2><p>'+clean(description)+'</p>'+(group==='moments'&&(item.addonCodes||[]).some(c=>groupCode(c)==='filter')?'<small>Ao escolher o álbum, o filtro individual será substituído.</small>':'')+'<div class="shop-addon-choices">'+options.map(a=>'<label><input type="checkbox" data-cart-addon-index="'+i+'" data-cart-addon-group="'+clean(group)+'" value="'+clean(a.code)+'" '+(selected?.code===a.code?'checked':'')+'><span>'+clean(options.length===1?'Adicionar':addonOptionLabel(group,a))+'</span><b>'+money(a.priceCents)+'</b></label>').join('')+'</div></div></article>';
+ }).join('');
+}
+function cartSelectedExtras(item,i){
+ const selected=[...(item.addonCodes||[]).map(getAddon).filter(Boolean).map(a=>({label:a.name,price:a.priceCents})),...(item.extras||[]).flatMap(x=>{const e=(cartExtrasCatalog[item.productCode]||[]).find(y=>y.code===x.code);return e?[{label:x.quantity+' × '+e.name,price:x.quantity*e.priceCents}]:[];})];
+ return (INTERACTIVE.has(item.productCode)?'<p class="shop-cart-included">✓ Confirmação pelo WhatsApp inclusa</p>':'')+(selected.length?'<div class="shop-selected-extras">'+selected.map(x=>'<div><span>'+clean(x.label)+'</span><b>'+money(x.price)+'</b></div>').join('')+'</div>':'');
+}
+function hasShopAddons(){return state.cartItems.some(item=>invitationAddonGroups(item).length||(cartExtrasCatalog[item.productCode]||[]).length);}
+function onShopAddons(){return !!root.querySelector('[data-shop-view="addons"]');}
+function renderShopAddons({resetScroll=false}={}){
+ if(!state.cartItems.length||!cartQuote){return renderCart();}
+ trackStoreStage('adicionais');setShopMode(true);hideBasket();++shopRenderRevision;
+ const scroll=resetScroll?0:window.scrollY;
+ const blocks=state.cartItems.map((item,i)=>{
+ const products=cartInvitationAddons(item,i),extras=cartExtrasHtml(item,i);
+ if(!products&&!extras)return '';
+ const name=cartQuote?.items?.find(x=>x.productCode===item.productCode)?.productName||getProduct(item.productCode)?.name||'Personalize seu pacote';
+ return (state.cartItems.length>1?'<h2 class="shop-addons-family">'+clean(name)+'</h2>':'')+(products?'<div class="shop-addons-grid">'+products+'</div>':'')+extras;
+ }).join('');
+ root.innerHTML='<section class="shop-shell shop-addons-page" data-shop-view="addons"><button type="button" class="shop-nav-back" data-action="shop-addons-back">← Voltar à sacola</button>'+shopHeading('','Personalize sua experiência','Escolha somente os adicionais que desejar. Todos são opcionais.')+blocks+'<div class="shop-addons-footer"><div class="v3-total"><strong>Total no Pix</strong><b>'+money(cartQuote.totalCents)+'</b></div>'+(cartError?'<p role="alert" class="shop-error">'+clean(cartError)+'</p>':'')+'<button type="button" class="shop-primary" data-action="shop-addons-continue">Continuar pedido</button></div></section>';
+ root.setAttribute('aria-busy','false');shopBag();markShopHistory('addons');
+ root.querySelectorAll('[data-cart-addon-index]').forEach(el=>el.addEventListener('change',()=>{if(cartAddonBusy)return;void changeCartAddon(Number(el.dataset.cartAddonIndex),el.dataset.cartAddonGroup,el.checked?el.value:'');}));
+ window.scrollTo({top:scroll,behavior:'instant'});
 }
 let cartAddonBusy=false;
 let cartClosedDetails=new Set();
@@ -663,8 +689,8 @@ async function changeCartAddon(index,group,code){
  let addonCodes=(item.addonCodes||[]).filter(c=>groupCode(c)!==group);
  if(code)addonCodes.push(code);
  if(group==='moments'&&code)addonCodes=addonCodes.filter(c=>groupCode(c)!=='filter');
- const next=state.cartItems.map((x,i)=>i===index?{...x,addonCodes,comboCode:''}:x);
- const original=state.cartItems;cartAddonBusy=true;root.querySelectorAll('[data-cart-addon-index]').forEach(el=>el.disabled=true);try{const result=await request('/api/v3/cart/quote',{eventType:state.eventType,paymentMethod:'pix',items:next});if(state.step!=='cart'||state.cartItems!==original)return;const scroll=window.scrollY;rememberCartDetails();cartOpenDetails=new Set(Array.from(root.querySelectorAll('details[data-cart-group][open]'),el=>el.dataset.cartGroup));state.cartItems=next;cartQuote=result.quote;cartError='';save();modalClose();renderCart();window.scrollTo({top:scroll,behavior:'instant'});}catch(e){cartError=e.message;renderCart();}finally{cartAddonBusy=false;root.querySelectorAll('[data-cart-addon-index]').forEach(el=>el.disabled=false);}
+ const inAddons=onShopAddons();const next=state.cartItems.map((x,i)=>{if(i!==index)return x;const item={...x,addonCodes};return {...item,comboCode:shopUpsellCombo(item)};});
+ const original=state.cartItems;cartAddonBusy=true;root.querySelectorAll('[data-cart-addon-index]').forEach(el=>el.disabled=true);try{const result=await request('/api/v3/cart/quote',{eventType:state.eventType,paymentMethod:'pix',items:next});if(state.step!=='cart'||state.cartItems!==original||inAddons!==onShopAddons())return;const scroll=window.scrollY;rememberCartDetails();cartOpenDetails=new Set(Array.from(root.querySelectorAll('details[data-cart-group][open]'),el=>el.dataset.cartGroup));state.cartItems=next;cartQuote=result.quote;cartError='';save();modalClose();if(inAddons)renderShopAddons();else renderCart();window.scrollTo({top:scroll,behavior:'instant'});}catch(e){if(inAddons!==onShopAddons())return;cartError=e.message;if(inAddons)renderShopAddons();else renderCart();}finally{cartAddonBusy=false;root.querySelectorAll('[data-cart-addon-index]').forEach(el=>el.disabled=false);}
 }
 let shopCartOffer=null,shopSuggestionBatch=null;
 function reviewShopUpsell(){state.shopUpsellReviewed=true;save();}
@@ -746,7 +772,7 @@ function renderCart() {
       (variant&&variant!==name&&(!editorial||!(/^(padrão|default)$/i.test(variant)||name.toLowerCase().endsWith(' | '+variant.toLowerCase())))?'<p class="v3-mini">'+clean(variant)+'</p>':'')+'</div>'+
       (priced?'<b class="v105-cart-price">'+money(priced.grossCents??priced.totalCents)+'</b>':'')+'</div>'+
       (!editorial&&addons.length?'<div class="v105-cart-addons"><span>Adicionais selecionados</span>'+(editorial?addons.map(({code,addon})=>'<div class="v3-line"><span>'+clean(addon.name)+' · '+money(addon.priceCents)+'</span><button type="button" class="v3-btn v3-btn-text" data-action="shop-remove-cart-addon" data-value="'+i+'|'+clean(code)+'" aria-label="Remover '+clean(addon.name)+'">Remover</button></div>').join(''):'<p>'+addons.map(x=>clean(x.addon.name)).join(' · ')+'</p>')+'</div>':'')+
-      '<div class="v3-cart-edit-actions"><button type="button" class="v3-btn v3-btn-text" data-action="cart-edit" data-value="'+i+'">Alterar</button><button type="button" class="v3-btn v3-btn-text" data-action="remove-cart" data-value="'+i+'">Retirar</button></div>'+(editorial?cartInvitationAddons(item,i):'')+cartExtrasHtml(item,i)+(editorial?'':suggestion)+'</article>';
+      '<div class="v3-cart-edit-actions"><button type="button" class="v3-btn v3-btn-text" data-action="cart-edit" data-value="'+i+'">Alterar</button><button type="button" class="v3-btn v3-btn-text" data-action="remove-cart" data-value="'+i+'">Retirar</button></div>'+(editorial?cartSelectedExtras(item,i):cartExtrasHtml(item,i)+suggestion)+'</article>';
   }).join('');
   const totals=cartQuote?'<div class="v3-lines">'+(cartQuote.discountCents?'<div class="v3-line"><span>Subtotal</span><b>'+money(cartQuote.grossCents)+'</b></div>':'')+
     (cartQuote.discountCents?'<div class="v3-line v105-cart-discount"><span>'+ (cartQuote.combinedDiscountPercent?'Desconto combinado ('+cartQuote.combinedDiscountPercent+'%)':'Desconto do convite') +'</span><b>− '+money(cartQuote.discountCents)+'</b></div>':'')+
@@ -883,7 +909,7 @@ function shopSnapshot(view){
 function readShopMarker(marker){
  if(marker?.session!==shopHistorySession||!Number.isSafeInteger(marker.id)||!marker.snapshot)return null;
  const s=marker.snapshot;
- if(!['home','events','subtype','browse','catalog','detail','cart','checkout'].includes(s.view)||!s.selection||!['','invitation','identity','retrospective'].includes(s.family))return null;
+ if(!['home','events','subtype','browse','catalog','detail','cart','addons','checkout'].includes(s.view)||!s.selection||!['','invitation','identity','retrospective'].includes(s.family))return null;
  const selection={};for(const k of shopSelectionKeys)if(Object.hasOwn(s.selection,k))selection[k]=s.selection[k];
  return {...s,selection,prior:Number.isSafeInteger(s.prior)?s.prior:null};
 }
@@ -891,7 +917,7 @@ function markShopHistory(view){
  if(legacyCommercial||shopHistoryRestoring)return;
  const snapshot=shopSnapshot(view),previous=shopHistoryEntries.get(shopHistoryCurrent);
  if(previous?.routeKey===snapshot.routeKey){const saved={...snapshot,prior:previous.prior};shopHistoryEntries.set(shopHistoryCurrent,saved);history.replaceState({libriStoreHistory:{session:shopHistorySession,id:shopHistoryCurrent,snapshot:saved}},'');return;}
- const id=++shopHistorySequence,first=shopHistoryCurrent===null,saved={...snapshot,prior:shopHistoryCurrent},marker={libriStoreHistory:{session:shopHistorySession,id,snapshot:saved}};const url=new URL(location.href);url.pathname='/loja';url.searchParams.set('lojaEtapa',view);if(!legacyCommercial)url.searchParams.delete('fluxo');if(view==='browse'||view==='catalog'){const occasion=view==='browse'?shopBrowseFilter:activeShopEvent();url.searchParams.set('catalogo',({invitation:'convites',identity:'identidade',retrospective:'retrospectivas'})[shopFamily]||'convites');if(occasion)url.searchParams.set('ocasiao',occasion);else url.searchParams.delete('ocasiao');}else{url.searchParams.delete('catalogo');url.searchParams.delete('ocasiao');}if(view==='cart'||view==='checkout')url.searchParams.set('sacola','1');else url.searchParams.delete('sacola');
+ const id=++shopHistorySequence,first=shopHistoryCurrent===null,saved={...snapshot,prior:shopHistoryCurrent},marker={libriStoreHistory:{session:shopHistorySession,id,snapshot:saved}};const url=new URL(location.href);url.pathname='/loja';url.searchParams.set('lojaEtapa',view);if(!legacyCommercial)url.searchParams.delete('fluxo');if(view==='browse'||view==='catalog'){const occasion=view==='browse'?shopBrowseFilter:activeShopEvent();url.searchParams.set('catalogo',({invitation:'convites',identity:'identidade',retrospective:'retrospectivas'})[shopFamily]||'convites');if(occasion)url.searchParams.set('ocasiao',occasion);else url.searchParams.delete('ocasiao');}else{url.searchParams.delete('catalogo');url.searchParams.delete('ocasiao');}if(['cart','addons','checkout'].includes(view))url.searchParams.set('sacola','1');else url.searchParams.delete('sacola');
  shopHistoryEntries.set(id,saved);shopHistoryCurrent=id;
  if(first)history.replaceState(marker,'',url);else history.pushState(marker,'',url);
 }
@@ -911,8 +937,8 @@ async function restoreShopHistory(id){
   const conflicting=hasCart&&(oldEvent!==state.eventType||oldSubtype!==state.eventSubtype);
   if(conflicting){state.eventType=oldEvent;state.eventSubtype=oldSubtype;}
   shopFamily=target.family;shopCode=target.code;shopEntry=target.entry;shopBrowseFilter=target.filter;shopReturnView=target.returnView;shopError='';quote=null;liveQuoteKey='';
-  if(target.view==='cart'||target.view==='checkout'){
-   shopView='';await openCart();
+  if(['cart','addons','checkout'].includes(target.view)){
+   shopView='';await openCart();if(target.view==='addons'&&cartQuote&&state.cartItems.length)renderShopAddons({resetScroll:true});
    if(target.view==='checkout'){
     const saved={...shopSnapshot(state.cartItems.length?'cart':'home'),prior:target.prior};
     shopHistoryEntries.set(id,saved);const url=new URL(location.href);url.pathname='/loja';url.searchParams.set('lojaEtapa',saved.view);if(saved.view!=='cart')url.searchParams.delete('sacola');
@@ -1053,7 +1079,8 @@ async function handleShopAction(action,value){
  if(action==='shop-catalog'){shopNavigate(shopReturnView);return true;}
  if(action==='shop-detail'){shopReturnView='catalog';await openShopDetail(value);return true;}
  if(action==='shop-addon'){if(!currentVariant()||!availableGroups().some(g=>g[0]===value))return true;const options=catalog.addons.filter(a=>a.group===value);if(options.length===1)await advanceGuided(value,hasGroup(value)?null:options[0].code);else openAddonGroup(value,true);return true;}
- if(action==='shop-extra-qty'){const [idx,code,delta]=String(value).split('|'),index=Number(idx),item=state.cartItems[index],extra=(cartExtrasCatalog[item?.productCode]||[]).find(x=>x.code===code);if(!extra||cartAddonBusy)return true;const selection=new Map((item.extras||[]).map(x=>[x.code,x.quantity]));const quantity=Math.max(0,Math.min(extra.maxQuantity,(selection.get(code)||0)+Number(delta)));if(quantity)selection.set(code,quantity);else selection.delete(code);const original=state.cartItems,proposed=original.map((x,i)=>i===index?{...x,extras:[...selection].map(([code,quantity])=>({code,quantity}))}:x);cartAddonBusy=true;try{const result=await request('/api/v3/cart/quote',{eventType:state.eventType,paymentMethod:'pix',items:proposed});if(state.cartItems===original&&state.step==='cart'){const scroll=window.scrollY;rememberCartDetails();state.cartItems=proposed;cartQuote=result.quote;cartError='';save();renderCart();window.scrollTo({top:scroll,behavior:'instant'});}}catch(e){message(e.message);}finally{cartAddonBusy=false;}return true;}
+ if(action==='shop-addons-back'){if(!cartAddonBusy){cartError='';if(shopHistoryEntries.get(shopHistoryCurrent)?.prior!=null)shopBack();else renderCart();}return true;}
+ if(action==='shop-extra-qty'){const inAddons=onShopAddons();const [idx,code,delta]=String(value).split('|'),index=Number(idx),item=state.cartItems[index],extra=(cartExtrasCatalog[item?.productCode]||[]).find(x=>x.code===code);if(!extra||cartAddonBusy)return true;const selection=new Map((item.extras||[]).map(x=>[x.code,x.quantity]));const quantity=Math.max(0,Math.min(extra.maxQuantity,(selection.get(code)||0)+Number(delta)));if(quantity)selection.set(code,quantity);else selection.delete(code);const original=state.cartItems,proposed=original.map((x,i)=>i===index?{...x,extras:[...selection].map(([code,quantity])=>({code,quantity}))}:x);cartAddonBusy=true;try{const result=await request('/api/v3/cart/quote',{eventType:state.eventType,paymentMethod:'pix',items:proposed});if(state.cartItems===original&&state.step==='cart'&&inAddons===onShopAddons()){const scroll=window.scrollY;rememberCartDetails();state.cartItems=proposed;cartQuote=result.quote;cartError='';save();if(inAddons)renderShopAddons();else renderCart();window.scrollTo({top:scroll,behavior:'instant'});}}catch(e){if(inAddons&&onShopAddons()){cartError=e.message;renderShopAddons();}else if(!inAddons)message(e.message);}finally{cartAddonBusy=false;}return true;}
  if(action==='shop-remove-cart-addon'){const [index,code]=String(value).split('|'),item=state.cartItems[Number(index)];if(item?.addonCodes?.includes(code))await changeCartAddon(Number(index),groupCode(code),'');return true;}
   if(action==='shop-accept-upsell'){await acceptShopUpsell();return true;}
  if(action==='shop-add'){
@@ -1440,9 +1467,11 @@ async function handleStoreClick(event) {
       }
       reviewShopUpsell();shopSuggestionBatch=null;modalClose();
     }
-    if(action==='cart-unified-checkout'||action==='cart-single-checkout'||action==='shop-suggestions-apply'||action==='shop-suggestions-skip'){
-      if(!cartQuote||cartError||!state.cartItems.length||cartAddonBusy)return;
-      if(!legacyCommercial&&action==='cart-unified-checkout'&&await showCartSuggestions())return;
+    if(action==='cart-unified-checkout'||action==='shop-addons-continue'||action==='cart-single-checkout'||action==='shop-suggestions-apply'||action==='shop-suggestions-skip'){
+      if(!cartQuote||!state.cartItems.length||cartAddonBusy||(cartError&&action!=='shop-addons-continue'))return;
+      if(action==='shop-addons-continue')cartError='';
+      if(!legacyCommercial&&action==='cart-unified-checkout'&&hasShopAddons()){renderShopAddons({resetScroll:true});return;}
+      if(!legacyCommercial&&['cart-unified-checkout','shop-addons-continue'].includes(action)&&await showCartSuggestions())return;
       cartEventDate=root.querySelector('#v3CartEventDate')?.value||cartEventDate;
       state.step='cart';save();
       setShopMode(false);hideBasket();markShopHistory('checkout');mountV3Checkout(root,{editorial:!legacyCommercial,items:state.cartItems,eventType:state.eventType,eventSubtype:state.eventSubtype||'',eventDate:cartEventDate,onDate:date=>{cartEventDate=date;save();},preferredName:conversationName,contactDraft:checkoutContactDraft,simulationMode,request,whatsappUrl:document.getElementById('shop-whatsapp')?.href||'',onBack:draft=>{checkoutContactDraft=draft||{};if(draft?.eventDate){cartEventDate=draft.eventDate;save();}if(legacyCommercial)return openCart();shopCheckoutLeaving=true;if(shopCheckoutPop!==null){const id=shopCheckoutPop;shopCheckoutPop=null;return restoreShopHistory(id);}shopBack();}});
@@ -1562,7 +1591,7 @@ async function init({skipRecovery=false}={}) {
     else shopView='browse';
     state.shopBrowseFilter=shopBrowseFilter;save();renderShop();return;
   }
-  if((legacyCommercial&&(state.step==='cart'||state.step==='atelie-checkout'))||(!legacyCommercial&&entryUrl.searchParams.get('sacola')==='1'&&state.cartItems.length)){await openCart();return;}
+  if((legacyCommercial&&(state.step==='cart'||state.step==='atelie-checkout'))||(!legacyCommercial&&entryUrl.searchParams.get('sacola')==='1'&&state.cartItems.length)){await openCart();if(!legacyCommercial&&entryUrl.searchParams.get('lojaEtapa')==='addons'&&cartQuote)renderShopAddons({resetScroll:true});return;}
   if(!legacyCommercial){if(state.entryProductCode){shopFamily='invitation';shopEntry=state.entryProductCode;shopView='events';}else shopView='home';renderShop();return;}
   if(state.step==='extras'||state.step==='review'){await go(state.step);return;}
   if(state.productCode&&state.variantCode&&['format','scenes'].includes(state.step))await refreshQuote();

@@ -93,7 +93,9 @@ jobs:
         run: python3 scripts/prepare-store-covers.py
 
       - name: Preparar e otimizar os 21 vídeos Muse
-        run: python3 scripts/prepare-store-gallery.py --optimize
+        run: |
+          if ! command -v ffmpeg || ! command -v ffprobe; then sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg; fi
+          python3 scripts/prepare-store-gallery.py --optimize
 
       - name: Validar sintaxe JavaScript
         run: npm run check

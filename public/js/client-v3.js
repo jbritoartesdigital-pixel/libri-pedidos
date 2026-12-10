@@ -6,7 +6,7 @@ import {mountStorePrivacy} from './store-privacy.js';
 import {pendingV3CheckoutKey,mountV3PaymentRecovery} from './client-v3-payment-recovery.js?v=79';
 import { mountV3Checkout } from './client-v3-checkout.js?v=111';
 import {commercialEntryCode, commercialEventAllowed, storeEventAllowed} from './client-v3-commercial-entry.js?v=3';
-import {shopHome,shopEvents,shopCatalogue,shopDetail,shopHeading,shopCartCover,shopBrowse,mountShopTestimonials,shopPortfolio,mountShopPortfolio,approvedCover} from './client-v3-shop.js?v=41';
+import {shopHome,shopEvents,shopCatalogue,shopDetail,shopHeading,shopCartCover,shopBrowse,mountShopTestimonials,shopPortfolio,mountShopPortfolio,approvedCover} from './client-v3-shop.js?v=42';
 import {SHOP_UPSELL_COPY,rankShopUpsells,firstShopUpsell,shopUpsellPrice} from './client-v3-shop-upsell.js?v=1';
 import {INVITATION_INCLUDES} from './client-v3-shop-includes.js?v=1';
 import {sceneRecommendation,storefrontStage} from './client-v3-shop-compare.js?v=1';

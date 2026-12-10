@@ -140,7 +140,7 @@ def plan():
     added = [] if not base else [p.decode().removeprefix("migrations/") for p in git(
         "diff", "--diff-filter=A", "--name-only", "-z", base, "HEAD", "--", "migrations/").split(b"\0") if p]
     Path(".release-new-migrations.json").write_text(json.dumps(added))
-    if scope != "structural" and os.environ.get("FORCE_FULL") != "true":
+    if os.environ.get("FORCE_FULL") != "true":
         try:
             receipt = validated_receipt()
         except (OSError, ValueError, KeyError, subprocess.SubprocessError):

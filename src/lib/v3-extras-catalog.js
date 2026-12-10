@@ -24,7 +24,13 @@ export const V3_EXTRAS=Object.freeze({
   ])
 });
 const retroRank=code=>['050','070','100','150','200','250'].indexOf(String(code).replace(/^retrospectiva_|^RETRO_/,''));
-export function listV3Extras(family,productCode){
+export function listV3Extras(family,productCode,eventType){
+  if(family==='convite'){
+    if(eventType!==undefined&&eventType!=='birthday')return [];
+    const cinematic=['cinematic_video','cinematic_interactive'].includes(productCode);
+    if(!cinematic&&!['interactive_essential','interactive_gif','interactive_animated'].includes(productCode))return [];
+    return [extra('invite_extra_honoree','Aniversariante adicional',cinematic?4000:2000,cinematic?100:50,'Personagens',5)];
+  }
   if(family==='identidade_visual'&&!/^atelie_(essencia|encanto|universo)$/.test(productCode||''))return [];
   if(family==='retrospectiva'){
     const rank=retroRank(productCode);
@@ -45,8 +51,8 @@ export function normalizeV3ExtraSelection(value){
     return {code:x.code,quantity:x.quantity};
   }).sort((a,b)=>a.code.localeCompare(b.code));
 }
-export function quoteV3Extras(family,productCode,selection){
-  const allowed=listV3Extras(family,productCode);
+export function quoteV3Extras(family,productCode,selection,eventType){
+  const allowed=listV3Extras(family,productCode,eventType);
   return normalizeV3ExtraSelection(selection).map(x=>{
     const item=allowed.find(a=>a.code===x.code);
     if(!item||x.quantity>item.maxQuantity)invalid('Adicional incompatível com o serviço ou já incluído no pacote.');

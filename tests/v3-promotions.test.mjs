@@ -49,3 +49,9 @@ test('referral coupons cannot be used by their owner and preserve ordinary disco
  assert.equal((await quoteV3Cart(db,input,{customerId:buyer})).selectedDiscount,'coupon');
  assert.equal(db.sqlite.prepare('SELECT COUNT(*) n FROM v2_coupon_uses').get().n,0);
 });
+
+test('indicação vence doze meses após emissão, inclusive em ano bissexto',async()=>{
+ const {referralExpiry}=await import('../src/lib/v3-referrals.js');
+ assert.equal(referralExpiry(new Date('2026-12-10T13:00:00Z')),'2027-12-10T13:00:00.000Z');
+ assert.equal(referralExpiry(new Date('2028-02-29T15:00:00Z')),'2029-02-28T15:00:00.000Z');
+});

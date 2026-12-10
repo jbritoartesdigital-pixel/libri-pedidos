@@ -52,11 +52,13 @@ export function mountShopTestimonials(root){
  reflect();timer=setInterval(()=>{if(!region.isConnected){clearInterval(timer);return;}const b=region.getBoundingClientRect();if(!paused&&!hover&&!focused&&!document.hidden&&Date.now()-lastTouch>8000&&b.top<innerHeight&&b.bottom>0)show(index+1);},6500);
 }
 export function shopEvents(family,events){
- const primary=['birthday','wedding','15_years'],icons={birthday:'✧',wedding:'♡','15_years':'✩'};
- const eventButton=([code,name])=>btn('shop-event',code,'<span aria-hidden="true">'+(icons[code]||'✦')+'</span> <strong>'+e(labels[code]||name)+'</strong>','shop-event-card');
+ const primary=['birthday','wedding','15_years'];
+ const illustrations={birthday:'/images/store-covers/infantil/colecao.webp',wedding:'/images/store-covers/casamento/book.webp','15_years':'/images/store-covers/15-anos/colecao.webp',other:'/images/store-covers/outras-celebracoes/colecao.webp'};
+ const picture=code=>'<img class="shop-event-illustration" src="'+e(illustrations[code])+'" alt="" decoding="async">';
+ const eventButton=([code,name])=>btn('shop-event',code,picture(code)+'<strong>'+e(labels[code]||name)+'</strong>','shop-event-card');
  const main=primary.flatMap(key=>events.filter(x=>x[0]===key));
  const others=events.filter(x=>!primary.includes(x[0]));
- return shopHeading(SHOP_FAMILIES.find(x=>x[0]===family)?.[1]||'Celebrações','O que vamos celebrar?')+'<div class="shop-event-grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">'+main.map(eventButton).join('')+(others.length?'<details class="shop-event-card" style="display:block;min-width:0"><summary style="cursor:pointer;list-style:none"><span aria-hidden="true">✦</span> <strong>Outras celebrações</strong></summary><div style="display:grid;gap:8px;margin-top:12px">'+others.map(([code,name])=>btn('shop-event',code,e(labels[code]||name),'shop-event-change')).join('')+'</div></details>':'')+'</div>';
+ return shopHeading(SHOP_FAMILIES.find(x=>x[0]===family)?.[1]||'Celebrações','O que vamos celebrar?')+'<div class="shop-event-grid shop-event-grid-illustrated">'+main.map(eventButton).join('')+(others.length?'<details class="shop-event-card shop-event-other"><summary>'+picture('other')+'<strong>Outras celebrações</strong></summary><div class="shop-event-other-options">'+others.map(([code,name])=>btn('shop-event',code,e(labels[code]||name),'shop-event-change')).join('')+'</div></details>':'')+'</div>';
 }
 export function shopPortfolio(entries,{home=false,filtered=false}={}){
  if(!entries.length)return filtered?'<section class="shop-portfolio"><h2>Galeria</h2><p>Novos exemplos serão publicados em breve.</p></section>':'';

@@ -23,6 +23,9 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Preparar as 42 capas aprovadas da loja
         run: python3 scripts/prepare-store-covers.py
+      - name: Preparar clipes autorizados disponíveis (somente homologação)
+        run: python3 scripts/prepare-store-gallery.py --allow-partial
+
       - name: Conferir sintaxe e imports
         run: npm run check
       - name: Testes automatizados

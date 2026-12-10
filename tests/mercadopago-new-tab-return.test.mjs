@@ -65,6 +65,6 @@ test('Mercado Pago returns directly to briefing after approval without a second 
   assert.match(store, /sendToMercadoPago\(checkoutTab, checkoutUrl\)/);
   assert.match(store, /manualPendingPay/);
   assert.match(html, /client-v2\.js\?v=20261124-v119/);
-  assert.match(entry, /client-v2-store\.js\?v=20261124-v100/);
+  assert.match(entry, /client-v2-store\.js\?v=20261124-v101/);
   assert.match(entry, /client-v2-area\.js\?v=20261124-v119/);
 });

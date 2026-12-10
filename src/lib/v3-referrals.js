@@ -1,5 +1,10 @@
 import {contextV3Briefing} from './v3-modular-briefing.js';
 import {withV2PaymentLock} from './v2-payment-lock.js';
+const REFERRAL_ALPHABET='23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+export function shortReferralCode(){
+ const bytes=crypto.getRandomValues(new Uint8Array(5));
+ return 'IND-'+Array.from(bytes,b=>REFERRAL_ALPHABET[b&31]).join('');
+}
 export function referralExpiry(issuedAt=new Date()){
  const end=new Date(issuedAt);const day=end.getUTCDate();end.setUTCDate(1);end.setUTCFullYear(end.getUTCFullYear()+1);const last=new Date(end);last.setUTCMonth(last.getUTCMonth()+1,0);end.setUTCDate(Math.min(day,last.getUTCDate()));return end.toISOString();
 }
@@ -24,12 +29,18 @@ export async function createReferralForOrder(db,orderCode,input={}){
   const ctx=await contextV3Briefing(db,order.public_token);
   if(!ctx||ctx.locked||ctx.cancellation||ctx.order.archived_at||!ctx.finance?.fullyPaid||ctx.order.status==='cancelled')throw new Error('O pedido precisa estar pago e ativo.');
   const existing=await referralForCustomer(db,ctx.order.customer_id);if(existing)return existing;
-  const code='IND-'+crypto.randomUUID().replace(/-/g,'').slice(0,16).toUpperCase();
-  try{await db.batch([
-   db.prepare('INSERT INTO v2_coupons(code,discount_type,discount_value,max_uses,max_uses_per_customer,active,valid_until) VALUES(?,?,?,?,1,1,?)').bind(code,input.discountType,input.discountValue,input.maxUses,referralExpiry()),
-   db.prepare('INSERT INTO v3_referral_coupons(customer_id,coupon_id,source_order_id) SELECT ?,id,? FROM v2_coupons WHERE code=?').bind(ctx.order.customer_id,ctx.order.id,code)
-  ]);}catch(e){const current=await referralForCustomer(db,ctx.order.customer_id);if(current)return current;throw e;}
-  return referralForCustomer(db,ctx.order.customer_id);
+  // Retry only on a real code collision; preserve one coupon per customer and
+  // propagate unrelated database errors instead of masking them.
+  const expiry=referralExpiry();
+  for(let attempt=0;attempt<8;attempt++){
+   const code=shortReferralCode();
+   try{await db.batch([
+    db.prepare('INSERT INTO v2_coupons(code,discount_type,discount_value,max_uses,max_uses_per_customer,active,valid_until) VALUES(?,?,?,?,1,1,?)').bind(code,input.discountType,input.discountValue,input.maxUses,expiry),
+    db.prepare('INSERT INTO v3_referral_coupons(customer_id,coupon_id,source_order_id) SELECT ?,id,? FROM v2_coupons WHERE code=?').bind(ctx.order.customer_id,ctx.order.id,code)
+   ]);}catch(e){const current=await referralForCustomer(db,ctx.order.customer_id);if(current)return current;if(await db.prepare('SELECT 1 FROM v2_coupons WHERE code=?').bind(code).first())continue;throw e;}
+   return referralForCustomer(db,ctx.order.customer_id);
+  }
+  throw new Error('Não foi possível gerar um código de indicação único. Tente novamente.');
  });
 }
 

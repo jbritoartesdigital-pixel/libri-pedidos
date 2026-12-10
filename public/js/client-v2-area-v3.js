@@ -1,5 +1,5 @@
 import {approvedCover} from './client-v3-shop.js?v=42';
-import {buildV3ModuleSchema} from './briefing-schema-v3.v119.js?v=128';
+import {buildV3ModuleSchema} from './briefing-schema-v3.v119.js?v=129';
 // V3 customer area is isolated from legacy single-product forms.
 const esc=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 const money=v=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(v/100);
@@ -76,8 +76,8 @@ export function renderV3Uploads(m,busy=false,uploadState=null){
  rules.map(r=>{const count=files.filter(x=>x.fieldKey===r.fieldKey).length,remaining=Math.max(0,r.max-count),state=uploadState?.fieldKey===r.fieldKey?uploadState:null;return '<div class="field full private-upload-card" data-v3-upload-field="'+esc(r.fieldKey)+'"><div class="private-upload-title"><strong>'+esc(r.label)+'</strong><small>'+ (r.min>0?'Obrigatória':'Opcional')+'</small></div><p>'+esc(r.help||('Até '+r.max+' imagens.'))+'</p>'+
  (r.requiresUploadAuthorization&&m.editable?'<small class="field-help">Ao enviar, confirme a autorização de uso da imagem.</small>':'')+(!r.authorized&&!r.requiresUploadAuthorization?'<p>Salve a autorização necessária antes do envio.</p>':m.editable?'<label class="private-upload-picker'+(busy||!remaining?' disabled':'')+'"><span aria-hidden="true">＋</span> '+(count?'Adicionar fotos':'Selecionar fotos')+'<input type="file" multiple accept="image/jpeg,image/png,image/webp,image/heic,image/heif" data-v3-upload="'+esc(r.fieldKey)+'" '+(busy||!remaining?'disabled':'')+'></label>':'')+'<small class="field-help">'+count+' de '+r.max+' imagens • '+remaining+' disponíveis</small>'+(state?'<div class="v3-upload-progress" data-v3-upload-progress><progress max="100" value="'+esc(state.percent)+'" aria-label="Progresso do envio das imagens"></progress><small data-v3-upload-status role="status">'+esc(state.message)+'</small></div>':'')+'</div>';}).join('')+
  files.map(x=>'<div class="field full private-upload-file"><span>'+esc(rules.find(r=>r.fieldKey===x.fieldKey)?.label||'Imagem enviada')+' · '+esc(x.originalFilename)+'</span>'+
- (rules.some(r=>r.fieldKey===x.fieldKey&&r.authorized)?'<a href="'+esc(x.contentPath)+'" target="_blank" rel="noopener noreferrer">Ver imagem</a>':'<span>Imagem sem autorização ativa</span>')+
- (m.editable?'<button type="button" class="btn secondary" data-v3-delete="'+esc(x.id)+'" '+(busy?'disabled':'')+'>Remover</button>':'')+'</div>').join('')+'</section>';
+ (rules.some(r=>r.fieldKey===x.fieldKey&&r.authorized)?'<a class="private-upload-preview" href="'+esc(x.contentPath)+'" target="_blank" rel="noopener noreferrer">'+(String(x.contentPath).startsWith('/api/v2/customer-area/')?'<img loading="lazy" referrerpolicy="no-referrer" src="'+esc(x.contentPath)+'" alt="'+esc(x.originalFilename)+'">':'')+'Ver imagem</a>':'<span>Imagem sem autorização ativa</span>')+
+ (m.editable?'<button type="button" class="btn secondary" data-v3-delete="'+esc(x.id)+'" '+(busy?'disabled':'')+'>Remover</button>'+(rules.some(r=>r.fieldKey===x.fieldKey)?'<label class="private-upload-picker">Substituir<input type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" data-v3-upload="'+esc(x.fieldKey)+'" data-v3-replace="'+esc(x.id)+'" '+(busy?'disabled':'')+'></label>':''):'')+'</div>').join('')+'</section>';
 }
 export async function startV3CustomerArea(root,{token,initial,api,upload=uploadV3WithProgress,simulation=false}){
   if(initial.locked&&initial.revision?.kind==='manual'&&!initial.cancellation&&['configuring','awaiting_payment'].includes(initial.orderStatus)){
@@ -184,8 +184,8 @@ export async function startV3CustomerArea(root,{token,initial,api,upload=uploadV
     const hide=i=>!showAll&&step!==i?' hidden':'';
     const heading=showAll?'Todas as perguntas':review?'Revise antes de enviar':assetStep?'Imagens e materiais':sections[step]?.title||'Seus dados';
     const files=renderV3Uploads(m,busy,uploadState?.module===m.module?uploadState:null)+renderV3Materials(m);
-    const summary=m.module!=='shared'?'<section class="private-review"'+hide(total-1)+'><h3>Revise suas respostas</h3><p>Confira as informações e os arquivos antes de enviar. Depois do envio, alterações devem ser combinadas com a Libri.</p><button type="button" class="btn secondary" data-v3-action="all-sections">Revisar todas as perguntas</button></section>':'';
-    return '<section class="card private-wizard"><div class="private-wizard-top"><span class="v3-client-kicker">'+(m.editable?'ETAPA '+(step+1)+' DE '+total:'DADOS ENVIADOS')+'</span>'+(m.editable?'<button type="button" class="private-back" data-v3-action="all-sections">'+(showAll?'Modo por etapas':'Ver todas as perguntas')+'</button>':'')+'</div>'+(m.editable?'<progress class="private-step-progress" value="'+(step+1)+'" max="'+total+'" aria-label="Etapa do formulário"></progress>':'')+'<h2>'+esc(heading)+'</h2><form id="v3-module-form">'+sections.map((s,i)=>'<section class="private-form-step" data-v3-step="'+i+'"'+hide(i)+'>'+(showAll?'<h3>'+esc(s.title)+'</h3>':'')+(s.description?'<p>'+esc(s.description)+'</p>':'')+s.fields.map(f=>v3FieldHtml(f,m.data[f.key],{disabled:busy||!m.editable})).join('')+'</section>').join('')+(assets?'<div class="private-form-assets"'+hide(sections.length)+'>'+files+'</div>':'')+summary+(m.editable?'<div class="v3-client-form-actions private-form-footer">'+(step>0&&!showAll?'<button type="button" class="btn secondary" data-v3-action="step-prev">Voltar</button>':'')+'<button type="submit" class="btn secondary" '+(busy?'disabled':'')+'>Salvar rascunho</button>'+(showAll||step===total-1?(m.module==='shared'?'<button type="button" class="btn primary" data-v3-action="next-briefing">Salvar e continuar</button>':'<button type="button" class="btn primary" data-v3-action="submit">Enviar dados definitivos</button>'):'<button type="button" class="btn primary" data-v3-action="step-next">Continuar</button>')+'</div>':'')+'</form><p class="field-help">Suas respostas são salvas automaticamente.</p></section><details class="private-disclosure private-other-sections"><summary>Outras seções do pedido</summary>'+sectionLinks()+'</details>';
+    const summary=m.module!=='shared'?'<section class="private-review"'+hide(total-1)+'><h3>Revise suas respostas</h3><p>Confira as informações e os arquivos antes de enviar.</p>'+[...area.modules.filter(x=>x.module==='shared'),m].map(mod=>(mod.schema.sections||[]).map(sec=>'<div class="private-review-block"><strong>'+esc(sec.title)+'</strong><dl>'+sec.fields.filter(f=>f.type!=='info'&&f.type!=='upload').flatMap(f=>{const value=mod.data[f.key];if(value==null||value===''||Array.isArray(value)&&!value.length)return [];const label=v=>(f.options||[]).find(o=>typeof o==='object'&&o.value===v)?.label||v;return ['<dt>'+esc(f.label)+'</dt><dd>'+esc(Array.isArray(value)?value.map(label).join(', '):label(value))+'</dd>'];}).join('')+'</dl></div>').join('')).join('')+'<p>'+esc((m.uploads||[]).length)+' foto(s) enviada(s).</p><button type="button" class="btn secondary" data-v3-action="all-sections">Editar respostas</button>'</section>':'';
+    return '<section class="card private-wizard"><div class="private-wizard-top"><span class="v3-client-kicker">'+(m.editable?'ETAPA '+(step+1)+' DE '+total:'DADOS ENVIADOS')+'</span>'+(m.editable?'<button type="button" class="private-back" data-v3-action="all-sections">'+(showAll?'Modo por etapas':'Ver todas as perguntas')+'</button>':'')+'</div>'+(m.editable?'<progress class="private-step-progress" value="'+(step+1)+'" max="'+total+'" aria-label="Etapa do formulário"></progress>':'')+'<h2>'+esc(heading)+'</h2>'+(m.module==='shared'?'<div class="private-contracted-data"><strong>'+esc(area.event.honoreeName)+'</strong><span>'+day(area.event.date)+'</span><small>Dados da contratação</small></div>':'')+'<form id="v3-module-form">'+sections.map((s,i)=>'<section class="private-form-step" data-v3-step="'+i+'"'+hide(i)+'>'+(showAll?'<h3>'+esc(s.title)+'</h3>':'')+(s.description?'<p>'+esc(s.description)+'</p>':'')+s.fields.map(f=>v3FieldHtml(f,m.data[f.key],{disabled:busy||!m.editable})).join('')+'</section>').join('')+(assets?'<div class="private-form-assets"'+hide(sections.length)+'>'+files+'</div>':'')+summary+(m.editable?'<div class="v3-client-form-actions private-form-footer">'+(step>0&&!showAll?'<button type="button" class="btn secondary" data-v3-action="step-prev">Voltar</button>':'')+'<button type="submit" class="btn secondary" '+(busy?'disabled':'')+'>Salvar rascunho</button>'+(showAll||step===total-1?(m.module==='shared'?'<button type="button" class="btn primary" data-v3-action="next-briefing">Salvar e continuar</button>':'<button type="button" class="btn primary" data-v3-action="submit">Enviar dados definitivos</button>'):'<button type="button" class="btn primary" data-v3-action="step-next">Continuar</button>')+'</div>':'')+'</form><p class="field-help">Suas respostas são salvas automaticamente.</p></section><details class="private-disclosure private-other-sections"><summary>Outras seções do pedido</summary>'+sectionLinks()+'</details>';
   }
   function deliveryHtml(s){
     const d=s.delivery;if(!d?.delivered)return '';
@@ -333,7 +333,7 @@ export async function startV3CustomerArea(root,{token,initial,api,upload=uploadV
     const box=root.querySelector('[data-v3-upload-progress]');
     if(box){box.querySelector('progress').value=percent;box.querySelector('[data-v3-upload-status]').textContent=message;}
   }
-  async function fileAction({fieldKey,files,id}){
+  async function fileAction({fieldKey,files,id,replaceId}){
     if(busy||uploadStarting||!current()?.editable)return;
     const tab=active;uploadStarting=true;
     try{if(!await save({quiet:true})||active!==tab||busy)return;
@@ -341,7 +341,7 @@ export async function startV3CustomerArea(root,{token,initial,api,upload=uploadV
       if(id){busy=true;error='';notice='';uploadState=null;render();try{await api(endpoint+'/'+m.module+'/uploads/'+encodeURIComponent(id),{method:'DELETE'});area=(await api(endpoint)).briefing;notice='Imagem removida.';}catch(e){error=e.message;}finally{busy=false;render();}return;}
       const rule=m.schema.uploadRules.find(r=>r.fieldKey===fieldKey);
       if(!rule||(!rule.authorized&&!rule.requiresUploadAuthorization))return;
-      const remaining=Math.max(0,rule.max-(m.uploads||[]).filter(x=>x.fieldKey===fieldKey).length);
+      const remaining=replaceId?1:Math.max(0,rule.max-(m.uploads||[]).filter(x=>x.fieldKey===fieldKey).length);
       const selected=Array.from(files||[]);if(!selected.length)return;
       // Reject an oversized selection rather than silently discarding images.
       if(selected.length>remaining){uploadState={module:tab,fieldKey,running:false,percent:0,message:'Você pode selecionar até '+remaining+' imagem(ns) neste campo.'};render();return;}
@@ -353,7 +353,7 @@ export async function startV3CustomerArea(root,{token,initial,api,upload=uploadV
       root.querySelector('[data-v3-upload-progress]')?.scrollIntoView({block:'nearest'});
       try{
         for(const file of selected){
-          const body=new FormData();body.append('fieldKey',fieldKey);body.append('file',file);
+          const body=new FormData();body.append('fieldKey',fieldKey);body.append('file',file);if(replaceId)body.append('replaceId',replaceId);
           if(rule.requiresUploadAuthorization)body.append('authorizationAccepted','true');
           const prefix='Enviando '+(confirmed+1)+' de '+selected.length;
           updateUploadProgress(Math.floor(100*confirmedBytes/total),prefix+'…');
@@ -450,7 +450,7 @@ export async function startV3CustomerArea(root,{token,initial,api,upload=uploadV
   root.addEventListener('input',e=>{const el=e.target;if(el.type!=='radio'&&el.type!=='checkbox')captureInput(el,false);});
   root.addEventListener('change',e=>{
     const el=e.target,fieldKey=el.dataset.v3Upload;
-    if(fieldKey&&el.files?.length){const files=Array.from(el.files);el.value='';void fileAction({fieldKey,files});return;}
+    if(fieldKey&&el.files?.length){const files=Array.from(el.files);el.value='';void fileAction({fieldKey,files,replaceId:el.dataset.v3Replace});return;}
     if(el.type==='radio'||el.type==='checkbox')captureInput(el,true);
   });
   root.addEventListener('submit',e=>{if(e.target.id==='v3-module-form'){e.preventDefault();save();}});

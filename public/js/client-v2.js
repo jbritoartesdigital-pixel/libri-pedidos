@@ -11,14 +11,14 @@ import {
 
 import {
   startCustomerArea,
-} from './client-v2-area.js?v=20261124-v119&detail=151';
+} from './client-v2-area.js?v=20261124-v119&detail=152';
 
 import {mountStorePrivacy} from './store-privacy.js';
 async function bootstrap() {
   const route =
     pathInfo();
   if(route.mode==='area'&&route.token==='ord_'+'0'.repeat(36)&&new URLSearchParams(location.search).get('simular')==='1'){
-    const {startCustomerSimulation}=await import('./client-v3-customer-simulation.js?v=2');
+    const {startCustomerSimulation}=await import('./client-v3-customer-simulation.js?v=3');
     await startCustomerSimulation(document.getElementById('app'));return;
   }
 

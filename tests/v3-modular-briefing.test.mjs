@@ -1075,6 +1075,11 @@ test('Admin ZIP names use honoree, age and theme without unsafe filename charact
  assert.equal(orderZipFilename({...base,event_type:'wedding',honoree_display_name:'Ana & João'},4,'Clássico'),'ANA & JOÃO (CLÁSSICO).zip');
  assert.equal(orderZipFilename({...base,event_type:'15_years'},undefined,'Baile'),'SOPHIA - 15 ANOS (BAILE).zip');
  assert.equal(orderZipFilename({...base,honoree_display_name:''},undefined),'LIBRI-1012.zip');
+ assert.equal(orderZipFilename({...base,honoree_display_name:'Ana e Laura'},4,'Jardim'),'ANA E LAURA - 4 ANOS (JARDIM).zip');
+ assert.equal(orderZipFilename({...base,honoree_display_name:'CON'},undefined),'LIBRI-1012 - CON.zip');
+ assert.ok(Buffer.byteLength(orderZipFilename({...base,honoree_display_name:'🎂'.repeat(100)},4,'🌸'.repeat(100)))<255);
+ assert.doesNotThrow(()=>encodeURIComponent(orderZipFilename({...base,honoree_display_name:'A'.repeat(79)+'🎂'},4,'Jardim')));
+
  assert.equal(orderZipFilename({...base,honoree_display_name:'Sophia/Laura'},4,'Emilly "Vicky"'),'SOPHIA LAURA - 4 ANOS (EMILLY VICKY).zip');
 });
 

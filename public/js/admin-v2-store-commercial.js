@@ -706,6 +706,7 @@ export function renderStoreCoupons(
                 ${discountLabel(coupon.discountType, coupon.discountValue)}
                 • ${coupon.active ? 'ativo' : 'inativo'}
                 • ${Number(coupon.useCount || 0)} uso(s)
+                ${referrals&&coupon.validUntil?' • Válido até '+esc(new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo'}).format(new Date(coupon.validUntil))):''}
               </small>
 
               <button
@@ -726,9 +727,9 @@ export function renderStoreCoupons(
   if(referrals){
   const endpoint='/api/admin/v2/store-config/v3/referral-program';
   let referralConfig=null;
-  api(endpoint).then(({result})=>{referralConfig=result;const el=panel.querySelector('#referralProgramStatus');if(el)el.textContent=result?'Ativo para novos códigos · '+discountLabel(result.discountType,result.discountValue)+' · '+result.maxUses+' usos por código':'Ainda não configurado. Nenhum desconto será ativado sem sua definição.';}).catch(()=>{const el=panel.querySelector('#referralProgramStatus');if(el)el.textContent='Não foi possível consultar.';});
+  api(endpoint).then(({result})=>{referralConfig=result;const el=panel.querySelector('#referralProgramStatus');if(el)el.textContent=result?'Ativo para novos códigos · '+discountLabel(result.discountType,result.discountValue)+' · '+result.maxUses+' usos por código · validade de 12 meses':'Ainda não configurado. Nenhum desconto será ativado sem sua definição.';}).catch(()=>{const el=panel.querySelector('#referralProgramStatus');if(el)el.textContent='Não foi possível consultar.';});
   panel.querySelector('#referralProgram').onclick=()=>{
-    const close=modal('Indicação automática','<p>O código individual aparece na área da cliente após o pagamento confirmado. A configuração vale para novos códigos; os existentes mantêm suas condições.</p><label>Tipo <select id="referralProgramType"><option value="percent">Percentual (%)</option><option value="fixed">Valor fixo (R$)</option></select></label><label>Desconto <input class="input" id="referralProgramValue" type="text" inputmode="decimal" value="'+esc(displayDiscount(referralConfig?.discountType,referralConfig?.discountValue))+'"></label><label>Usos por código <input class="input" id="referralProgramUses" type="number" min="1" value="'+esc(referralConfig?.maxUses??'')+'"></label><button class="btn btn-primary" id="saveReferralProgram">Salvar programa</button>',{width:'460px'});
+    const close=modal('Indicação automática','<p>O código individual aparece na área da cliente após o pagamento confirmado. Os novos códigos são válidos por 12 meses após a emissão. Os existentes mantêm suas condições.</p><label>Tipo <select id="referralProgramType"><option value="percent">Percentual (%)</option><option value="fixed">Valor fixo (R$)</option></select></label><label>Desconto <input class="input" id="referralProgramValue" type="text" inputmode="decimal" value="'+esc(displayDiscount(referralConfig?.discountType,referralConfig?.discountValue))+'"></label><label>Usos por código <input class="input" id="referralProgramUses" type="number" min="1" value="'+esc(referralConfig?.maxUses??'')+'"></label><button class="btn btn-primary" id="saveReferralProgram">Salvar programa</button>',{width:'460px'});
     document.getElementById('referralProgramType').value=referralConfig?.discountType||'percent';bindDiscountType('referralProgramType','referralProgramValue');
     document.getElementById('saveReferralProgram').onclick=async e=>{
       const discountType=document.getElementById('referralProgramType').value,maxUses=Number(document.getElementById('referralProgramUses').value);let discountValue;try{discountValue=readCommercialAmount('referralProgramValue',discountType==='fixed');}catch(error){showToast(error.message);return;}

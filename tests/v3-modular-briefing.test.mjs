@@ -1176,8 +1176,9 @@ test('V126 invitation photo requirements follow explicit appearance and no separ
   const s=buildV3ModuleSchema(order,services,'convite',{convite:{appearance_choice:choice,outfit_choice:'send_photo'}});
   assert.ok(!s.sections.flatMap(s=>s.fields).some(f=>f.key==='private_photo_authorization'));
   const rule=s.uploadRules.find(r=>r.fieldKey==='person_photos');
-  if(choice==='no')assert.equal(rule,undefined);else{assert.equal(rule.min,choice==='yes'?2:0);assert.equal(rule.requiresUploadAuthorization,true);}
+  if(choice==='no')assert.equal(rule,undefined);else{assert.equal(rule.min,choice==='yes'?1:0);assert.equal(rule.requiresUploadAuthorization,true);}
   if(choice!=='yes')assert.ok(s.uploadRules.every(r=>r.min===0));
+  if(choice==='yes'){assert.deepEqual(s.uploadRules.filter(r=>r.min>0).map(r=>r.fieldKey),['person_photos']);assert.ok(s.uploadRules.some(r=>r.fieldKey==='person_full_body'&&r.min===0&&r.requiresUploadAuthorization));assert.ok(s.uploadRules.some(r=>r.fieldKey==='decoration_photos'&&r.min===0));assert.ok(s.uploadRules.some(r=>r.fieldKey==='outfit_photos'&&r.min===0));}
  }
 });
 test('V126 submission exposes module and field keys for missing information',async t=>{

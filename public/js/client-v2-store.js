@@ -19,7 +19,6 @@ import { removeCouponFromCart, quoteWithCouponRecovery } from './client-v2-coupo
 import { sceneLinkSelection } from './v2-scene-links.js?v=20261026-scene-links-1';
 import { compactManualAddonGroups, compactManualAddonsHtml, isMomentsPlan } from './client-v2-manual-addon-groups.js?v=20261210-private-2';
 import { openBlackLibriBeforePayment, openBlackLibriPrizeDetails } from './client-v2-black-libri.js?v=20261124-atelier-gift-v3';
-import { openBlackLibriDemo } from './black-libri-demo.js?v=20261124-atelier-gift-v3';
 
 const EVENT_TYPES = [
   {
@@ -4829,17 +4828,9 @@ function renderTerms(
       'click',
       async () => {
         if (state.simulationMode) {
-          // O simulador também exibe os balões, mas sem sorteio real e sem
-          // consumir prêmios ou criar cobranças no Mercado Pago.
-          try {
-            await openBlackLibriDemo({onContinue:()=>{
-              state.step = 11;
-              persist(state);
-              render();
-            }});
-          } catch(error) {
-            showToast(error.message||'Não foi possível abrir a prévia.');
-          }
+          state.step = 11;
+          persist(state);
+          render();
           return;
         }
 

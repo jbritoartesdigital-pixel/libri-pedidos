@@ -19,10 +19,52 @@ export function approvedCover(event,product,family,real=true){
  return approvedFormats[folder].includes(product)?base+folder+'/'+product+'.webp':'';
 }
 function cover(event,product,family,real=true){const approved=approvedCover(event,product,family,real),collection=!real?'/images/libri-colecao-'+({invitation:'convites',identity:'identidade',retrospective:'retrospectiva'}[family]||'convites')+'.webp':'';return '<div class="shop-cover'+(!real?' shop-collection-cover':'')+'" data-shop-kind="'+e(family)+'" data-shop-format="'+e(product)+'"'+(approved||collection?' data-approved-cover="'+e(approved||collection)+'"':'')+(real&&!approved?' data-shop-cover="'+e(product)+'" data-shop-event="'+e(event||'birthday')+'"':'')+'>'+shopArtwork(event||'birthday',product,family)+(real?'<span class="shop-art-label">Arte ilustrativa</span>':'')+'</div>';}
-const benefits={premium:'Envelope com monograma e experiência interativa contínua.',interactive_essential:'Arte personalizada e botões para a festa.',interactive_gif:'Detalhes em movimento e botões interativos.',interactive_animated:'Abertura animada e convite interativo.',cinematic_video:'História animada feita para a celebração.',cinematic_interactive:'História em vídeo e botões interativos.',book:'Páginas que os convidados podem folhear.',infinite:'Informações em uma experiência de rolagem.'};
+// Commercial descriptions distinguish the experience, without changing contracted scope.
+const benefits={
+ premium:['Envelope exclusivo + monograma','Uma experiência sofisticada: envelope personalizado, monograma do casal e convite interativo de navegação contínua.'],
+ book:['Um livro digital para folhear','Um livro personalizado, com páginas que os convidados folheiam para descobrir os detalhes da celebração.'],
+ infinite:['Deslize para descobrir','Um convite em formato de site, com seções que se revelam ao deslizar a tela.'],
+ interactive_essential:['A opção mais simples','Arte estática personalizada com botões interativos. Ideal para quem busca praticidade e economia, sem animações.'],
+ interactive_gif:['Arte em movimento contínuo','Uma arte personalizada com elementos em movimento contínuo e botões para acessar as informações da festa.'],
+ interactive_animated:['Uma abertura que revela o convite','Uma abertura animada personalizada revela a arte do convite, com botões interativos.'],
+ cinematic_video:['Um filme personalizado','Uma história animada com personagens, cenas e falas conforme a proposta, entregue em vídeo para compartilhar pelo WhatsApp.'],
+ cinematic_interactive:['História animada + botões','Uma história animada com personagens, cenas e falas conforme a proposta, seguida de um convite com recursos clicáveis.']
+};
+const identityCopy={
+ essencia:['A base criativa da sua festa','Ideal para aplicar uma identidade exclusiva nos seus próprios personalizados.','3 poses ou variações · 2 elementos · 1 estampa · sem papelaria'],
+ encanto:['Identidade e personalizados combinando','Uma identidade ampliada com artes de papelaria prontas para imprimir.','4 poses ou variações · 5 elementos · 2 estampas · 2 artes de papelaria'],
+ universo:['Uma festa com identidade em cada detalhe','Ideal para coordenar a decoração e os personalizados com uma coleção mais completa de artes digitais.','5 poses ou variações · 8 elementos · 3 estampas · 4 artes de papelaria']
+};
+const retroCopy={
+ RETRO_050:'Pequenos momentos, grandes sentimentos.',
+ RETRO_070:'Os momentos mais especiais reunidos em um filme.',
+ RETRO_100:'Uma seleção mais completa da sua história.',
+ RETRO_150:'Uma jornada pelos momentos mais marcantes.',
+ RETRO_200:'Mais espaço para reviver cada fase especial.',
+ RETRO_250:'Uma história completa, contada através das suas lembranças.'
+};
+export function shopCommercialCopy(event,item,family){
+ const code=item.code;
+ if(family==='identity'&&identityCopy[code]){const [highlight,description,summary]=identityCopy[code];return {highlight,description,summary};}
+ if(family==='retrospective'&&retroCopy[code])return {highlight:retroCopy[code],description:'',summary:item.description||''};
+ if(family!=='invitation'||!benefits[code])return {highlight:'',description:item.description||'Criação digital personalizada.',summary:''};
+ let [highlight,description]=benefits[code];
+ if(code==='cinematic_video'||code==='cinematic_interactive'){
+  const interactive=code==='cinematic_interactive';
+  if(event==='birthday'){
+   highlight=interactive?'História com falas + botões':'Seu filho protagonista de um filme';
+   description='Seu filho vira protagonista de uma aventura animada no tema da festa, com personagens que falam e cenas personalizadas. '+(interactive?'O convite termina com recursos interativos.':'Receba o vídeo para compartilhar pelo WhatsApp.');
+  }else if(event==='15_years'){
+   highlight=interactive?'Filme da debutante + botões':'A debutante protagonista de um filme';
+   description='A debutante protagoniza uma história animada, com cenas e falas inspiradas na proposta da festa. '+(interactive?'Inclui convite com recursos interativos.':'Receba o vídeo para compartilhar pelo WhatsApp.');
+  }
+ }
+ return {highlight,description,summary:''};
+}
 const fullDemoLink=(event,format)=>{const demo=shopFullDemo(event,format);return demo?'<a class="shop-link shop-full-demo" href="'+e(demo.url)+'" target="_blank" rel="noopener noreferrer" aria-label="Ver demonstração completa: '+e(demo.title)+'">Abrir modelo demonstrativo <span aria-hidden="true">↗</span></a>':'';};
 const cardPrice=price=>{const value=String(price??'');return value.startsWith('A partir de ')?'<strong class="shop-price"><span class="shop-price-prefix">A partir de</span><span class="shop-price-value">'+e(value.slice(12))+'</span></strong>':'<strong class="shop-price"><span class="shop-price-value">'+e(value)+'</span></strong>';};
-const card=(event,item,family,action='shop-detail')=>'<article class="shop-product shop-catalog-card"><button type="button" class="shop-image-button" data-action="'+action+'" data-value="'+e(item.code)+'" aria-label="Conhecer '+e(item.name)+'">'+cover(event,item.coverCode||item.code,family)+'<div class="shop-product-copy"><h2>'+e(item.name)+'</h2>'+cardPrice(item.price)+'<p class="shop-benefit">'+e(benefits[item.code]||item.description||'Criação digital personalizada.')+'</p><span class="shop-product-link">Conhecer modelo <span aria-hidden="true">›</span></span></div></button></article>';
+const copyMarkup=(copy)=> (copy.highlight?'<strong class="shop-card-differential">'+e(copy.highlight)+'</strong>':'')+(copy.description?'<p class="shop-benefit">'+e(copy.description)+'</p>':'')+(copy.summary?'<p class="shop-card-scope">'+e(copy.summary)+'</p>':'');
+const card=(event,item,family,action='shop-detail')=>'<article class="shop-product shop-catalog-card"><button type="button" class="shop-image-button" data-action="'+action+'" data-value="'+e(item.code)+'" aria-label="Conhecer '+e(item.name)+'">'+cover(event,item.coverCode||item.code,family)+'<div class="shop-product-copy"><h2>'+e(item.name)+'</h2>'+cardPrice(item.price)+copyMarkup(shopCommercialCopy(event,item,family))+'<span class="shop-product-link">'+(family==='invitation'?'Conhecer modelo':'Conhecer pacote')+' <span aria-hidden="true">›</span></span></div></button></article>';
 const collectionCovers={invitation:['birthday','collection_invitation'],identity:['birthday','collection_identity'],retrospective:['birthday','collection_retrospective']};
 export function shopHome(priceForFamily,featured=[],settings={},delivery='',portfolio=''){return (settings.headline&&settings.headline!=='Toda celebração começa com uma história.'?'<section class="shop-hero"><div class="shop-hero-copy"><h1>'+e(settings.headline)+'</h1></div></section>':'')+'<section class="shop-collection-section"><div class="shop-section-heading"><h2>Encontre sua coleção</h2></div><p class="shop-collection-hint">Convites, identidade visual e retrospectivas <span aria-hidden="true">↓</span></p><div class="shop-family-grid">'+SHOP_FAMILIES.map(([code,name])=>{const [event,format]=collectionCovers[code];return '<article class="shop-family-card"><button type="button" class="shop-image-button" data-action="shop-family" data-value="'+code+'" aria-label="Explorar '+e(name)+'">'+cover(event,format,code,false)+'<div class="shop-product-copy"><h2>'+e(name)+'</h2>'+'<strong class="shop-price">'+e(priceForFamily(code)||'Consultar disponibilidade')+'</strong>'+'<p class="shop-benefit">'+e(SHOP_FAMILIES.find(x=>x[0]===code)?.[2]||'')+'</p><span class="shop-product-link">Explorar <span aria-hidden="true">›</span></span></div></button></article>';}).join('')+'</div></section>'+portfolio+(delivery?'<details class="shop-agenda-disclosure"><summary>Consultar agenda</summary>'+delivery+'</details>':'')+shopProof(settings)+shopTestimonials(settings)+'<section class="shop-how"><span class="shop-kicker">Do sonho à entrega</span><h2>Como funciona</h2><ol class="shop-how-steps"><li><span>01</span><strong>Escolha sua criação</strong><p>Explore os modelos e personalize seu pedido.</p></li><li><span>02</span><strong>Confirme seu pedido</strong><p>Confira o valor e a previsão de entrega antes de pagar.</p></li><li><span>03</span><strong>Envie os detalhes</strong><p>Preencha o briefing após a confirmação do pagamento. A Libri prepara sua criação.</p></li></ol>'+btn('shop-contact','','Fale com nosso ateliê','shop-primary shop-help-cta')+'</section>'+shopFooter(settings.contact); }
 function shopProof(s){const number=s.proofNumber??'+90',title=s.proofTitle??'Trabalhos finalizados desde junho de 2026',subtitle=s.proofSubtitle??'Histórias únicas, criadas com carinho.';if(!number&&!title)return '';return '<section class="shop-proof" aria-label="Nossa experiência"><div><strong class="shop-proof-number">'+e(number)+'</strong><h2>'+e(title)+'</h2><p>'+e(subtitle)+'</p></div></section>';}
@@ -30,7 +72,99 @@ function shopCompare(items){
  const visible=items.filter(x=>benefits[x.code]);if(visible.length<2)return '';
  return '<details class="shop-comparison"><summary>Comparar formatos</summary><div class="shop-compare-grid">'+visible.map(x=>'<article class="shop-compare-card"><div class="shop-compare-heading"><strong>'+e(x.name)+'</strong><b>'+e(x.price)+'</b></div><div class="shop-compare-features">'+formatFeatures[x.code].map((feature,i)=>'<span><small>'+['Experiência','Estrutura','Entrega'][i]+'</small>'+e(feature)+'</span>').join('')+'</div></article>').join('')+'</div></details>';
 }
-function shopFaq(){const faq=[['Quando recebo minha criação?','Consulte a agenda pela data da festa. A previsão depende do pagamento e dos dados e materiais completos. Identidade Visual e Retrospectivas têm prazo mínimo de 15 dias corridos após essas condições.'],['Como é feito o pagamento?','Pix integral ou cartão integral. Você confere o valor final antes de confirmar.'],['Quando envio as informações da festa?','Após a confirmação do pagamento, o briefing é liberado.'],['Posso pedir ajustes?','A revisão e a aprovação seguem as condições do serviço contratado. Confira os itens e os termos antes de pagar.'],['Os modelos vêm prontos para minha festa?','A criação é personalizada para sua celebração. Os exemplos mostram o formato, não uma arte pronta para revenda.']];return '<section class="shop-faq"><h2>Perguntas frequentes</h2>'+faq.map(([q,a])=>'<details><summary>'+e(q)+'</summary><p>'+e(a)+'</p></details>').join('')+'</section>';}
+const faqGroups=[
+ [
+  "Sobre a contratação",
+  [
+   [
+    "Como faço meu pedido?",
+    "Escolha o serviço, o modelo e os adicionais desejados. Informe a data da celebração, confira a previsão de entrega e finalize o pagamento. Depois, preencha o briefing com todos os detalhes."
+   ],
+   [
+    "Os modelos são personalizados?",
+    "Sim! As imagens e os vídeos da loja são referências. Sua criação é produzida especialmente para sua celebração, considerando o tema e o modelo contratado."
+   ],
+   [
+    "Posso contratar mais de um serviço?",
+    "Sim! Você pode combinar convites, identidade visual e retrospectivas no mesmo pedido."
+   ]
+  ]
+ ],
+ [
+  "Convites digitais",
+  [
+   [
+    "Meu filho pode aparecer no convite animado?",
+    "Sim! Nos cinematográficos infantis, a criança pode ser representada como personagem de uma história animada, com cenas e falas de acordo com a proposta contratada."
+   ],
+   [
+    "Qual a diferença entre convite em vídeo e interativo?",
+    "O convite em vídeo é um arquivo para compartilhar. O interativo é acessado por um link e permite usar os recursos clicáveis contratados."
+   ],
+   [
+    "Preciso instalar algum aplicativo?",
+    "Não. Seus convidados podem assistir ao vídeo ou acessar o convite interativo diretamente pelo celular."
+   ]
+  ]
+ ],
+ [
+  "Identidade visual e retrospectivas",
+  [
+   [
+    "A identidade visual inclui produtos impressos?",
+    "Não. A entrega é exclusivamente digital. As artes de papelaria contratadas são preparadas para impressão, que fica por conta da cliente."
+   ],
+   [
+    "Posso contratar uma identidade sem mascotinho?",
+    "Sim! As poses do mascotinho podem ser substituídas por variações de uma ilustração temática."
+   ],
+   [
+    "Como envio as fotos da retrospectiva?",
+    "Após a contratação, envie os materiais pelo WhatsApp, respeitando os limites do pacote escolhido."
+   ],
+   [
+    "Quanto tempo terá minha retrospectiva?",
+    "A duração depende das fotos, dos vídeos e da edição. Cada filme respeita o ritmo da história, sem duração final fixa."
+   ]
+  ]
+ ],
+ [
+  "Prazos e pagamento",
+  [
+   [
+    "Qual é o prazo de entrega?",
+    "A previsão dos convites depende da agenda e do modelo escolhido. Identidades visuais e retrospectivas têm prazo mínimo de 15 dias corridos após pagamento, briefing e materiais necessários completos."
+   ],
+   [
+    "Minha festa está próxima. Posso contratar?",
+    "Entre em contato para verificar a possibilidade de encaixe urgente de convites. O encaixe depende de aprovação e possui adicional de 30% na condição padrão, informado antes do pagamento."
+   ],
+   [
+    "Quais são as formas de pagamento?",
+    "Pix ou cartão, com pagamento integral. O valor final é apresentado antes da confirmação do pedido."
+   ]
+  ]
+ ],
+ [
+  "Aprovação e entrega",
+  [
+   [
+    "Posso solicitar alterações?",
+    "Sim, respeitando as condições do modelo contratado. Os ajustes devem ser solicitados em até 7 dias corridos após o envio da prévia, pelo WhatsApp."
+   ],
+   [
+    "Como recebo minha criação?",
+    "A entrega é digital, por arquivo ou link, conforme o serviço contratado."
+   ],
+   [
+    "Por quanto tempo posso baixar meus arquivos?",
+    "Os arquivos finais ficam disponíveis para download por 90 dias após a entrega, conforme o serviço. Recomendamos baixá-los e guardá-los em local seguro. A validade dos convites interativos segue as condições contratadas."
+   ]
+  ]
+ ]
+];
+function shopFaq(){return '<section class="shop-faq"><h2>Perguntas frequentes</h2>'+faqGroups.map(([title,items])=>'<section class="shop-faq-group"><h3>'+e(title)+'</h3>'+items.map(([q,a])=>'<details><summary>'+e(q)+'</summary><p>'+e(a)+'</p></details>').join('')+'</section>').join('')+btn('shop-contact','','Ainda tem dúvidas? Fale comigo pelo WhatsApp','shop-primary shop-faq-contact')+'</section>';}
+
 function shopFooter(contact={}){const city=[contact.city,contact.state].filter(Boolean).join(', ')||'Luziânia, Goiás';const email=/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(contact.email||'')?contact.email:'';return shopFaq()+'<footer class="shop-footer"><div><span class="shop-kicker">Libri Convites</span><h2>Seu ateliê de celebrações</h2><p>'+e(city)+' · Atendimento digital</p>'+(contact.cnpj?'<p>CNPJ: '+e(contact.cnpj)+'</p>':'')+(contact.hours?'<p>'+e(contact.hours)+'</p>':'')+'</div><div>'+btn('shop-contact','','Conversar pelo WhatsApp','shop-link')+'<a href="https://www.instagram.com/libriconvites/" target="_blank" rel="noopener noreferrer">Instagram @libriconvites</a>'+(email?'<a href="mailto:'+e(email)+'">'+e(email)+'</a>':'')+'</div></footer>';}
 function shopDetailHelp(){return '<details class="shop-detail-help"><summary>Produção, pagamento e aprovação</summary><p>Pagamento integral no Pix ou cartão. Após o pagamento, preencha o briefing. Consulte prazos e condições antes de contratar.</p>'+btn('shop-contact','','Falar com o ateliê')+'</details>';}
 function shopTestimonials(s){
@@ -133,6 +267,6 @@ export function shopBrowse(events,filter,items,portfolio=''){return shopHeading(
 export function shopCatalogue(family,event,items){return shopHeading(family==='invitation'?'Convites digitais':'Coleção Libri',family==='invitation'?(labels[event]||'Escolha seu modelo'):(SHOP_FAMILIES.find(x=>x[0]===family)?.[1]||'Escolha seu pacote'))+(family==='invitation'?'<div class="shop-occasion-actions">'+btn('shop-events','','Trocar celebração','shop-event-change')+btn('shop-browse','','Ver todos os formatos','shop-event-change')+'</div>':'')+'<div class="shop-catalog-meta"><span>'+items.length+' '+(items.length===1?'produto':'produtos')+'</span></div><div class="shop-product-grid">'+items.map(item=>card(event,item,family)).join('')+'</div>'+(family==='invitation'?shopCompare(items):'<p class="shop-catalog-delivery">Prazo mínimo de 15 dias após pagamento e dados e materiais completos, conforme o serviço.</p>')+(items.length?'':'<p>Nenhum produto disponível para esta celebração no momento.</p>');}
 export function shopCartCover(event,product,family){return cover(event,product,family);}
 export function shopDetail({family,event,item,includes,configuration,examples,price,available,needsScenes=false,error,delivery=''}){
- const description=e(item.description);
- return '<article class="shop-detail shop-detail-editorial"><div class="shop-detail-title">'+shopHeading(family==='invitation'?(labels[event]||'Convites digitais'):(SHOP_FAMILIES.find(x=>x[0]===family)?.[1]||'Coleção Libri'),item.name)+'<strong class="shop-price shop-detail-price" aria-live="polite">'+e(price)+'</strong></div><div class="shop-detail-media">'+cover(event,item.coverCode||item.code,family)+'</div><div class="shop-detail-copy">'+(description?'<p>'+description+'</p>':'')+''+(configuration?'<div class="shop-personalize" id="shop-personalize">'+configuration+'</div>':'')+(error?'<p role="alert" class="shop-error">'+e(error)+'</p>':'')+'<div class="shop-purchase"><button type="button" class="shop-primary" data-action="shop-add" data-shop-purchase '+(needsScenes?'aria-haspopup="dialog" ': '')+(!available&&!needsScenes?'disabled':'')+'>'+(available||needsScenes?'Adicionar à sacola':'Indisponível')+'</button></div>'+ (family==='invitation'?'<div class="shop-examples" data-shop-examples="'+e(item.coverCode||item.code)+'">'+(examples||'')+'</div>'+fullDemoLink(event,item.code):'')+(family!=='invitation'?'<small>Prazo mínimo de 15 dias corridos após pagamento, briefing e materiais necessários completos.</small>':'')+(includes.length?'<details class="shop-detail-section shop-includes"><summary>O que você recebe</summary><div class="shop-includes-groups">'+groupShopIncludes(family,includes).map(group=>(group.title?'<h3>'+e(group.title)+'</h3>':'')+'<ul>'+group.items.map(x=>'<li><span class="shop-includes-check" aria-hidden="true">✓</span><span>'+e(x)+'</span></li>').join('')+'</ul>').join('')+'</div></details>':'')+delivery+shopDetailHelp()+'</div></article>';
+ const description=copyMarkup(shopCommercialCopy(event,item,family));
+ return '<article class="shop-detail shop-detail-editorial"><div class="shop-detail-title">'+shopHeading(family==='invitation'?(labels[event]||'Convites digitais'):(SHOP_FAMILIES.find(x=>x[0]===family)?.[1]||'Coleção Libri'),item.name)+'<strong class="shop-price shop-detail-price" aria-live="polite">'+e(price)+'</strong></div><div class="shop-detail-media">'+cover(event,item.coverCode||item.code,family)+'</div><div class="shop-detail-copy">'+description+''+(configuration?'<div class="shop-personalize" id="shop-personalize">'+configuration+'</div>':'')+(error?'<p role="alert" class="shop-error">'+e(error)+'</p>':'')+'<div class="shop-purchase"><button type="button" class="shop-primary" data-action="shop-add" data-shop-purchase '+(needsScenes?'aria-haspopup="dialog" ': '')+(!available&&!needsScenes?'disabled':'')+'>'+(available||needsScenes?'Adicionar à sacola':'Indisponível')+'</button></div>'+ (family==='invitation'?'<div class="shop-examples" data-shop-examples="'+e(item.coverCode||item.code)+'">'+(examples||'')+'</div>'+fullDemoLink(event,item.code):'')+(family!=='invitation'?'<small>Prazo mínimo de 15 dias corridos após pagamento, briefing e materiais necessários completos.</small>':'')+(includes.length?'<details class="shop-detail-section shop-includes"><summary>O que você recebe</summary><div class="shop-includes-groups">'+groupShopIncludes(family,includes).map(group=>(group.title?'<h3>'+e(group.title)+'</h3>':'')+'<ul>'+group.items.map(x=>'<li><span class="shop-includes-check" aria-hidden="true">✓</span><span>'+e(x)+'</span></li>').join('')+'</ul>').join('')+'</div></details>':'')+delivery+shopDetailHelp()+'</div></article>';
 }

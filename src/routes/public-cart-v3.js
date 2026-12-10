@@ -19,7 +19,7 @@ export async function handlePublicCartV3Api(request,env,url) {
     if(request.method!=='GET')return fail('Método não permitido.',405);
     const code=url.searchParams.get('productCode')||'';
     const family=code.startsWith('atelie_')?'identidade_visual':code.startsWith('retrospectiva_')?'retrospectiva':'convite';
-    return json({ok:true,extras:listV3Extras(family,code)});
+    return json({ok:true,extras:listV3Extras(family,code,url.searchParams.get('eventType')||undefined)});
   }
   const blackRoute=url.pathname.match(/^\/api\/v3\/cart\/black\/(status|reveal|preview)$/);
   const deliveryRoute=url.pathname==='/api/v3/cart/delivery-options';

@@ -1,4 +1,4 @@
-import {loadMuseClips} from './client-v3-shop-muse.js?v=4';
+import {loadMuseClips} from './client-v3-shop-muse.js?v=5';
 import {shopDemos,shopPublicDemos,shopVideoOnly} from './client-v3-shop-demos.js?v=10';
 import {shopDeliveryHtml,bindShopDelivery} from './client-v3-shop-delivery.js?v=6';
 import {trackStoreStage,setJourneyName} from './store-funnel.js';
@@ -854,7 +854,7 @@ function markShopHistory(view){
  if(legacyCommercial||shopHistoryRestoring)return;
  const snapshot=shopSnapshot(view),previous=shopHistoryEntries.get(shopHistoryCurrent);
  if(previous?.routeKey===snapshot.routeKey){const saved={...snapshot,prior:previous.prior};shopHistoryEntries.set(shopHistoryCurrent,saved);history.replaceState({libriStoreHistory:{session:shopHistorySession,id:shopHistoryCurrent,snapshot:saved}},'');return;}
- const id=++shopHistorySequence,first=shopHistoryCurrent===null,saved={...snapshot,prior:shopHistoryCurrent},marker={libriStoreHistory:{session:shopHistorySession,id,snapshot:saved}};const url=new URL(location.href);url.searchParams.set('lojaEtapa',view);if(!legacyCommercial)url.searchParams.delete('fluxo');if(view==='browse'||(view==='catalog'&&shopFamily==='invitation')){const occasion=view==='browse'?shopBrowseFilter:activeShopEvent();url.searchParams.set('catalogo','convites');if(occasion)url.searchParams.set('ocasiao',occasion);else url.searchParams.delete('ocasiao');}else{url.searchParams.delete('catalogo');url.searchParams.delete('ocasiao');}if(view==='cart'||view==='checkout')url.searchParams.set('sacola','1');else url.searchParams.delete('sacola');
+ const id=++shopHistorySequence,first=shopHistoryCurrent===null,saved={...snapshot,prior:shopHistoryCurrent},marker={libriStoreHistory:{session:shopHistorySession,id,snapshot:saved}};const url=new URL(location.href);url.pathname='/loja';url.searchParams.set('lojaEtapa',view);if(!legacyCommercial)url.searchParams.delete('fluxo');if(view==='browse'||(view==='catalog'&&shopFamily==='invitation')){const occasion=view==='browse'?shopBrowseFilter:activeShopEvent();url.searchParams.set('catalogo','convites');if(occasion)url.searchParams.set('ocasiao',occasion);else url.searchParams.delete('ocasiao');}else{url.searchParams.delete('catalogo');url.searchParams.delete('ocasiao');}if(view==='cart'||view==='checkout')url.searchParams.set('sacola','1');else url.searchParams.delete('sacola');
  shopHistoryEntries.set(id,saved);shopHistoryCurrent=id;
  if(first)history.replaceState(marker,'',url);else history.pushState(marker,'',url);
 }
@@ -874,7 +874,14 @@ async function restoreShopHistory(id){
   const conflicting=hasCart&&(oldEvent!==state.eventType||oldSubtype!==state.eventSubtype);
   if(conflicting){state.eventType=oldEvent;state.eventSubtype=oldSubtype;}
   shopFamily=target.family;shopCode=target.code;shopEntry=target.entry;shopBrowseFilter=target.filter;shopReturnView=target.returnView;shopError='';quote=null;liveQuoteKey='';
-  if(target.view==='cart'||target.view==='checkout'){shopView='';await openCart();}
+  if(target.view==='cart'||target.view==='checkout'){
+   shopView='';await openCart();
+   if(target.view==='checkout'){
+    const saved={...shopSnapshot(state.cartItems.length?'cart':'home'),prior:target.prior};
+    shopHistoryEntries.set(id,saved);const url=new URL(location.href);url.pathname='/loja';url.searchParams.set('lojaEtapa',saved.view);if(saved.view!=='cart')url.searchParams.delete('sacola');
+    history.replaceState({libriStoreHistory:{session:shopHistorySession,id,snapshot:saved}},'',url);
+   }
+  }
   else{
    shopView=target.view;
    if(conflicting&&(shopView==='catalog'||shopView==='detail'||shopView==='subtype')){shopView=shopFamily==='invitation'?'browse':'home';shopEntry='';}

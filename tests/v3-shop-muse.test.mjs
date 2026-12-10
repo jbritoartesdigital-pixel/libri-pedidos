@@ -23,3 +23,5 @@ test('home artwork remains original; Muse gallery renders videos without posters
  assert.ok(markup.includes('shop-muse-sound')&&markup.includes('<svg')&&markup.includes('shop-gallery-next'));
  assert.ok(!markup.includes('target="_blank"')&&!markup.includes('Som desligado')&&!markup.includes('shop-portfolio-link'));
 });
+
+test('Wedding examples distinguish an approved real work from a model',async()=>{const ids=museClipRegistry.filter(x=>x.event==='wedding').map(x=>x.id);const entries=await loadMuseClips(async()=>({ok:true,json:async()=>({ids})}));assert.equal(entries.find(x=>x.id.includes('-real-livro')).real,true);assert.equal(entries.find(x=>x.id.includes('-casamento-demo')).real,false);assert.equal(entries.find(x=>x.id.includes('-modelo-envelope')).real,false);});

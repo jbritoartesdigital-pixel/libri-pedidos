@@ -1,133 +1,51 @@
-# Release PR 216: refinamentos e navegacao validados no run 773; aprovacao da proprietaria.
-# Release jornada da loja: manutenção de interface, exige zero migrations pendentes e preserva catálogo e pagamentos.
-# Release Libri: jornada de compra por celebração, catálogo compacto e adicionais na sacola.
-# Release Libri Store: capas aprovadas e preview social atualizado; gates preservados.
-# Release Libri Store: refinamento final de navegação, galeria e WhatsApp; preserva catálogo e gates.
-# Release Libri Admin: ficha rápida e limpeza de workflow; catálogo e gates preservados.
-# Release Libri Store: coleções, galeria e vídeos por formato; condições comerciais e gates preservados.
-# Release Libri Store: hero compacto, produtos primeiro, capas próprias e depoimentos automáticos; gates preservados.
-# Release Libri Store: PR 203/204 e margens mobile; validações e gates existentes preservados.
-# Release Libri Store PR 201: entrada editorial e navegacao validadas; preservar gates e catalogo.
-# Release Libri Store PR 200: demonstracoes e consulta de prazo validadas; gates e catalogo preservados.
-# Release Libri Store PR 199: vitrine, depoimentos, Admin e compra validados; preservar catálogo e gates.
-# Release Libri Store PR 198: vitrine validada; preservar catálogo e gates existentes.
-# Publicação integral de usabilidade 09/12: migration 0071, backup obrigatório e catálogo preservado.
-# Publicação do catálogo navegável e fila Hoje; mantém o catálogo comercial e os gates existentes.
-# Publicação de usabilidade da vitrine de 09/12; mesmas condições e validações existentes.
-# Release usabilidade 09/12: preservar catálogo comercial, manter validações e backup.
-# Release simplificação 09/12: migrations 0069 e 0070 com backup obrigatório; não reativar nem reprificar catálogo.
-# Release Álbum da Festa: manutenção de checkout/integração, sem migrations pendentes nem reativação de catálogo.
-# Release 06/12/2026: seis pacotes de retrospectiva, migration 0068, backup e gates completos.
-# Release Central Comercial: manutenção sem ativação de catálogo, exige zero migrations pendentes.
-# Release V137: corrigir período financeiro UTC/Brasília, preservar gates.
-# Release V136: restaurar registro Pix V3, gates e dados preservados.
-# Release V135: desconto no editor de revisões elegíveis, sem migrations ou alteração do catálogo.
-# Release V134: preservar prefixo de cache do módulo manual administrativo.
-# Release V134: manter prefixo de compatibilidade do cache V119 nos assets do cliente.
-# Release V134: desconto fixo autorizado no pedido manual; sem migrations ou ativação de catálogo; validação de persistência.
-# Release V133: seleção visual no pedido manual, sem mutações D1/catálogo, gates preservados.
+# Publicação inteligente: escopo cumulativo desde o último deploy real.
+# A autorização de publicação continua explícita. Sem operações D1 para interface.
 name: Publicar Portal de Pedidos
-# Release PWA 26/11: manutenção pontual, sem mutação D1, com todos os gates.
-# Release V132: entrega por links, area entregue compacta, protecoes basicas e testes.
-# Release V131: inicio direto, briefing independente e gates completos.
-# Release V130.1: corrige contagem de migrations para 67; gates completos.
-# Release V130: inicio manual com reconciliacao da agenda; migration 0067; gates completos.
-# Release V129: upload multiplo e progresso real; gates completos.
-# Release V128: quatro miniaturas originais e correcoes V127 acumuladas; gates completos.
-# Release V127: exemplos visuais compactos e pergunta exclusiva do Atelie.
-# Release V126: validacao no campo, fotos condicionais e declaracao no envio; gates completos.
-# Release V125: paridade administrativa consolidada, briefing, area da cliente, contratos e ciclo seguro; gates completos.
-# Release V124: galeria administrativa compartilhada V2/V3, fixture de contratos e gates completos.
-# Release V123: painel lateral comum e funcoes restauradas na ficha V3; gates obrigatorios.
-# Release V122: corrigir guard do ZIP modular e validar download real; gates obrigatorios.
-# V121: revalidar teste de retrospectiva legada apos ajuste da mensagem de bloqueio.
-# Release V121: PR #172; inicio direto e entrega sem previa obrigatoria; gates obrigatorios.
-# Release V120: PR #171; ZIP modular e acesso direto a producao; gates obrigatorios.
-# Release V119: PR #170; perguntas locais e aviso WhatsApp apos briefing; gates obrigatorios.
-# Release V118: PR #169; autosave nao bloqueante, fila de rascunhos e testes de latencia; gates obrigatorios.
-# Release V117: PR #168; perguntas dinamicas, paridade do briefing de convite e agenda interna; gates obrigatorios.
-# Release V116: PR #167; area da cliente pos-pagamento, briefing guiado e resumo compacto; gates obrigatorios.
-# Release V115: PR #166; compactacao dos carrinhos, filtro uniforme e Atelie opcional; gates obrigatorios.
-# Release V114: PR #165; resumo administrativo, historico, premio Black e fila manual; sem campo e-mail no resumo; gates mantidos.
-# Release V113: PR #164; edição manual direta, formato/cenas, adicionais visíveis e loading Studio; gates de produção obrigatórios.
-# Release V112: PRs #162 e #163; nomes Studio, saudação, carrinho direto e adicionais opcionais; gates de produção mantidos.
-# Release V110: PR #161; checkout manual compacto, seleção V2 e modal de adicionais; gates de produção obrigatórios, sem nova migration.
-# Release V109: PR #160, CI 45513930500 aprovado; checkout manual, Black, datas e DDI; migration 0066, backup e gates mantidos.
-# Release V107: PR #159, CI 45509768298 aprovado; capturas reais e cinco adicionais sem rolagem verificados no simulador 390x740. Gates mantidos.
-# Release V106: PR #158, CI 45507064387 aprovado; cinco eventos em coluna, títulos grandes e capturas verificadas.
-# Release V105: PR #157, CI 45505943872 aprovado; capturas mobile, noturna e desktop revisadas. Gates mantidos.
-# Release V104: PR #155, CI 45501866296 aprovado, migration 0065 de descontos iniciais e ofertas contextuais; backup e gates mantidos.
-# Release V103: PR #154, CI 45499207776 aprovado, capturas mobile e desktop revisadas; contraste corrigido. Gates mantidos.
-# Release V99: PR #153, CI 45495138047 aprovado; identidade Studio, fluxo simplificado e ofertas manuais. Gates mantidos.
-# Release V96: PR #152, CI 45488796377 aprovado; simulador isolado, refinamento da loja, Black e agenda. Gates mantidos.
-# Release V93 (24/11/2026): linguagem visual do Admin aplicada à loja e Black Libri; preservar gates, campanha e regras comerciais.
-# Release V92 (24/11/2026): transição leve do carrinho e seletor estável no teste legado; gates completos mantidos.
-# Release V91 (24/11/2026): PR #151, CI 45480386817 aprovado. Migração 0063 aditiva, gates e backup D1 obrigatórios.
-# Release V80 (24/11/2026): PR #150, composição unificada, carregamento escuro, tema noturno opcional. Testes de publicação obrigatórios.
-# Release V76 (24/11/2026): PR #149, glass rosé, Manrope local, viewport fixo e modal de oferta; gate de testes obrigatório.
-# Release 24/11/2026: PR #148, vidro escuro e consulta de data alternativa; CI 45466359300 aprovado.
-# Release V75 (24/11/2026): refinamentos de compra, agenda automática e recuperação da surpresa; CI 45461720246 aprovado.
-# Release 23/11: catálogo Ateliê V4.1 R$159/299/549, paleta, tipografia, 3/4/5 poses; Admin seguro, sem migrations.
-# Release 23/11: figuras temáticas já previstas na composição não geram personagem extra; PR #140, sem migrations.
-# Release 23/11: melhorias de briefing V4.1, irmãos, mascotinhos e fotos privadas; sem migrations.
-# Release 23/11: Admin V3, filas por serviço e etapa artística, cache mobile; sem migrations.
-# V3 23/11/2026: loja /loja + Ateliê com vendas bloqueadas até aprovação no Admin; /pedido preservado.
-# Release V2 11/11: arte editorial e logo original Black Libri; cache revisado, sem migrations.
-# Release Black Libri Rose Edition 11/11: baloes rose, som, resgate e consulta; sem migrations.
-# Release 10/11: mostrar premiação Black Libri no detalhe administrativo; sem migrations.
-# Publicações de manutenção com o marcador [sem-migracoes] não aplicam migrations D1.
-# Limpeza de tabelas legadas exige bookmark Time Travel e contagens previamente auditadas.
-# Release de interface 30/10: ações alinhadas e prévia administrativa aposentada, sem alterações D1.
-# Release Black Libri 10/11: tabelas aditivas 0029-0031, painel de prêmios OFF por padrão.
-# Esta linha é um marcador de release; nenhuma campanha é ativada pelo deploy.
-# Correção 10/11: prévia de balões no simulador e consulta ao clicar em pagamento.
-# Correção 10/11: balão em pedido manual e textos curtos para cliente; sem migrations.
-# Correção 10/11: bônus duplicados convertidos em descontos, conferência do total antes do MP.
-# Novo benefício Black Libri: 20% OFF raro, cadastro desativado por padrão; migration 0032.
-
 on:
   workflow_dispatch:
     inputs:
       apply_migrations:
-        description: 'Aplicar migrations no banco de produção'
+        description: 'Autorizar migrations pendentes (se existirem)'
         type: boolean
         required: true
-        default: true
+        default: false
+      apply_catalog:
+        description: 'Autorizar sincronização do catálogo aprovado'
+        type: boolean
+        required: false
+        default: false
       full_browser_audit:
-        description: 'Executar também auditoria extensa V2/V3 (opcional)'
+        description: 'Auditoria extensa opcional'
         type: boolean
         required: false
         default: false
       preflight_only:
-        description: 'Somente verificar Cloudflare e os testes, sem publicar ou alterar o D1'
+        description: 'Somente verificar; não publicar nem alterar D1'
         type: boolean
         required: true
         default: true
-  # Liberação única: alterações posteriores não fazem deploy por push,
-  # a menos que o commit tenha explicitamente o prefixo de release abaixo.
   push:
     branches: [main]
-    paths:
-      - '.github/workflows/publicar.yml'
-
+    paths: ['.github/workflows/publicar.yml']
 permissions:
   contents: read
-
+  actions: read
 concurrency:
   group: libri-pedidos-production
   cancel-in-progress: false
-
 jobs:
   deploy:
     if: >-
       ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (startsWith(github.event.head_commit.message, 'release: libri-pedidos-finalizar-20261010') || startsWith(github.event.head_commit.message, 'release: libri-pedidos-v3-integral'))) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40
-
     steps:
       - name: Baixar repositório
         uses: actions/checkout@v6
-
+        with:
+          fetch-depth: 0
+          # Read-only checkout credential permits fetching a squash-merged PR head for proof.
+          persist-credentials: true
       - name: Proteger branch de produção
         run: |
           if [ "$GITHUB_REF" != 'refs/heads/main' ] && [ "$PREFLIGHT_ONLY" != 'true' ]; then
@@ -136,94 +54,69 @@ jobs:
           fi
         env:
           PREFLIGHT_ONLY: ${{ inputs.preflight_only }}
-
-      - name: Conferir escopo exclusivo da galeria
-        id: gallery_scope
-        env:
-          BEFORE: ${{ github.event.before }}
-          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
-        run: |
-          echo "only=false" >> "$GITHUB_OUTPUT"
-          if [[ "$COMMIT_MESSAGE" == 'release: libri-pedidos-v3-integral jornada-loja 20261209 galeria-refino'* ]]; then
-            git fetch --no-tags --depth=1 origin "$BEFORE"
-            python3 - <<'PY'
-          import os, subprocess
-          allowed = ["public/js/client-v3-shop.js","public/js/client-v3-shop-muse.js","public/css/client-v3-shop.css","public/js/client-v3.js","public/client-v3.html","scripts/prepare-store-gallery.py","tests/browser/v3-store.mjs","tests/v3-shop-muse.test.mjs",".github/workflows/publicar.yml"]
-          changed = subprocess.check_output(["git","diff","--name-only",os.environ["BEFORE"],"HEAD"],text=True).splitlines()
-          assert changed and set(changed) <= set(allowed), "Release de galeria contém mudanças fora do escopo"
-          PY
-            echo "only=true" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Configurar Node.js
+      - name: Configurar pnpm
+        uses: pnpm/action-setup@v4
+      - name: Configurar Node.js e cache pnpm
         uses: actions/setup-node@v6
         with:
           node-version: 24
-          package-manager-cache: false
-
-      - name: Configurar pnpm
-        uses: pnpm/action-setup@v4
-
+          cache: pnpm
+      - name: Determinar escopo e comprovar validação anterior
+        id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FULL_AUDIT: ${{ inputs.full_browser_audit }}
+          PREFLIGHT: ${{ inputs.preflight_only }}
+          APPLY_MIGRATIONS: ${{ inputs.apply_migrations }}
+          APPLY_CATALOG: ${{ inputs.apply_catalog }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+        run: node scripts/release-scope.mjs
       - name: Instalar dependências
         run: pnpm install --frozen-lockfile
       - name: Preparar as 42 capas aprovadas da loja
         run: python3 scripts/prepare-store-covers.py
-
       - name: Preparar os 21 vídeos Muse (sem FFmpeg)
         run: python3 scripts/prepare-store-gallery.py
-
-      - name: Exigir migrations para a primeira publicação V3
-        if: ${{ !inputs.preflight_only }}
-        run: |
-          node --input-type=module -e "import {readFileSync} from 'node:fs';const c=JSON.parse(readFileSync('wrangler.jsonc','utf8'));if(c.vars.LIBRI_V3_CHECKOUT_ENABLED==='true'&&(process.env.APPLY_MIGRATIONS==='false'||process.env.COMMIT_MESSAGE.includes('[sem-migracoes]')))throw Error('A publicação V3 exige migrations verificadas.');"
-        env:
-          APPLY_MIGRATIONS: ${{ inputs.apply_migrations }}
-          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
-
       - name: Validar sintaxe JavaScript
         run: npm run check
-
       - name: Testar fluxos V2 em SQLite
-        if: steps.gallery_scope.outputs.only != 'true'
+        if: ${{ steps.scope.outputs.tests == 'true' }}
         run: npm test
-      - name: Validar exclusivamente galeria Muse
-        if: steps.gallery_scope.outputs.only == 'true'
-        run: node --test tests/v3-shop-muse.test.mjs
-
-      # Gate essencial obrigatório antes de acessar R2, D1 ou publicar o Worker.
-      # Apenas dados sintéticos. Alterações visuais geram evidências, sem
-      # bloquear por diferenças de pixels; falhas funcionais/mobile bloqueiam.
+      - name: Validar migrations e catálogo localmente
+        if: ${{ steps.scope.outputs.tests == 'true' }}
+        run: python3 scripts/check-migrations.py
       - name: Restaurar cache do Chromium
+        if: ${{ steps.scope.outputs.tests == 'true' }}
         id: chromium_cache
         uses: actions/cache/restore@v4
         with:
           path: ~/.cache/ms-playwright
           key: libri-chromium-${{ runner.os }}-ubuntu24-1.58.2
       - name: Preparar navegador de teste (uma instalação)
+        if: ${{ steps.scope.outputs.tests == 'true' }}
         run: |
           npm install --prefix /tmp/libri-browser-deps --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.58.2 pngjs@7.0.0
           ln -s /tmp/libri-browser-deps/node_modules/playwright node_modules/playwright
           ln -s /tmp/libri-browser-deps/node_modules/pngjs node_modules/pngjs
           /tmp/libri-browser-deps/node_modules/.bin/playwright install --with-deps chromium
       - name: Guardar Chromium antes dos testes
-        if: steps.chromium_cache.outputs.cache-hit != 'true'
+        if: ${{ steps.scope.outputs.tests == 'true' && steps.chromium_cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v4
         with:
           path: ~/.cache/ms-playwright
           key: ${{ steps.chromium_cache.outputs.cache-primary-key }}
-
       - name: Testar navegação essencial antes de publicar
+        if: ${{ steps.scope.outputs.tests == 'true' }}
         env:
-          LIBRI_BROWSER_MODE: ${{ steps.gallery_scope.outputs.only == 'true' && 'gallery' || 'smoke' }}
+          LIBRI_BROWSER_MODE: smoke
         run: LIBRI_PLAYWRIGHT_MODULE=/tmp/libri-browser-deps/node_modules/playwright/index.mjs timeout 180s node tests/browser/v3-store.mjs
       - name: Auditoria extensa V2 e V3 (opcional)
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.full_browser_audit }}
         run: |
           node tests/etapa2-browser.mjs
           LIBRI_PLAYWRIGHT_MODULE=/tmp/libri-browser-deps/node_modules/playwright/index.mjs node tests/browser/v3-store.mjs
-
       - name: Guardar evidências dos navegadores
-        if: always()
+        if: ${{ always() && steps.scope.outputs.tests == 'true' }}
         uses: actions/upload-artifact@v4
         with:
           name: libri-browser-release-${{ github.run_id }}
@@ -232,11 +125,6 @@ jobs:
             .artifacts/etapa2/
           if-no-files-found: ignore
           retention-days: 7
-
-      - name: Validar migrations e catálogo localmente
-        if: steps.gallery_scope.outputs.only != 'true'
-        run: python3 scripts/check-migrations.py
-
       - name: Confirmar acesso seguro ao Cloudflare
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -245,12 +133,10 @@ jobs:
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Token Cloudflare não configurado"; exit 1; }
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Conta Cloudflare não configurada"; exit 1; }
           echo "✓ Credenciais Cloudflare disponíveis. Prosseguindo com validação remota."
-
       - name: Verificar pacote Cloudflare sem publicar
         run: pnpm exec wrangler deploy --dry-run --outdir .wrangler/release-check
         env:
           WRANGLER_SEND_METRICS: 'false'
-
       - name: Conferir existência dos secrets de pagamentos (sem revelar valores)
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -264,7 +150,6 @@ jobs:
           console.log('Secrets de pagamento presentes; valores não consultados.');
           NODE
           rm -f /tmp/libri-secrets-names.json
-
       - name: Conferir bucket privado existente sem criar serviços
         run: |
           npx wrangler r2 bucket info libri-pedidos-files >/dev/null || {
@@ -275,23 +160,30 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-
       - name: Ver migrations pendentes no D1
-        run: |
-          set -euo pipefail
-          npx wrangler d1 migrations list libri-pedidos-db --remote | tee /tmp/libri-migrations-list.txt
-          if [ "$UI_ONLY" = 'true' ]; then
-            grep -Fq 'No migrations to apply!' /tmp/libri-migrations-list.txt || { echo '::error::Manutenção de interface bloqueada: migrations pendentes ou estado não confirmado.'; exit 1; }
-          fi
+        id: db
         env:
-          UI_ONLY: >-
-            ${{ github.event_name == 'push' && (github.event.head_commit.message == 'release: libri-pedidos-v3-integral marketing-report 20261201' || startsWith(github.event.head_commit.message, 'release: libri-pedidos-v3-integral central-comercial 20261205') || startsWith(github.event.head_commit.message, 'release: libri-pedidos-v3-integral album-festa 20261208') || startsWith(github.event.head_commit.message, 'release: libri-pedidos-v3-integral jornada-loja 20261209')) }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-
+          AUTHORIZED: ${{ steps.scope.outputs.migrations }}
+          PREFLIGHT: ${{ inputs.preflight_only }}
+        run: |
+          set -euo pipefail
+          pnpm exec wrangler d1 migrations list libri-pedidos-db --remote | tee /tmp/libri-migrations-list.txt
+          if grep -Fq 'No migrations to apply!' /tmp/libri-migrations-list.txt; then
+            echo 'pending=false' >> "$GITHUB_OUTPUT"
+          elif grep -Fq '.sql' /tmp/libri-migrations-list.txt; then
+            echo 'pending=true' >> "$GITHUB_OUTPUT"
+            if [ "$AUTHORIZED" != 'true' ] && [ "$PREFLIGHT" != 'true' ]; then
+              echo '::error::Migrations pendentes sem autorização neste release. Publicação bloqueada.'
+              exit 1
+            fi
+          else
+            echo '::error::Estado das migrations não reconhecido. Publicação bloqueada.'
+            exit 1
+          fi
       - name: Registrar bookmark D1 antes de qualquer migration de produção
-        if: >-
-          ${{ !inputs.preflight_only && (github.event_name != 'workflow_dispatch' || inputs.apply_migrations) && !(github.event_name == 'push' && contains(github.event.head_commit.message, '[sem-migracoes]')) && !(github.event_name == 'push' && (github.event.head_commit.message == 'release: libri-pedidos-v3-integral marketing-report 20261201' || startsWith(github.event.head_commit.message, 'release: libri-pedidos-v3-integral central-comercial 20261205') || startsWith(github.event.head_commit.message, 'release: libri-pedidos-v3-integral album-festa 20261208') || startsWith(github.event.head_commit.message, 'release: libri-pedidos-v3-integral jornada-loja 20261209'))) }}
+        if: ${{ !inputs.preflight_only && (steps.db.outputs.pending == 'true' || steps.scope.outputs.catalog == 'true') }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -306,10 +198,8 @@ jobs:
           appendFileSync(process.env.GITHUB_STEP_SUMMARY,'## Ponto de recuperação D1\n\nBookmark: '+bookmark+'\n\nNão restaurar automaticamente: pedidos posteriores precisam ser preservados.\n');
           NODE
           rm -f /tmp/d1-release-bookmark.json
-
       - name: Criar backup do D1 antes das migrations
-        if: >-
-          ${{ !inputs.preflight_only && (github.event_name != 'workflow_dispatch' || inputs.apply_migrations) && !(github.event_name == 'push' && contains(github.event.head_commit.message, '[sem-migracoes]')) && !(github.event_name == 'push' && (github.event.head_commit.message == 'release: libri-pedidos-v3-integral marketing-report 20261201' || startsWith(github.event.head_commit.message, 'release: libri-pedidos-v3-integral central-comercial 20261205') || startsWith(github.event.head_commit.message, 'release: libri-pedidos-v3-integral album-festa 20261208') || startsWith(github.event.head_commit.message, 'release: libri-pedidos-v3-integral jornada-loja 20261209'))) }}
+        if: ${{ !inputs.preflight_only && (steps.db.outputs.pending == 'true' || steps.scope.outputs.catalog == 'true') }}
         run: |
           npx wrangler d1 export libri-pedidos-db \
             --remote \
@@ -321,8 +211,7 @@ jobs:
       # Nunca anexar SQL de clientes em repositório público.
       # Se houver segredo de backup opcional, anexar SOMENTE versão cifrada.
       - name: Cifrar backup com AES-256 quando chave estiver disponível
-        if: >-
-          ${{ !inputs.preflight_only && (github.event_name != 'workflow_dispatch' || inputs.apply_migrations) && !(github.event_name == 'push' && contains(github.event.head_commit.message, '[sem-migracoes]')) && !(github.event_name == 'push' && (github.event.head_commit.message == 'release: libri-pedidos-v3-integral marketing-report 20261201' || startsWith(github.event.head_commit.message, 'release: libri-pedidos-v3-integral central-comercial 20261205') || startsWith(github.event.head_commit.message, 'release: libri-pedidos-v3-integral album-festa 20261208') || startsWith(github.event.head_commit.message, 'release: libri-pedidos-v3-integral jornada-loja 20261209'))) }}
+        if: ${{ !inputs.preflight_only && (steps.db.outputs.pending == 'true' || steps.scope.outputs.catalog == 'true') }}
         id: d1_backup
         env:
           BACKUP_PASSWORD: ${{ secrets.LIBRI_D1_BACKUP_PASSWORD }}
@@ -339,7 +228,6 @@ jobs:
             echo "::notice::Sem senha de cifragem: backup local temporário, sem anexo público."
           fi
           rm -f backup-d1-before-deploy.sql
-
       - name: Guardar somente backup cifrado
         if: ${{ !inputs.preflight_only && steps.d1_backup.outputs.encrypted == 'true' }}
         uses: actions/upload-artifact@v4
@@ -348,9 +236,8 @@ jobs:
           path: backup-d1-before-deploy.sql.enc
           retention-days: 14
           if-no-files-found: error
-
       - name: Registrar ponto de restauracao D1 e validar tabela a tabela antes de apagar
-        if: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[limpeza-d1-flow-drive]') }}
+        if: ${{ !inputs.preflight_only && steps.db.outputs.pending == 'true' && steps.scope.outputs.cleanup == 'true' }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -379,26 +266,23 @@ jobs:
           }
           console.log('As nove tabelas permaneceram dentro das contagens auditadas. Migração autorizada.');
           NODE
-
       - name: Aplicar migrations no D1
-        if: >-
-          ${{ !inputs.preflight_only && (github.event_name != 'workflow_dispatch' || inputs.apply_migrations) && !(github.event_name == 'push' && contains(github.event.head_commit.message, '[sem-migracoes]')) && !(github.event_name == 'push' && (github.event.head_commit.message == 'release: libri-pedidos-v3-integral marketing-report 20261201' || startsWith(github.event.head_commit.message, 'release: libri-pedidos-v3-integral central-comercial 20261205') || startsWith(github.event.head_commit.message, 'release: libri-pedidos-v3-integral album-festa 20261208') || startsWith(github.event.head_commit.message, 'release: libri-pedidos-v3-integral jornada-loja 20261209'))) }}
+        if: ${{ !inputs.preflight_only && steps.db.outputs.pending == 'true' }}
         run: npx wrangler d1 migrations apply libri-pedidos-db --remote
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-
       - name: Conferir migrations após aplicação
-        if: >-
-          ${{ !inputs.preflight_only && (github.event_name != 'workflow_dispatch' || inputs.apply_migrations) && !(github.event_name == 'push' && contains(github.event.head_commit.message, '[sem-migracoes]')) && !(github.event_name == 'push' && (github.event.head_commit.message == 'release: libri-pedidos-v3-integral marketing-report 20261201' || startsWith(github.event.head_commit.message, 'release: libri-pedidos-v3-integral central-comercial 20261205') || startsWith(github.event.head_commit.message, 'release: libri-pedidos-v3-integral album-festa 20261208') || startsWith(github.event.head_commit.message, 'release: libri-pedidos-v3-integral jornada-loja 20261209'))) }}
-        run: npx wrangler d1 migrations list libri-pedidos-db --remote
+        if: ${{ !inputs.preflight_only && steps.db.outputs.pending == 'true' }}
+        run: |
+          set -euo pipefail
+          pnpm exec wrangler d1 migrations list libri-pedidos-db --remote | tee /tmp/libri-migrations-after.txt
+          grep -Fq 'No migrations to apply!' /tmp/libri-migrations-after.txt
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-
       - name: Liberar catálogo V3 aprovado somente na publicação integral
-        if: >-
-          ${{ !inputs.preflight_only && !(github.event_name == 'push' && (github.event.head_commit.message == 'release: libri-pedidos-v3-integral marketing-report 20261201' || startsWith(github.event.head_commit.message, 'release: libri-pedidos-v3-integral central-comercial 20261205') || startsWith(github.event.head_commit.message, 'release: libri-pedidos-v3-integral album-festa 20261208') || startsWith(github.event.head_commit.message, 'release: libri-pedidos-v3-integral jornada-loja 20261209') || startsWith(github.event.head_commit.message, 'release: libri-pedidos-v3-integral simplificacao 20261209') || startsWith(github.event.head_commit.message, 'release: libri-pedidos-v3-integral usabilidade 20261209'))) }}
+        if: ${{ !inputs.preflight_only && steps.scope.outputs.catalog == 'true' }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -411,7 +295,6 @@ jobs:
 
       # Os secrets já configurados no Worker são preservados pelo deploy.
       # Não os regravamos aqui para não alterar sessão Admin, Passkey, Push ou Mercado Pago.
-
       - name: Publicar Worker
         if: ${{ !inputs.preflight_only }}
         uses: cloudflare/wrangler-action@v4
@@ -419,44 +302,9 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: deploy
-
       - name: Verificar loja V3 publicada sem criar pedidos ou cobranças
         if: ${{ !inputs.preflight_only }}
         run: node scripts/v3-release-smoke.mjs
-
-      - name: Conferir catálogo comercial publicado sem criar pedidos
-        if: >-
-          ${{ !inputs.preflight_only && github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release: libri-pedidos-v3-integral central-comercial 20261205') }}
-        run: |
-          node --input-type=module <<'NODE'
-          import assert from 'node:assert/strict';
-          const base='https://pedidos.libriconvites.com.br', origin='https://libriconvites.com.br';
-          const get=async path=>{const r=await fetch(base+path,{headers:{origin,'cache-control':'no-cache'},signal:AbortSignal.timeout(20000)});assert.equal(r.status,200,path);return r;};
-          const r=await get('/api/v2/commercial-catalog');
-          assert.equal(r.headers.get('access-control-allow-origin'),origin);
-          assert.equal(r.headers.get('access-control-allow-credentials'),null);
-          const {products}=await r.json(), {catalog}=await (await get('/api/v2/catalog')).json();
-          const allowed=new Set(['cinematic_video','cinematic_interactive','interactive_essential','interactive_gif','interactive_animated','book','infinite','premium']);
-          const expected=catalog.products.filter(p=>allowed.has(p.code)&&p.variants.length).map(p=>({code:p.code,name:p.name,shortDescription:p.shortDescription,pricingMode:p.pricingMode,variants:p.variants.map(v=>({code:v.code,label:v.label,sceneCount:v.sceneCount,priceCents:v.priceCents}))}));
-          assert.ok(expected.length>0);assert.deepEqual(products,expected);
-          assert.match(await (await get('/loja?modelo=cinematic_video')).text(),/client-v3\.js\?v=116/);
-          assert.match(await (await get('/js/client-v3.js?v=116')).text(),/commercialEntryCode/);
-          console.log('Catálogo comercial: '+products.length+' formatos ativos, preços iguais à loja, CORS e entrada V3 conferidos. Sem pedidos nem cobranças.');
-          NODE
-
-      - name: Verificar Álbum da Festa publicado sem criar pedidos
-        if: >-
-          ${{ !inputs.preflight_only && github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release: libri-pedidos-v3-integral album-festa 20261208') }}
-        run: |
-          node --input-type=module <<'NODE'
-          import assert from 'node:assert/strict';
-          const r=await fetch('https://pedidos.libriconvites.com.br/api/v2/catalog',{headers:{'cache-control':'no-cache'},signal:AbortSignal.timeout(20000)});
-          assert.equal(r.status,200);
-          const {catalog}=await r.json();
-          assert.deepEqual(catalog.addons.filter(a=>a.code.startsWith('moments_')).map(a=>a.code),['moments_festa']);
-          console.log('Catálogo público: somente Álbum da Festa. Nenhum pedido ou cobrança criado.');
-          NODE
-
       - name: Verificar status público Black Libri sem usar dados de clientes
         if: ${{ !inputs.preflight_only }}
         continue-on-error: true
@@ -469,12 +317,9 @@ jobs:
           if(typeof body.enabled!=='boolean')throw Error('Resposta de ativação não reconhecida');
           console.log('Estado público da Black Libri: '+(body.enabled?'ATIVA':'INATIVA'));
           NODE
-
       - name: Registrar resultado da pré-verificação
         if: ${{ inputs.preflight_only }}
         run: echo 'Pré-verificação concluída. Nenhum deploy, backup/export, migration ou ativação comercial foi executado.' >> "$GITHUB_STEP_SUMMARY"
-
       - name: Excluir cópias temporárias do backup
         if: always()
         run: rm -f backup-d1-before-deploy.sql backup-d1-before-deploy.sql.enc
-

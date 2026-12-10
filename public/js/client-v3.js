@@ -589,7 +589,7 @@ const EXTRA_INTENTS={
 };
 let extraFlow=null;
 function cartExtrasHtml(item,i){
- const extras=cartExtrasCatalog[item.productCode]||[];if(!extras.length)return '';
+ const extras=(cartExtrasCatalog[item.productCode]||[]).filter(x=>x.code!=='invite_extra_honoree'||state.eventType==='birthday');if(!extras.length)return '';
  if(!legacyCommercial){const key='extras-'+item.productCode;return '<details class="shop-cart-addons shop-package-extras" data-cart-group="'+clean(key)+'" '+(!cartClosedDetails.has(key)?'open':'')+'><summary>Adicionais opcionais</summary>'+extras.map(x=>{const n=(item.extras||[]).find(a=>a.code===x.code)?.quantity||0;return '<div class="v3-extra-quantity"><div><strong>'+clean(x.name)+'</strong><small>'+money(x.priceCents)+' / un.</small></div><div class="v3-quantity-actions"><button type="button" class="v3-btn v3-btn-secondary" aria-label="Diminuir '+clean(x.name)+'" data-action="shop-extra-qty" data-value="'+i+'|'+clean(x.code)+'|-1" '+(!n?'disabled':'')+'>−</button><b>'+n+'</b><button type="button" class="v3-btn v3-btn-secondary" aria-label="Aumentar '+clean(x.name)+'" data-action="shop-extra-qty" data-value="'+i+'|'+clean(x.code)+'|1" '+(n>=x.maxQuantity?'disabled':'')+'>+</button></div></div>';}).join('')+'</details>';}
 
  const selected=(item.extras||[]).map(x=>{const extra=extras.find(e=>e.code===x.code);return extra?'<li>'+Number(x.quantity)+' × '+clean(extra.name)+'</li>':'';}).join('');

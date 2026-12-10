@@ -177,6 +177,11 @@ async function smoke(galleryOnly=false){
    await page.goto(origin+'/loja',{waitUntil:'domcontentloaded'});
    await page.locator('[data-shop-view="home"]').waitFor();
    assert.equal(await page.locator('.shop-family-card').count(),3);assert.equal(await page.locator('.shop-collection-hint').count(),1);
+   assert.equal(await page.locator('.shop-family-card .shop-product-link').count(),3);
+   assert.equal(await page.locator('[data-action="shop-resume"]').count(),0);
+   assert.equal(await page.locator('.shop-family-card .shop-product-link').first().evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(135, 84, 94)');
+   assert.equal(await page.locator('.shop-family-card').first().evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 252, 249)');
+   await page.screenshot({path:'artifacts/v3-browser/boutique-home-'+width+'.png'});
    await page.waitForFunction(()=>document.querySelectorAll('.shop-portfolio-card').length===16);
    assert.equal(await page.locator('.shop-portfolio-card a[href*="instagram.com"]').count(),0);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));

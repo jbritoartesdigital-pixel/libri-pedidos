@@ -1064,16 +1064,17 @@ test('admin edits pristine manual order in place without customer acceptance or 
  });
 
 import {downloadV2OrderFolder,orderZipFilename} from '../src/lib/v2-order-zip.js';
-test('Admin ZIP names use honoree, age and customer without unsafe filename characters',()=>{
- const base={honoree_display_name:'Sophia',customer_name:'Emilly Vicky',event_type:'birthday',order_code:'LIBRI-1012'};
- assert.equal(orderZipFilename(base,4),'SOPHIA - 4 ANOS (EMILLY VICKY).zip');
- assert.equal(orderZipFilename(base,1),'SOPHIA - 1 ANO (EMILLY VICKY).zip');
- assert.equal(orderZipFilename(base,'6 meses'),'SOPHIA - 6 MESES (EMILLY VICKY).zip');
- assert.equal(orderZipFilename(base,undefined),'SOPHIA (EMILLY VICKY).zip');
- assert.equal(orderZipFilename({...base,event_type:'wedding',honoree_display_name:'Ana & João'},4),'ANA & JOÃO (EMILLY VICKY).zip');
- assert.equal(orderZipFilename({...base,event_type:'15_years'},undefined),'SOPHIA - 15 ANOS (EMILLY VICKY).zip');
- assert.equal(orderZipFilename({...base,honoree_display_name:'',customer_name:''},undefined),'LIBRI-1012.zip');
- assert.equal(orderZipFilename({...base,honoree_display_name:'Sophia/Laura',customer_name:'Emilly "Vicky"'},4),'SOPHIA LAURA - 4 ANOS (EMILLY VICKY).zip');
+test('Admin ZIP names use honoree, age and theme without unsafe filename characters',()=>{
+ const base={honoree_display_name:'Sophia',customer_name:'Cliente Teste',event_type:'birthday',order_code:'LIBRI-1012'};
+ assert.equal(orderZipFilename(base,4,'Emilly Vicky'),'SOPHIA - 4 ANOS (EMILLY VICKY).zip');
+ assert.equal(orderZipFilename(base,1,'Jardim'),'SOPHIA - 1 ANO (JARDIM).zip');
+ assert.equal(orderZipFilename(base,'6 meses','Jardim'),'SOPHIA - 6 MESES (JARDIM).zip');
+ assert.equal(orderZipFilename(base,undefined,'Jardim'),'SOPHIA (JARDIM).zip');
+ assert.equal(orderZipFilename(base,4,undefined),'SOPHIA - 4 ANOS.zip');
+ assert.equal(orderZipFilename({...base,event_type:'wedding',honoree_display_name:'Ana & João'},4,'Clássico'),'ANA & JOÃO (CLÁSSICO).zip');
+ assert.equal(orderZipFilename({...base,event_type:'15_years'},undefined,'Baile'),'SOPHIA - 15 ANOS (BAILE).zip');
+ assert.equal(orderZipFilename({...base,honoree_display_name:''},undefined),'LIBRI-1012.zip');
+ assert.equal(orderZipFilename({...base,honoree_display_name:'Sophia/Laura'},4,'Emilly "Vicky"'),'SOPHIA LAURA - 4 ANOS (EMILLY VICKY).zip');
 });
 
 test('V120 admin ZIP includes modular questions and authorized originals, not the empty V2 briefing',async t=>{
@@ -1085,7 +1086,7 @@ test('V120 admin ZIP includes modular questions and authorized originals, not th
  db.sqlite.prepare("INSERT INTO v3_service_uploads(order_id,family,field_key,original_filename,mime_type,size_bytes,r2_key) VALUES(?,'convite','outfit_photos','roupa.jpg','image/jpeg',4,'test-not-authorized')").run(order.orderId);
  const requested=[];const response=await downloadV2OrderFolder({DB:db,FILES:{get:async key=>{requested.push(key);return {body:new Response(new Uint8Array([255,216,255,217])).body};}}},order.orderCode||'LIBRI-9000');
  assert.equal(response.status,200);assert.match(response.headers.get('content-type'),/application\/zip/);
- assert.match(response.headers.get('content-disposition'),/ - 4 ANOS \(/);
+ assert.match(response.headers.get('content-disposition'),/ - 4 ANOS \(JARDIM V120\)\.zip/);
  const bytes=new Uint8Array(await response.arrayBuffer()),raw=new TextDecoder().decode(bytes);assert.match(raw,/Jardim V120/);assert.match(raw,/Musica V120/);assert.match(raw,/FOTOS\/aniversariante_01\.jpg/);assert.match(raw,/IDENTIDADE_VISUAL\/briefing_identidade.txt/);assert.deepEqual(requested,['test-authorized']);assert.ok(!raw.includes(order.publicToken));
 });
 

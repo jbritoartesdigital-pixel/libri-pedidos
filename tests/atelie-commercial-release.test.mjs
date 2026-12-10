@@ -24,7 +24,7 @@ async function activate(db,code='essencia') {
 test('Nenhum pacote entra à venda sem escopo, preço, revisões e termos aprovados',async()=>{
   const db=database({beforeApprovedAtelie:true});
   await assert.rejects(setAtelieSaleStatus(db,'essencia',true),/Antes de liberar/);
-  assert.equal(db.sqlite.prepare("SELECT COUNT(*) AS n FROM v2_products").get().n,7);
+  assert.equal(db.sqlite.prepare("SELECT COUNT(*) AS n FROM v2_products").get().n,8);
   assert.equal(db.sqlite.prepare("SELECT COUNT(*) AS n FROM v3_atelie_packages WHERE sale_enabled=1").get().n,0);
 });
 test('Ateliê publicado usa produto principal V2 sem expor convites a catálogos trocados',async()=>{
@@ -39,7 +39,7 @@ test('Ateliê publicado usa produto principal V2 sem expor convites a catálogos
   assert.equal(variant.points_units,100);
   const storefront=await worker.fetch(new Request('https://test/api/v2/catalog'),{DB:db},{waitUntil(){}});
   const publicStore=await storefront.json();
-  assert.equal(publicStore.catalog.products.length,7);
+  assert.equal(publicStore.catalog.products.length,8);
   assert.ok(!publicStore.catalog.products.some(x=>x.code.startsWith('atelie_')));
   const atelie=await worker.fetch(new Request('https://test/api/v2/atelie/catalog'),{DB:db},{waitUntil(){}});
   const obj=await atelie.json();

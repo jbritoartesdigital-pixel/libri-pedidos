@@ -5,25 +5,32 @@ Requires ffmpeg/ffprobe. Input must contain the 21 reviewed .mp4 files,
 with the exact names recorded in the Muse gallery index. Review all media
 visually for personal details before committing the generated assets.
 """
+import argparse
 import json
 import pathlib
 import subprocess
-import sys
 import tempfile
 import shutil
 import re
 
 root = pathlib.Path(__file__).resolve().parents[1]
-if len(sys.argv) != 2:
-    raise SystemExit("Provide the folder of reviewed short clips.")
-source = pathlib.Path(sys.argv[1])
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("source", nargs="?", type=pathlib.Path, default=root / "assets/store-gallery")
+parser.add_argument("--allow-partial", action="store_true", help="Homologation only; never for production.")
+args = parser.parse_args()
+source = args.source
 registry_text = (root / "public/js/client-v3-shop-muse.js").read_text()
 registry = json.loads(re.search(r"Object.freeze\((\[.*?\])\.map\(Object.freeze\)\)", registry_text, re.S).group(1))
 ids = [row["id"] for row in registry]
 assert len(ids) == len(set(ids)) == 21
 missing = [name for name in ids if not (source / (name + ".mp4")).is_file()]
 if missing:
-    raise SystemExit("Missing reviewed clips: " + ", ".join(missing))
+    print("Missing reviewed clips: " + ", ".join(missing))
+    if not args.allow_partial:
+        raise SystemExit("Production gallery must contain all 21 reviewed clips.")
+ids = [name for name in ids if name not in missing]
+if not ids:
+    raise SystemExit("No reviewed clips available.")
 target = root / "public/images/store-gallery"
 if target.exists():
     raise SystemExit("Destination already exists; review and remove it before regeneration.")
@@ -43,4 +50,4 @@ with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
         subprocess.run(["ffmpeg", "-v", "error", "-ss", str(min(1, duration / 2)), "-i", str(out), "-frames:v", "1", "-vf", "scale=640:-2", "-quality", "82", str(staging / (name + ".webp"))], check=True)
     (staging / "manifest.json").write_text(json.dumps({"ids": ids}, ensure_ascii=False, indent=2))
     shutil.move(str(staging), str(target))
-print("21 clips and 21 real thumbnails prepared; visual approval remains mandatory.")
+print(f"{len(ids)}/21 clips and matching real thumbnails prepared; visual approval remains mandatory.")

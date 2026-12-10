@@ -1,12 +1,12 @@
 import {loadMuseClips} from './client-v3-shop-muse.js?v=1';
-import {shopDemos,shopPublicDemos,shopVideoOnly} from './client-v3-shop-demos.js?v=8';
+import {shopDemos,shopPublicDemos,shopVideoOnly} from './client-v3-shop-demos.js?v=9';
 import {shopDeliveryHtml,bindShopDelivery} from './client-v3-shop-delivery.js?v=5';
 import {trackStoreStage,setJourneyName} from './store-funnel.js';
 import {mountStorePrivacy} from './store-privacy.js';
 import {pendingV3CheckoutKey,mountV3PaymentRecovery} from './client-v3-payment-recovery.js?v=79';
 import { mountV3Checkout } from './client-v3-checkout.js?v=106';
 import {commercialEntryCode, commercialEventAllowed, storeEventAllowed} from './client-v3-commercial-entry.js?v=3';
-import {shopHome,shopEvents,shopCatalogue,shopDetail,shopHeading,shopCartCover,shopBrowse,mountShopTestimonials,shopPortfolio,mountShopPortfolio} from './client-v3-shop.js?v=25';
+import {shopHome,shopEvents,shopCatalogue,shopDetail,shopHeading,shopCartCover,shopBrowse,mountShopTestimonials,shopPortfolio,mountShopPortfolio} from './client-v3-shop.js?v=26';
 // Loja integrada: catálogo, cotações e checkout validados no servidor.
 const root = document.getElementById('v3-app');
 const modalRoot = document.getElementById('v3-modal');
@@ -881,24 +881,15 @@ window.addEventListener('popstate',event=>{
  }
  void restoreShopHistory(marker.id).catch(e=>message(e.message));
 });
-let shopGeneralGallery=null;
 let shopMuseGallery=null;
 function visibleShopPortfolio(filter='',home=false,additional=[]){
- const all=[...shopPublicDemos];
- all.push(shopVideoOnly);
- const order=['Carros','Safari','Uma aventura no Bosque','Branca de Neve','Cerejinha','Clara & Henrique','Frozen'];
- const rank=x=>{const i=order.findIndex(t=>x.title.startsWith(t));return i<0?99:i;};
- const entries=all.filter(x=>!filter||x.event===filter).filter(x=>getProduct(x.format)?.variants?.length).sort((a,b)=>rank(a)-rank(b)).map(x=>{const prices=getProduct(x.format).variants.map(v=>Number(v.priceCents));return {...x,price:prices.length>1?startingPrice(prices):money(prices[0])};});
- const combined=[...additional.filter(x=>!filter||x.event===filter),...entries].filter((x,i,a)=>a.findIndex(y=>y.url===x.url)===i);
- return shopPortfolio(combined,{home,filtered:!!filter});
+ const entries=additional.filter(x=>x.type==='clip'&&(!filter||x.event===filter)&&(home||x.family==='invitation'));
+ return shopPortfolio(entries,{home,filtered:!!filter});
 }
 async function loadShopGeneralGallery(revision){
- if(!shopGeneralGallery)shopGeneralGallery=request('/api/v2/gallery?showcase=1').then(r=>r.items||[]).catch(()=>[]);
  if(!shopMuseGallery)shopMuseGallery=loadMuseClips();
- const [items,muse]=await Promise.all([shopGeneralGallery,shopMuseGallery]);if(revision!==shopRenderRevision||!['home','browse','catalog'].includes(shopView)||(!items.length&&!muse.length))return;
- const entries=items.flatMap(x=>{const preview=galleryThumbnail(x),media=/^\/api\/v2\/gallery\/\d+\/media$/.test(x.mediaPath||'')?x.mediaPath:'',external=/^https:\/\//i.test(x.externalUrl||'')?x.externalUrl:'',url=external||media||preview;if(!url)return [];const family=x.productCode?.startsWith('atelie_')?'identity':x.productCode?.startsWith('retro')?'retrospective':'invitation';return [{title:x.themeLabel||'Criação Libri',format:x.productCode,event:x.eventType,preview,url,type:'real',family,video:x.mediaType==='video'?media:''}];});
- entries.push(...muse);
- if(!entries.length)return;const old=root.querySelector('.shop-portfolio');if(!old)return;const template=document.createElement('template');template.innerHTML=visibleShopPortfolio(shopView==='browse'?shopBrowseFilter:shopView==='catalog'?activeShopEvent():'',shopView==='home',entries.filter(x=>shopView==='home'||x.family==='invitation'));const next=template.content.firstElementChild;if(next){old.replaceWith(next);mountShopPortfolio(root);}
+ const muse=await shopMuseGallery;if(revision!==shopRenderRevision||!['home','browse','catalog'].includes(shopView))return;
+ const old=root.querySelector('.shop-portfolio');if(!old)return;const template=document.createElement('template');template.innerHTML=visibleShopPortfolio(shopView==='browse'?shopBrowseFilter:shopView==='catalog'?activeShopEvent():'',shopView==='home',muse);const next=template.content.firstElementChild;if(next){old.replaceWith(next);mountShopPortfolio(root);}
 }
 function renderShop(){
  hideBasket();setShopMode(true);const revision=++shopRenderRevision;

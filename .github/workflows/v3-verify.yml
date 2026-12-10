@@ -78,30 +78,10 @@ jobs:
       - name: Preparar as 42 capas aprovadas da loja
         if: steps.scope.outputs.covers == 'true'
         run: python3 scripts/prepare-store-covers.py
-      - name: Reutilizar galeria Muse processada
+      - name: Preparar os 21 vídeos Muse (sem FFmpeg)
         if: steps.scope.outputs.gallery == 'true'
-        id: muse_cache
-        uses: actions/cache/restore@v4
-        with:
-          path: public/images/store-gallery
-          key: libri-muse-v1-${{ runner.os }}-${{ hashFiles('assets/store-gallery/**', 'scripts/prepare-store-gallery.py', 'public/js/client-v3-shop-muse.js') }}
-      - name: Preparar galeria somente se o conteúdo mudou
-        if: steps.scope.outputs.gallery == 'true' && steps.muse_cache.outputs.cache-hit != 'true'
-        run: |
-          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
-            sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=20 update
-            sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=20 install -y --no-install-recommends ffmpeg
-          fi
-          python3 scripts/prepare-store-gallery.py
-      - name: Verificar integridade dos 21 vídeos e miniaturas
-        if: steps.scope.outputs.gallery == 'true'
-        run: python3 scripts/prepare-store-gallery.py --verify-prepared
-      - name: Guardar galeria Muse processada
-        if: steps.scope.outputs.gallery == 'true' && steps.muse_cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: public/images/store-gallery
-          key: ${{ steps.muse_cache.outputs.cache-primary-key }}
+        run: python3 scripts/prepare-store-gallery.py
+
       - name: Conferir sintaxe e imports
         run: npm run check
       - name: Testes automatizados

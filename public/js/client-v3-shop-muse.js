@@ -1,5 +1,5 @@
 // Approved short clips listed in Muse's INDICE_GALERIA (09/12/2026).
-// Do not link private originals. Entries are only shown after local media and poster verification.
+// Do not link private originals. Entries are only shown after local media verification.
 export const museClipRegistry=Object.freeze([
   {
     "id": "01-levi-ursinho-pooh-abertura",
@@ -156,6 +156,6 @@ export async function loadMuseClips(fetcher=fetch){
   const manifest=await response.json();
   if(!Array.isArray(manifest.ids))return [];
   const approved=new Set(manifest.ids);
-  return museClipRegistry.filter(x=>approved.has(x.id)).map(x=>{const base='/images/store-gallery/'+x.id;return {...x,preview:base+'.webp',url:base+'.mp4',video:base+'.mp4',type:'clip'};});
+  return museClipRegistry.filter(x=>approved.has(x.id)).map(x=>{const base='/images/store-gallery/'+x.id;return {...x,preview:'',url:base+'.mp4',video:base+'.mp4',type:'clip'};});
  }catch{return [];}
 }

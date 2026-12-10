@@ -35,6 +35,7 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
           DRAFT: ${{ github.event.pull_request.draft }}
           MANUAL_FULL: ${{ inputs.full }}
+          FINAL_AUDIT: ${{ contains(github.event.pull_request.title, '[auditoria-final]') }}
         run: |
           python3 - <<'PY'
           import os, re, subprocess
@@ -57,7 +58,7 @@ jobs:
                   changed = all_changed
           # Unknown paths are deliberately treated as functional changes.
           # The production workflow retains all existing release gates.
-          full = manual and env['MANUAL_FULL']=='true'
+          full = (manual and env['MANUAL_FULL']=='true') or (not manual and env['DRAFT']!='true' and env['FINAL_AUDIT']=='true')
           smoke = not full and (manual or env['DRAFT']!='true')
           browser = full or smoke
           functional = browser or any(not visual(p) for p in changed)
@@ -83,16 +84,47 @@ jobs:
           key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Instalar dependências
         run: pnpm install --frozen-lockfile
+      - name: Cache dos materiais aprovados da loja
+        if: steps.scope.outputs.covers == 'true' && steps.scope.outputs.gallery == 'true'
+        id: store_assets
+        uses: actions/cache@v4
+        with:
+          path: |
+            public/images/store-covers
+            public/images/store-gallery
+            public/images/libri-store-share-v3.png
+            .store-assets.sha256
+          key: libri-store-assets-v1-${{ runner.os }}-ubuntu24-${{ hashFiles('assets/store-covers/**', 'assets/store-gallery/**', 'scripts/prepare-store-covers.py', 'scripts/prepare-store-gallery.py', 'public/js/client-v3-shop-muse.js') }}
       - name: Preparar as 42 capas aprovadas da loja
         if: steps.scope.outputs.covers == 'true'
+        env:
+          STORE_CACHE_HIT: ${{ steps.store_assets.outputs.cache-hit }}
         run: |
+          if [ "$STORE_CACHE_HIT" = true ]; then echo 'Materiais aprovados restaurados do cache exato'; exit 0; fi
           if ! command -v magick && ! command -v convert; then sudo apt-get update && sudo apt-get install -y --no-install-recommends imagemagick fonts-dejavu-core; fi
           python3 scripts/prepare-store-covers.py
       - name: Preparar e otimizar os 21 vídeos Muse
         if: steps.scope.outputs.gallery == 'true'
+        env:
+          STORE_CACHE_HIT: ${{ steps.store_assets.outputs.cache-hit }}
         run: |
+          if [ "$STORE_CACHE_HIT" = true ]; then echo 'Materiais aprovados restaurados do cache exato'; exit 0; fi
           if ! command -v ffmpeg || ! command -v ffprobe; then sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg; fi
           python3 scripts/prepare-store-gallery.py --optimize
+
+      - name: Conferir integridade dos materiais preparados
+        if: steps.scope.outputs.covers == 'true' && steps.scope.outputs.gallery == 'true'
+        env:
+          STORE_CACHE_HIT: ${{ steps.store_assets.outputs.cache-hit }}
+        run: |
+          test -s public/images/store-gallery/manifest.json
+          test -s public/images/libri-store-share-v3.png
+          { find public/images/store-covers public/images/store-gallery -type f -print0; printf '%s\0' public/images/libri-store-share-v3.png; } | sort -z | xargs -0 sha256sum > /tmp/libri-store-assets.sha256
+          if [ "$STORE_CACHE_HIT" = true ]; then
+            diff -q .store-assets.sha256 /tmp/libri-store-assets.sha256
+          else
+            cp /tmp/libri-store-assets.sha256 .store-assets.sha256
+          fi
 
       - name: Conferir sintaxe e imports
         run: npm run check
@@ -114,7 +146,9 @@ jobs:
       - name: Preparar Chromium
         if: steps.scope.outputs.browser == 'true'
         run: |
-          npm install --prefix "$RUNNER_TEMP/libri-browser" --no-save --no-audit --no-fund playwright@1.58.2
+          npm install --prefix "$RUNNER_TEMP/libri-browser" --no-save --no-audit --no-fund playwright@1.58.2 pngjs@7.0.0
+          ln -s "$RUNNER_TEMP/libri-browser/node_modules/playwright" node_modules/playwright
+          ln -s "$RUNNER_TEMP/libri-browser/node_modules/pngjs" node_modules/pngjs
           "$RUNNER_TEMP/libri-browser/node_modules/.bin/playwright" install --with-deps chromium
       - name: Guardar Chromium antes dos testes
         if: steps.scope.outputs.browser == 'true' && steps.chromium_cache.outputs.cache-hit != 'true'
@@ -130,6 +164,7 @@ jobs:
           if [ "$LIBRI_BROWSER_MODE" = smoke ]; then
             LIBRI_PLAYWRIGHT_MODULE="$RUNNER_TEMP/libri-browser/node_modules/playwright/index.mjs" timeout 180s node tests/browser/v3-store.mjs
           else
+            node tests/etapa2-browser.mjs
             LIBRI_PLAYWRIGHT_MODULE="$RUNNER_TEMP/libri-browser/node_modules/playwright/index.mjs" node tests/browser/v3-store.mjs
           fi
       - name: Capturas de navegador do teste
@@ -137,7 +172,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: libri-v3-browser
-          path: artifacts/v3-browser/
+          path: |
+            artifacts/v3-browser/
+            .artifacts/etapa2/
           if-no-files-found: ignore
           retention-days: 7
 

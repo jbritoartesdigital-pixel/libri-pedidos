@@ -1,3 +1,4 @@
+import {loadMuseClips} from './client-v3-shop-muse.js?v=1';
 import {shopDemos,shopPublicDemos,shopVideoOnly} from './client-v3-shop-demos.js?v=7';
 import {shopDeliveryHtml,bindShopDelivery} from './client-v3-shop-delivery.js?v=5';
 import {trackStoreStage,setJourneyName} from './store-funnel.js';
@@ -874,6 +875,7 @@ window.addEventListener('popstate',event=>{
  void restoreShopHistory(marker.id).catch(e=>message(e.message));
 });
 let shopGeneralGallery=null;
+let shopMuseGallery=null;
 function visibleShopPortfolio(filter='',home=false,additional=[]){
  const all=[...shopPublicDemos];
  all.push(shopVideoOnly);
@@ -885,8 +887,10 @@ function visibleShopPortfolio(filter='',home=false,additional=[]){
 }
 async function loadShopGeneralGallery(revision){
  if(!shopGeneralGallery)shopGeneralGallery=request('/api/v2/gallery?showcase=1').then(r=>r.items||[]).catch(()=>[]);
- const items=await shopGeneralGallery;if(revision!==shopRenderRevision||!['home','browse','catalog'].includes(shopView)||!items.length)return;
+ if(!shopMuseGallery)shopMuseGallery=loadMuseClips();
+ const [items,muse]=await Promise.all([shopGeneralGallery,shopMuseGallery]);if(revision!==shopRenderRevision||!['home','browse','catalog'].includes(shopView)||(!items.length&&!muse.length))return;
  const entries=items.flatMap(x=>{const preview=galleryThumbnail(x),media=/^\/api\/v2\/gallery\/\d+\/media$/.test(x.mediaPath||'')?x.mediaPath:'',external=/^https:\/\//i.test(x.externalUrl||'')?x.externalUrl:'',url=external||media||preview;if(!url)return [];const family=x.productCode?.startsWith('atelie_')?'identity':x.productCode?.startsWith('retro')?'retrospective':'invitation';return [{title:x.themeLabel||'Criação Libri',format:x.productCode,event:x.eventType,preview,url,type:'real',family,video:x.mediaType==='video'?media:''}];});
+ entries.push(...muse);
  if(!entries.length)return;const old=root.querySelector('.shop-portfolio');if(!old)return;const template=document.createElement('template');template.innerHTML=visibleShopPortfolio(shopView==='browse'?shopBrowseFilter:shopView==='catalog'?activeShopEvent():'',shopView==='home',entries.filter(x=>shopView==='home'||x.family==='invitation'));const next=template.content.firstElementChild;if(next){old.replaceWith(next);mountShopPortfolio(root);}
 }
 function renderShop(){

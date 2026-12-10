@@ -180,6 +180,7 @@ async function smoke(){
    assert.equal(await page.locator('.shop-portfolio-card a[href*="instagram.com"]').count(),0);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
    await page.locator('.shop-collection-cover img').nth(2).waitFor();
+   assert.deepEqual(await page.locator('.shop-collection-cover img').evaluateAll(imgs=>imgs.map(i=>i.getAttribute('src'))),['/images/libri-colecao-convites.webp','/images/libri-colecao-identidade.webp','/images/libri-colecao-retrospectiva.webp']);
    await page.evaluate(async()=>{for(const img of document.querySelectorAll('.shop-collection-cover img'))await img.decode();});
    if(width===390){
     const first=page.locator('.shop-portfolio-card').first();
@@ -219,6 +220,8 @@ async function smoke(){
     await page.locator('[data-shop-view="catalog"]').waitFor();
     assert.equal(await page.locator('.shop-product [data-value="premium"]').count(),1);
     assert.match(await page.locator('.shop-product').filter({has:page.locator('[data-value="premium"]')}).locator('.shop-price').innerText(),/190/);
+    await page.waitForFunction(()=>document.querySelectorAll('.shop-product [data-approved-cover] img').length===4);
+    await page.locator('.shop-product [data-approved-cover] img').evaluateAll(async imgs=>{for(const img of imgs){await img.decode();if(!img.naturalWidth)throw Error('Capa de casamento inválida');}});
     await page.screenshot({path:'artifacts/v3-browser/smoke-wedding-1280.png'});
    }
   }finally{await context.close();}

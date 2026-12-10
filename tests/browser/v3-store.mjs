@@ -178,6 +178,13 @@ async function smoke(galleryOnly=false){
    await page.locator('[data-shop-view="home"]').waitFor();
    assert.equal(await page.locator('.shop-family-card').count(),3);assert.equal(await page.locator('.shop-collection-hint').count(),1);
    assert.equal(await page.locator('.shop-family-card .shop-product-link').count(),3);
+   assert.equal(await page.locator('.shop-faq-group').count(),5);
+   assert.equal(await page.locator('.shop-faq-group details').count(),16);
+   assert.equal(await page.locator('.shop-faq-group details[open]').count(),0);
+   await page.locator('.shop-faq-group summary').first().click();
+   assert.equal(await page.locator('.shop-faq-group details[open]').count(),1);
+   await page.locator('.shop-faq-group summary').first().click();
+   assert.equal(await page.locator('.shop-faq-contact[data-action="shop-contact"]').count(),1);
    assert.equal(await page.locator('[data-action="shop-resume"]').count(),0);
    assert.equal(await page.locator('.shop-family-card .shop-product-link').first().evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(135, 84, 94)');
    assert.equal(await page.locator('.shop-family-card').first().evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 252, 249)');
@@ -227,6 +234,10 @@ async function smoke(galleryOnly=false){
     await click(page,'shop-event','birthday');
     await page.locator('[data-shop-view="catalog"]').waitFor();
     assert.equal(await page.locator('.shop-product').count(),5);
+    assert.equal(await page.locator('.shop-product .shop-card-differential').count(),5);
+    assert.match(await page.locator('.shop-product [data-value="cinematic_interactive"]').innerText(),/personagens que falam/);
+    assert.match(await page.locator('.shop-product [data-value="cinematic_video"]').innerText(),/Seu filho protagonista de um filme/);
+    assert.match(await page.locator('.shop-product [data-value="interactive_essential"]').innerText(),/A opção mais simples/);
     assert.equal(await page.locator('.shop-product [data-value="premium"]').count(),0);
     assert.deepEqual((await page.locator('.shop-product [data-action="shop-detail"]').evaluateAll(els=>els.map(el=>el.dataset.value))).slice(0,2),['cinematic_interactive','cinematic_video']);
     await click(page,'shop-detail','cinematic_video');

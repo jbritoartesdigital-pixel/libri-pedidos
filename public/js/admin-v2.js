@@ -9,7 +9,7 @@ import {
 } from './admin-v2-core.js';
 
 import { initAdminDiagnostics } from './admin-v2-diagnostics.js';
-import { initAdminFeatureFinder } from './admin-v2-find.js?v=153';
+import { initAdminFeatureFinder } from './admin-v2-find.js?v=154';
 
 import {
   ensureAuth,
@@ -42,7 +42,7 @@ import {
 
 import {
   renderStore,
-} from './admin-v2-config.js?v=157';
+} from './admin-v2-config.js?v=158';
 
 import {
   refreshBell,

@@ -323,6 +323,8 @@ test('V3 urgent invitation requires admin approval, never charges before approva
  const {DB,body,env,call}=await setup();const mp=providerMock(t);
  const input={...body,items:[{productCode:'interactive_essential',variantCode:'interactive_essential_default',addonCodes:[]}],eventDate:day(2),deliveryWindow:undefined,urgencyRequested:true};
  const preview=await previewV3CartDelivery(DB,input);assert.equal(preview.delivery.options.length,0);assert.ok(preview.urgencyQuote);assert.equal(preview.urgencyQuote.urgencyPercent,30);
+ assert.equal(preview.urgencyQuote.urgencyAmountCents,Math.round(preview.quote.baseTotalCents*0.30));
+ assert.equal(preview.urgencyQuote.totalCents,preview.quote.totalCents+preview.urgencyQuote.urgencyAmountCents);
  input.expectedTotalCents=preview.urgencyQuote.totalCents;
  const bad=await call({...input,expectedTotalCents:preview.quote.totalCents});assert.notEqual(bad.status,200);
  const res=await call(input);assert.equal(res.status,200,await res.clone().text());const result=await res.json();assert.equal(result.urgencyRequested,true);assert.equal(mp.posts,0);

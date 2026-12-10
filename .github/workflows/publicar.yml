@@ -171,7 +171,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: public/images/store-gallery
-          key: libri-muse-v1-${{ runner.os }}-${{ hashFiles('assets/store-gallery/**', 'scripts/prepare-store-gallery.py', 'public/js/client-v3-shop-muse.js') }}
+          key: ${{ steps.muse_cache.outputs.cache-primary-key }}
 
       - name: Exigir migrations para a primeira publicação V3
         if: ${{ !inputs.preflight_only }}

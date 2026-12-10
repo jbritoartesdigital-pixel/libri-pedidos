@@ -973,7 +973,10 @@ function renderShop(){
  if(shopView==='home')html=shopHome(servicePrice,(storefrontSettings.featured??['cinematic_video','cinematic_interactive']).flatMap(code=>{const p=getProduct(code);if(!p?.variants.length)return [];const prices=p.variants.map(v=>Number(v.priceCents));return [{code,name:PRODUCTS[code].title,description:formatShort[code],price:prices.length>1?startingPrice(prices):money(prices[0])}];}),storefrontSettings,shopDeliveryHtml(cartEventDate,'home',SHOP_EVENTS),visibleShopPortfolio('',true));
  else if(shopView==='browse')html=shopBrowse(SHOP_EVENTS,shopBrowseFilter,shopFormatOrder.slice().sort(shopPriceOrder).flatMap(code=>{const p=getProduct(code);const event=shopBrowseFilter||SHOP_EVENTS.find(([key])=>shopEventAllowed(code,key))?.[0];if(!p?.variants.length||!event||!shopEventAllowed(code,event))return [];const prices=p.variants.map(v=>Number(v.priceCents));return [{code,event,name:PRODUCTS[code].title,description:formatShort[code],price:prices.length>1?startingPrice(prices):money(prices[0])}];}),visibleShopPortfolio(shopBrowseFilter));
  else if(shopView==='events')html=shopEvents(shopFamily,shopEntry?SHOP_EVENTS.filter(x=>shopEventAllowed(shopEntry,x[0])):SHOP_EVENTS);
- else if(shopView==='subtype')html=shopHeading(labelForEvent(),'Qual é a celebração?')+'<div class="shop-options">'+(EVENT_SUBTYPES[state.eventType]||[]).map(x=>'<button class="shop-option" data-action="shop-subtype" data-value="'+clean(x[0])+'">'+clean(x[1])+' <span>›</span></button>').join('')+'</div>';
+ else if(shopView==='subtype'){
+ const choices=state.eventType==='other'&&(!shopEntry||shopEventAllowed(shopEntry,'birthday_adult'))?[['birthday_adult','Aniversário adulto'],...(EVENT_SUBTYPES.other||[])]:EVENT_SUBTYPES[state.eventType]||[];
+ html=shopHeading(labelForEvent(),'Qual é a celebração?')+'<div class="shop-options">'+choices.map(x=>'<button class="shop-option" data-action="shop-subtype" data-value="'+clean(x[0])+'">'+clean(x[1])+' <span>›</span></button>').join('')+'</div>';
+ }
  else if(shopView==='catalog')html=shopCatalogue(shopFamily,activeShopEvent(),shopItems())+(shopFamily==='invitation'?visibleShopPortfolio(activeShopEvent()):'');
  else if(shopView==='detail'){
  const item=shopItems().find(x=>x.code===shopCode);if(!item){shopView='catalog';renderShop();return;}
@@ -1067,7 +1070,7 @@ async function handleShopAction(action,value){
  if(action==='shop-family'){shopReturnView='catalog';if(value==='invitation'){restoreCartCelebration();shopFamily='invitation';shopEntry='';state.entryProductCode='';state.entryViewExamples=false;shopBrowseFilter='';shopNavigate('events');return true;}if(!['identity','retrospective'].includes(value))return true;shopFamily=value;shopEntry='';if(state.eventType)shopNavigate('catalog');else shopNavigate('events');return true;}
  if(action==='shop-events'){shopNavigate('events');return true;}
  if(action==='shop-event'){if(shopEventDef(value)&&(!shopEntry||shopEventAllowed(shopEntry,value)))await shopChooseCategory(value);return true;}
- if(action==='shop-subtype'){if((EVENT_SUBTYPES[state.eventType]||[]).some(x=>x[0]===value))await shopEventChosen(state.eventType,value);return true;}
+ if(action==='shop-subtype'){if(value==='birthday_adult'&&state.eventType==='other'&&(!shopEntry||shopEventAllowed(shopEntry,value)))await shopChooseCategory(value);else if((EVENT_SUBTYPES[state.eventType]||[]).some(x=>x[0]===value))await shopEventChosen(state.eventType,value);return true;}
  if(action==='shop-catalog'){shopNavigate(shopReturnView);return true;}
  if(action==='shop-detail'){shopReturnView='catalog';await openShopDetail(value);return true;}
  if(action==='shop-addon'){if(!currentVariant()||!availableGroups().some(g=>g[0]===value))return true;const options=catalog.addons.filter(a=>a.group===value);if(options.length===1)await advanceGuided(value,hasGroup(value)?null:options[0].code);else openAddonGroup(value,true);return true;}

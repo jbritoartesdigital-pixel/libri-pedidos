@@ -14,7 +14,7 @@ import {
   setHelp,
   setSubtitle,
   showToast,
-} from './client-v2-core.js';
+} from './client-v2-core.js?v=114';
 
 import { uploadCustomerPhoto, planCustomerPhotoBatch } from './client-v2-upload.js?v=20261009-mobile-briefing-3';
 import { captureFieldViewport, restoreFieldViewport } from './client-v2-viewport.js';

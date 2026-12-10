@@ -695,7 +695,6 @@ html body:has(.shop-checkout-editorial) .v3-site{height:auto!important;min-heigh
 html body:has(.shop-checkout-editorial) .v3-main,html body:has(.shop-checkout-editorial) .v3-main:has(.v3-live-basket[hidden]){width:min(100%,1120px)!important;max-width:1120px!important;height:auto!important;max-height:none!important;margin:0 auto!important;padding:0 24px!important;overflow:visible!important;display:block!important;box-sizing:border-box;flex:1 0 auto}
 html body:has(.shop-checkout-editorial) #v3-app{height:auto!important;max-height:none!important;overflow:visible!important;display:block!important}
 html body:has(.shop-checkout-editorial) .v3-main .shop-checkout-editorial{height:auto!important;max-height:none!important;overflow:visible!important;display:block!important;padding:16px 0 24px!important}
-html body:has(.shop-checkout-editorial):not([data-v3-theme="dark"]){background:#f5eae5}
 html:not([data-v3-theme="dark"]) body:has(.shop-checkout-editorial){background:#f5eae5}
 html:not([data-v3-theme="dark"]) body:has(.shop-checkout-editorial) .v3-header-shell{background:#fffcf9!important}
 html .shop-checkout-editorial #v3-unified-checkout{display:flex;flex-direction:column;overflow:visible!important;min-height:0;flex:none;gap:12px}

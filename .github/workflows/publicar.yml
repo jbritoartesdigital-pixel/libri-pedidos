@@ -142,6 +142,8 @@ jobs:
 
       - name: Instalar dependências
         run: pnpm install --frozen-lockfile
+      - name: Preparar as 42 capas aprovadas da loja
+        run: python3 scripts/prepare-store-covers.py
 
       - name: Exigir migrations para a primeira publicação V3
         if: ${{ !inputs.preflight_only }}

@@ -2269,3 +2269,8 @@ body{background:radial-gradient(ellipse at 80% 0,var(--studio-halo),transparent 
 .orders-card-bottom{border-top:1px solid var(--line);padding-top:8px}
 .orders-card-bottom>span{font-size:21px;color:var(--rose)}
 @media(max-width:620px){.orders-list-card{padding:11px}.orders-honoree{font-size:16px}.orders-quick-filters button{font-size:11px;padding:7px 9px}}
+
+/* Reforma integrada: abas da ficha e subnavegação do caixa. */
+#financeMovementTabs[hidden],#orderContractedDetails[hidden],#orderProductionQuick[hidden],#atelieArtProduction[hidden],#orderPaymentDetails[hidden],#orderBriefingPanel[hidden],#orderHistoryDetails[hidden],#orderContractDetails[hidden],#v3AdminOrder [data-v3-admin-page][hidden]{display:none!important}
+.order-section-nav-links [aria-pressed=true]{background:#4a3339;color:#fff;border-color:#4a3339}
+@media(max-width:620px){.order-section-nav-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.order-section-nav-links button{width:100%}.finance-tabs button{flex:1 1 42%}#financeMovementTabs button{flex:1 1 auto}.order-overview-grid{grid-template-columns:minmax(0,1fr)}}

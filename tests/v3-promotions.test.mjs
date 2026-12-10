@@ -55,3 +55,17 @@ test('indicação vence doze meses após emissão, inclusive em ano bissexto',as
  assert.equal(referralExpiry(new Date('2026-12-10T13:00:00Z')),'2027-12-10T13:00:00.000Z');
  assert.equal(referralExpiry(new Date('2028-02-29T15:00:00Z')),'2029-02-28T15:00:00.000Z');
 });
+
+test('novos cupons têm nove caracteres legíveis e códigos antigos seguem válidos',async()=>{
+ const {shortReferralCode}=await import('../src/lib/v3-referrals.js');
+ for(let i=0;i<128;i++)assert.match(shortReferralCode(),/^IND-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{5}$/);
+ const db=database();
+ const code=shortReferralCode();
+ const old='IND-0123456789ABCDEF';
+ for(const value of [code,old]){
+  db.sqlite.prepare("INSERT INTO v2_coupons(code,discount_type,discount_value,max_uses,max_uses_per_customer) VALUES(?,'percent',5,10,1)").run(value);
+  const quote=await quoteV3Cart(db,{eventType:'birthday',paymentMethod:'pix',items:[invite],couponCode:value.toLowerCase()});
+  assert.equal(quote.selectedDiscount,'coupon');
+  assert.equal(quote.couponDiscountCents,Math.round(quote.items[0].grossCents*.05));
+ }
+});

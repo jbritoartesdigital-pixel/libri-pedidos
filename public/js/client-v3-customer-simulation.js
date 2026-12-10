@@ -15,6 +15,7 @@ export async function startCustomerSimulation(root){
  if(!raw)throw Error('Inicie uma simulação pela loja.');
  let area=JSON.parse(raw);
  if(area.orderCode!=='LIBRI-TESTE'||!area.schemaContext||!Array.isArray(area.modules))throw Error('Simulação inválida.');
+ document.body.dataset.simulation='true';
  const base='/api/v2/customer-area/'+SIM_TOKEN+'/v3/briefing';
  function snapshot(){
   const drafts=Object.fromEntries(area.modules.map(m=>[m.module,m.data]));

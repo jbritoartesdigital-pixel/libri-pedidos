@@ -23,6 +23,8 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Preparar as 42 capas aprovadas da loja
         run: python3 scripts/prepare-store-covers.py
+      - name: Instalar FFmpeg para miniaturas da galeria
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - name: Preparar clipes autorizados disponíveis (somente homologação)
         run: python3 scripts/prepare-store-gallery.py --allow-partial
 

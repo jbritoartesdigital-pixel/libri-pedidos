@@ -58,7 +58,7 @@ jobs:
           # Unknown paths are deliberately treated as functional changes.
           # The production workflow retains all existing release gates.
           full = manual and env['MANUAL_FULL']=='true'
-          smoke = not full and (manual or (env['DRAFT']!='true' and any(not visual(p) for p in all_changed)))
+          smoke = not full and (manual or env['DRAFT']!='true')
           browser = full or smoke
           functional = browser or any(not visual(p) for p in changed)
           covers = browser or manual or any(p.startswith('assets/store-covers/') or p=='scripts/prepare-store-covers.py' for p in changed)
@@ -73,6 +73,14 @@ jobs:
         with:
           node-version: '24'
       - uses: pnpm/action-setup@v4
+      - name: Localizar cache pnpm
+        id: pnpm_store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+      - name: Cache de dependências pnpm
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.pnpm_store.outputs.path }}
+          key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Instalar dependências
         run: pnpm install --frozen-lockfile
       - name: Preparar as 42 capas aprovadas da loja
@@ -84,6 +92,8 @@ jobs:
 
       - name: Conferir sintaxe e imports
         run: npm run check
+      - name: Testar regras de publicação
+        run: python3 -m unittest discover -s tests -p 'test_release_plan.py'
       - name: Testes automatizados
         if: steps.scope.outputs.functional == 'true'
         run: npm test
@@ -126,3 +136,20 @@ jobs:
           path: artifacts/v3-browser/
           if-no-files-found: ignore
           retention-days: 7
+
+      - name: Registrar recibo da árvore testada
+        if: github.event_name == 'pull_request' && steps.scope.outputs.browser == 'true' && steps.scope.outputs.functional == 'true'
+        env:
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: python3 scripts/release-plan.py receipt
+
+      - name: Guardar recibo para publicação
+        if: github.event_name == 'pull_request' && steps.scope.outputs.browser == 'true' && steps.scope.outputs.functional == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-validation-${{ github.run_id }}
+          path: release-validation.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 14

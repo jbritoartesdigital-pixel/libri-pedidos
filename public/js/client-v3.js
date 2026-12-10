@@ -6,7 +6,8 @@ import {mountStorePrivacy} from './store-privacy.js';
 import {pendingV3CheckoutKey,mountV3PaymentRecovery} from './client-v3-payment-recovery.js?v=79';
 import { mountV3Checkout } from './client-v3-checkout.js?v=109';
 import {commercialEntryCode, commercialEventAllowed, storeEventAllowed} from './client-v3-commercial-entry.js?v=3';
-import {shopHome,shopEvents,shopCatalogue,shopDetail,shopHeading,shopCartCover,shopBrowse,mountShopTestimonials,shopPortfolio,mountShopPortfolio} from './client-v3-shop.js?v=34';
+import {shopHome,shopEvents,shopCatalogue,shopDetail,shopHeading,shopCartCover,shopBrowse,mountShopTestimonials,shopPortfolio,mountShopPortfolio,approvedCover} from './client-v3-shop.js?v=34';
+import {SHOP_UPSELL_COPY,rankShopUpsells,firstShopUpsell,shopUpsellPrice} from './client-v3-shop-upsell.js?v=1';
 // Loja integrada: catálogo, cotações e checkout validados no servidor.
 const root = document.getElementById('v3-app');
 const modalRoot = document.getElementById('v3-modal');
@@ -116,6 +117,7 @@ shopBrowseFilter=SHOP_EVENTS.some(x=>x[0]===state.shopBrowseFilter)?state.shopBr
 state.cartItems = Array.isArray(state.cartItems) ? state.cartItems.filter(x=>x&&typeof x.productCode==='string'&&typeof x.variantCode==='string'&&Array.isArray(x.addonCodes)).slice(0,3) : [];
 const cartFamily = code => code.startsWith('atelie_')?'identity':/^retrospectiva(?:_|$)/.test(code)?'retrospective':'invitation';
 function putCart(item,{replacementConfirmed=false}={}) {
+  if(!state.cartItems.length)state.shopUpsellReviewed=false;
   const old=state.cartItems.find(x=>cartFamily(x.productCode)===cartFamily(item.productCode));
   if(old){
     if(old.productCode!==item.productCode||old.variantCode!==item.variantCode){if(!replacementConfirmed&&!window.confirm('Substituir o serviço anterior por este? Confira novamente os itens e adicionais do novo pacote.'))return false;}
@@ -663,21 +665,31 @@ async function changeCartAddon(index,group,code){
  const original=state.cartItems;cartAddonBusy=true;root.querySelectorAll('[data-cart-addon-index]').forEach(el=>el.disabled=true);try{const result=await request('/api/v3/cart/quote',{eventType:state.eventType,paymentMethod:'pix',items:next});if(state.step!=='cart'||state.cartItems!==original)return;const scroll=window.scrollY;rememberCartDetails();cartOpenDetails=new Set(Array.from(root.querySelectorAll('details[data-cart-group][open]'),el=>el.dataset.cartGroup));state.cartItems=next;cartQuote=result.quote;cartError='';save();modalClose();renderCart();window.scrollTo({top:scroll,behavior:'instant'});}catch(e){cartError=e.message;renderCart();}finally{cartAddonBusy=false;root.querySelectorAll('[data-cart-addon-index]').forEach(el=>el.disabled=false);}
 }
 let shopCartOffer=null,shopSuggestionBatch=null;
-const reviewedSuggestionKeys=new Set();
-const suggestionKey=()=>JSON.stringify([state.eventType,state.cartItems]);
-function applySuggested(items,choice){return items.map((item,i)=>{if(i!==choice.index)return item;if(choice.kind==='addon')return {...item,comboCode:'',addonCodes:[...(item.addonCodes||[]),choice.code]};return {...item,extras:[...(item.extras||[]),{code:choice.code,quantity:1}]};});}
+function reviewShopUpsell(){state.shopUpsellReviewed=true;save();}
+function shopUpsellCombo(item){
+ const variant=getProduct(item.productCode)?.variants.find(v=>v.code===item.variantCode);
+ const base=Number(variant?.priceCents||0)+(item.addonCodes||[]).reduce((n,code)=>n+Number(getAddon(code)?.priceCents||0),0);
+ const combo=bestCombo(item.productCode,item.addonCodes||[],base);
+ return combo?.discount>0?combo.code:'';
+}
+const upsellQuote=async items=>(await request('/api/v3/cart/quote',{eventType:state.eventType,paymentMethod:'pix',items})).quote;
+function renderShopUpsell(batch){
+ const {choice,quote:after,before}=batch,price=shopUpsellPrice(before,after),copy=SHOP_UPSELL_COPY[choice.key];
+ const src=choice.kind==='addon'?'/images/store-covers/adicionais/'+choice.key+'.webp':approvedCover(activeShopEvent(),choice.productCode,choice.family||'invitation');
+ const family=choice.kind==='family',gain=price.discountGain,amount=price.delta<0?'Economize '+money(-price.delta):price.delta===0?'Sem acréscimo':'+ '+money(price.delta);
+ const heading=gain>0?'UMA CONDIÇÃO ESPECIAL PARA VOCÊ':'UMA OPORTUNIDADE ESPECIAL PARA VOCÊ';
+ const original=choice.key==='upgrade'?'Continuar com meu convite original':'Continuar com minha escolha';
+ modalRoot.innerHTML='<div class="v3-modal-card shop-upsell shop-commercial-offer" role="dialog" aria-modal="true" aria-labelledby="shop-upsell-title" tabindex="-1" data-offer-kind="'+clean(choice.key)+'"><span class="shop-offer-kicker">'+heading+'</span><h2 id="shop-upsell-title">'+clean(copy[0])+'</h2>'+(src?'<img class="shop-offer-image" src="'+clean(src)+'" alt="'+clean(choice.name)+'" decoding="async">':'')+'<p>'+clean(copy[1])+'</p>'+(choice.replacesFilter?'<p class="shop-offer-note">Seu filtro já escolhido será substituído pelo álbum com filtro. Você paga apenas a diferença calculada na sacola.</p>':'')+'<div class="shop-offer-pricing"><small>'+(family?'Pacotes a partir de':'Complete sua experiência por')+'</small>'+(gain>0&&price.regularDelta>0?'<s>'+money(price.regularDelta)+'</s>':'')+'<strong>'+amount+'</strong>'+(gain>0?'<span>Economize '+money(gain)+' a mais nesta contratação.</span>':'')+'<small>Total '+(family?'a partir de ':'')+'no Pix: '+money(price.total)+'</small></div><div class="shop-offer-actions"><button class="v3-btn v3-btn-primary" type="button" data-action="shop-suggestions-apply">'+clean(copy[2])+'</button><button class="v3-btn v3-btn-secondary" type="button" data-action="shop-suggestions-skip">'+original+'</button></div></div>';
+ modalRoot.hidden=false;const dialog=modalRoot.querySelector('[role="dialog"]');dialog.querySelector('img')?.addEventListener('error',e=>e.currentTarget.remove(),{once:true});dialog.focus({preventScroll:true});
+}
 async function showCartSuggestions(){
- const key=suggestionKey(),original=state.cartItems;if(reviewedSuggestionKeys.has(key)||cartAddonBusy||!cartQuote)return false;
- const candidates=[];
- original.forEach((item,index)=>{if(PRODUCTS[item.productCode]){const owned=new Set((item.addonCodes||[]).map(groupCode));for(const group of ['confirmation','save_the_date','reminder','moments','filter']){if(owned.has(group)||group==='confirmation'&&!INTERACTIVE.has(item.productCode)||group==='moments'&&owned.has('filter')||group==='filter'&&owned.has('moments'))continue;const a=(catalog.addons||[]).filter(x=>x.group===group).sort((a,b)=>a.priceCents-b.priceCents)[0];if(a)candidates.push({index,code:a.code,name:a.name,kind:'addon'});}}else{const owned=new Set((item.extras||[]).map(x=>x.code));for(const a of (cartExtrasCatalog[item.productCode]||[]).filter(x=>!owned.has(x.code)&&x.maxQuantity>=1).slice(0,2))candidates.push({index,code:a.code,name:a.name,kind:'extra'});}});
- const eligible=[];
- // Validate sequentially and limit suggestions, avoiding excess quote requests and incompatible choices.
- for(const candidate of candidates.sort((a,b)=>a.kind===b.kind?0:a.kind==='extra'?-1:1)){if(eligible.length>=6)break;if(candidate.kind==='addon'&&eligible.some(x=>x.kind==='addon'&&x.index===candidate.index&&['moments','filter'].includes(groupCode(x.code))&&['moments','filter'].includes(groupCode(candidate.code))))continue;try{const r=await request('/api/v3/cart/quote',{eventType:state.eventType,paymentMethod:'pix',items:applySuggested(original,candidate)});eligible.push({...candidate,delta:r.quote.totalCents-cartQuote.totalCents});}catch{}}
- if(state.cartItems!==original||state.step!=='cart')return false;
- if(!eligible.length){reviewedSuggestionKeys.add(key);return false;}
- shopSuggestionBatch={key,original,eligible};
- modalRoot.innerHTML='<div class="v3-modal-card shop-upsell" role="dialog" aria-modal="true" aria-labelledby="shop-upsell-title" tabindex="-1"><h2 id="shop-upsell-title">Quer complementar sua criação?</h2><div class="shop-addon-checks">'+eligible.map((x,i)=>'<label><input type="checkbox" data-shop-suggestion="'+i+'"><span>'+clean(x.name)+' · '+(x.delta>=0?money(x.delta):'Economize '+money(-x.delta))+'</span></label>').join('')+'</div><p class="v3-mini">O total será conferido antes de pagar.</p><div class="v3-action-row"><button class="v3-btn v3-btn-text" type="button" data-action="shop-suggestions-skip">Continuar sem adicionar</button><button class="v3-btn v3-btn-primary" type="button" data-action="shop-suggestions-apply">Aplicar e continuar</button></div></div>';
- modalRoot.hidden=false;modalRoot.querySelector('[role="dialog"]')?.focus({preventScroll:true});return true;
+ if(state.shopUpsellReviewed||cartAddonBusy||!cartQuote)return false;
+ const original=state.cartItems,before=cartQuote,event=state.eventType,addons=catalog.addons||[];
+ const choices=rankShopUpsells({items:original,products:catalog.products||[],addons,interactive:code=>INTERACTIVE.has(code),allowed:code=>shopEventAllowed(code,activeShopEvent()),retro:retrosPackages,identity:ateliePackages});
+ const selected=await firstShopUpsell(choices,original,addons,shopUpsellCombo,upsellQuote);
+ if(state.cartItems!==original||state.eventType!==event||state.step!=='cart')return false;
+ if(!selected){reviewShopUpsell();return false;}
+ shopSuggestionBatch={...selected,original,before,event};renderShopUpsell(shopSuggestionBatch);return true;
 }
 const shopOffersSeen=new Set();
 async function offerCartUpsell(item){
@@ -754,7 +766,7 @@ function showCartAdded(){
 }
 async function openCart(){
   if(!legacyCommercial)shopView='';
-  if(!state.cartItems.length){cartRevision++;cartQuote=null;cartError='';state.step=state.eventType?'creation':'event';if(!legacyCommercial){shopNavigate('home');return;}render();return;}
+  if(!state.cartItems.length){state.shopUpsellReviewed=false;save();cartRevision++;cartQuote=null;cartError='';state.step=state.eventType?'creation':'event';if(!legacyCommercial){shopNavigate('home');return;}render();return;}
   const revision=cartRevision+1;
   if(state.step==='cart'){cartEventDate=root.querySelector('#v3CartEventDate')?.value||cartEventDate;cartOpenDetails=new Set(Array.from(root.querySelectorAll('details[data-cart-group][open]'),el=>el.dataset.cartGroup));}
   hideBasket();state.step='cart';save();cartQuote=null;cartError='';cartRevision++;
@@ -997,7 +1009,7 @@ async function handleShopAction(action,value){
 
  if(action==='shop-back'){shopBack();return true;}
  if(action==='shop-keep-cart'){modalClose();shopEntry='';shopView='';await openCart();return true;}
- if(action==='shop-new-event'){const pending=pendingShopEvent;if(!pending)return true;pendingShopEvent=null;modalClose();state.cartItems=[];cartQuote=null;cartError='';cartEventDate='';homeDeliverySelection={eventType:'',modelKey:''};checkoutContactDraft={};save();await shopEventChosen(pending.value,pending.subtype,pending.categoryKey);return true;}
+ if(action==='shop-new-event'){const pending=pendingShopEvent;if(!pending)return true;pendingShopEvent=null;modalClose();state.cartItems=[];state.shopUpsellReviewed=false;cartQuote=null;cartError='';cartEventDate='';homeDeliverySelection={eventType:'',modelKey:''};checkoutContactDraft={};save();await shopEventChosen(pending.value,pending.subtype,pending.categoryKey);return true;}
  if(action==='shop-bag'){if(root.querySelector('[data-shop-view="cart"]'))return true;if(state.cartItems.length){shopView='';setShopMode(false);await openCart();}else{shopNavigate('home');root.querySelector('.shop-shell')?.insertAdjacentHTML('afterbegin','<p class="shop-empty-bag" role="status">Sua sacola está vazia. Explore nossas coleções.</p>');}return true;}
  if(action==='shop-home'){shopEntry='';shopFamily='';shopNavigate('home');return true;}
  if(action==='shop-browse'||action==='shop-resume'){shopFamily='invitation';shopEntry='';shopBrowseFilter=action==='shop-resume'?(state.shopBrowseFilter||''):'';shopNavigate('browse');return true;}
@@ -1388,10 +1400,16 @@ async function handleStoreClick(event) {
       renderExtraQuestion();return;
     }
     if(action==='shop-suggestions-apply'||action==='shop-suggestions-skip'){
-      const batch=shopSuggestionBatch;if(!batch||batch.original!==state.cartItems)return;
-      const selected=action==='shop-suggestions-apply'?[...modalRoot.querySelectorAll('[data-shop-suggestion]:checked')].map(el=>batch.eligible[Number(el.dataset.shopSuggestion)]).filter(Boolean):[];
-      if(selected.length){const proposed=selected.reduce(applySuggested,batch.original);try{const r=await request('/api/v3/cart/quote',{eventType:state.eventType,paymentMethod:'pix',items:proposed});if(state.cartItems!==batch.original)return;state.cartItems=proposed;cartQuote=r.quote;cartError='';save();}catch(e){modalRoot.querySelector('[role="alert"]')?.remove();const p=document.createElement('p');p.setAttribute('role','alert');p.textContent=e.message;modalRoot.querySelector('.shop-upsell').prepend(p);return;}}
-      reviewedSuggestionKeys.add(batch.key);reviewedSuggestionKeys.add(suggestionKey());shopSuggestionBatch=null;modalClose();
+      const batch=shopSuggestionBatch;if(!batch||batch.original!==state.cartItems||batch.event!==state.eventType)return;
+      if(action==='shop-suggestions-apply'){
+        if(batch.choice.kind==='family'){reviewShopUpsell();modalClose();shopFamily=batch.choice.family;shopEntry='';shopReturnView='catalog';shopNavigate('catalog');return;}
+        try{
+          const next=await upsellQuote(batch.proposed);if(shopSuggestionBatch!==batch||state.cartItems!==batch.original)return;
+          if(next.totalCents!==batch.quote.totalCents||next.discountCents!==batch.quote.discountCents){batch.quote=next;renderShopUpsell(batch);const note=document.createElement('p');note.setAttribute('role','status');note.textContent='O valor foi atualizado. Confira antes de continuar.';modalRoot.querySelector('.shop-offer-pricing').before(note);return;}
+          state.cartItems=batch.proposed;cartQuote=next;cartError='';save();
+        }catch(e){modalRoot.querySelector('[role="alert"]')?.remove();const p=document.createElement('p');p.setAttribute('role','alert');p.textContent=e.message||'Não foi possível aplicar a oferta. Você pode continuar com sua escolha.';modalRoot.querySelector('.shop-upsell').prepend(p);return;}
+      }
+      reviewShopUpsell();shopSuggestionBatch=null;modalClose();
     }
     if(action==='cart-unified-checkout'||action==='cart-single-checkout'||action==='shop-suggestions-apply'||action==='shop-suggestions-skip'){
       if(!cartQuote||cartError||!state.cartItems.length||cartAddonBusy)return;
@@ -1439,10 +1457,11 @@ document.querySelector('.v3-brand')?.addEventListener('click',event=>{
 document.getElementById('shop-bag')?.addEventListener('click',handleStoreClick);
 root.addEventListener('click',handleStoreClick);
 modalRoot.addEventListener('click',event=>{
- if(event.target===modalRoot)modalClose();else handleStoreClick(event);
+ if(event.target===modalRoot){if(shopSuggestionBatch){modalRoot.querySelector('[data-action="shop-suggestions-skip"]')?.click();}else modalClose();}else handleStoreClick(event);
 });
 document.addEventListener('keydown', event => {
-  if(event.key==='Escape'&&!modalRoot.hidden)modalClose();
+  if(event.key==='Escape'&&!modalRoot.hidden){if(shopSuggestionBatch){event.preventDefault();modalRoot.querySelector('[data-action="shop-suggestions-skip"]')?.click();}else modalClose();}
+  if(event.key==='Tab'&&shopSuggestionBatch&&!modalRoot.hidden){const controls=[...modalRoot.querySelectorAll('button:not([disabled])')];if(!controls.length)return;const first=controls[0],last=controls.at(-1);if(event.shiftKey&&(document.activeElement===first||!controls.includes(document.activeElement))){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}}
 });
 async function init({skipRecovery=false}={}) {
   if(!simulationMode&&!skipRecovery&&pendingV3CheckoutKey()){

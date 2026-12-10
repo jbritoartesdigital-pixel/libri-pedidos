@@ -235,7 +235,7 @@ async function smoke(galleryOnly=false){
     assert.equal(await page.locator('#shop-bag-count').innerText(),'1');
     await click(page,'cart-unified-checkout');
     await page.locator('.shop-upsell').waitFor();
-    assert.ok(await page.locator('[data-shop-suggestion]').count()>0);
+    assert.equal(await page.locator('.shop-commercial-offer').getAttribute('data-offer-kind'),'confirmation');assert.equal(await page.locator('.shop-commercial-offer button').count(),2);const buttons=await page.locator('.shop-offer-actions button').evaluateAll(els=>els.map(e=>({width:e.offsetWidth,height:e.offsetHeight})));assert.deepEqual(buttons[0],buttons[1]);assert.equal(await page.locator('.shop-offer-image').count(),1);await page.screenshot({path:'artifacts/v3-browser/smoke-upsell-390.png'});
     await click(page,'shop-suggestions-skip');
     await page.locator('#v3-unified-checkout').waitFor();
     await page.locator('#v3c-eventDate').fill(day(65));

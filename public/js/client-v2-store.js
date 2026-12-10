@@ -5309,6 +5309,7 @@ export async function startManualOrder(
       }`,
     );
 
+  document.body.classList.add('libri-legacy-manual');
   let order =
     data.order;
 
@@ -5356,7 +5357,7 @@ export async function startManualOrder(
           </span>
 
           <h1 class="page-title">
-            Oi, ${esc(order.customerName)} 💛
+            Olá, ${esc(String(order.customerName||'').trim().split(/\s+/)[0])}!
           </h1>
 
           <p class="page-subtitle">
@@ -5446,9 +5447,9 @@ export async function startManualOrder(
         ` : ''}
 
         ${addonOffer.editable && addonOffer.available.length && !order.alreadyPaid && !paymentPending ? `
-          <section class="card section-block" id="manualAddonOffer">
+          <button class="btn btn-secondary private-addons-launch" id="manualOpenAddons" type="button" aria-haspopup="dialog">Personalize com adicionais <span>Ver opções ›</span></button><dialog class="private-addon-dialog legacy-addon-dialog" id="manualAddonOffer" aria-label="Adicionais opcionais">
             <div class="section-title">
-              <h2>Quer deixar seu convite ainda mais especial?</h2>
+              <h2>Adicionais opcionais</h2>
             </div>
             <p class="muted">
               Você pode adicionar opções ao convite antes de pagar.
@@ -5458,8 +5459,8 @@ export async function startManualOrder(
             <div class="manual-addon-groups">
               ${compactManualAddonsHtml(addonOffer.available, selectedManualAddonCodes,
                 contractedAddonCodes, money, esc)}
-            </div>
-          </section>
+            </div><button type="button" id="manualCloseAddons" class="btn btn-primary">Concluir seleção</button>
+          </dialog>
         ` : ''}
 
         ${
@@ -5510,6 +5511,7 @@ export async function startManualOrder(
                 </section>
               ` : `
                 ${appliedPrize?'<p class="notice success">Seu presente Black Libri foi aplicado ao pedido!</p>':''}
+                <section class="private-coupon"><strong>Tem um cupom de desconto?</strong><p>${order.pricing.snapshot?.coupon?.code ? 'Cupom: '+esc(order.pricing.snapshot.coupon.code) : 'Fale com a Libri antes de pagar para conferir seu cupom.'}</p></section>
                 ${manualTerms(order)}
                 <div class="action-row">
                   <span></span>
@@ -5555,6 +5557,8 @@ export async function startManualOrder(
       }
     };
     updateManualSummary();
+    document.getElementById('manualOpenAddons')?.addEventListener('click',()=>document.getElementById('manualAddonOffer')?.showModal());
+    document.getElementById('manualCloseAddons')?.addEventListener('click',()=>document.getElementById('manualAddonOffer')?.close());
     const addonFeedback = document.getElementById('manualAddonQuoteFeedback');
     const paymentButton = document.getElementById('manualPay');
     const refreshManualQuote = async () => {

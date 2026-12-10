@@ -167,6 +167,9 @@ jobs:
             node tests/etapa2-browser.mjs
             LIBRI_PLAYWRIGHT_MODULE="$RUNNER_TEMP/libri-browser/node_modules/playwright/index.mjs" node tests/browser/v3-store.mjs
           fi
+      - name: Inventário de manutenção (sem exclusão de arquivos)
+        if: steps.scope.outputs.full == 'true'
+        run: node scripts/audit-maintenance.mjs
       - name: Capturas de navegador do teste
         if: always() && steps.scope.outputs.browser == 'true'
         uses: actions/upload-artifact@v4
@@ -175,6 +178,7 @@ jobs:
           path: |
             artifacts/v3-browser/
             .artifacts/etapa2/
+            .artifacts/maintenance/
           if-no-files-found: ignore
           retention-days: 7
 

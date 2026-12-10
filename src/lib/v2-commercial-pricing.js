@@ -652,6 +652,7 @@ export async function calculateCommercialV2Quote(
       },
     );
 
+  if(base.product.code==='premium'&&eventType!=='wedding')throw new Error('Premium disponível exclusivamente para casamento.');
   const atelie = prechecked || await verifyAtelieQuoteSelection(db,selection,base.product.code);
   const baseBeforeDiscounts =
     Number(

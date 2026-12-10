@@ -383,3 +383,4 @@ jobs:
 # Release: reforma integrada Admin e área da cliente (PR 228).
 # Release: entrega, indicações 5% por 12 meses, retirada da Black e sacola persistente (PR 230).
 # Release: cupons personalizados pelo primeiro nome e conversão de códigos sem uso (PR 231).
+# Release: mensagem de entrega enxuta (PR 232).

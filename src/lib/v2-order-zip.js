@@ -1713,7 +1713,6 @@ async function streamEntryBytes(
 
 function createZipStream(
   entries,
-  folderName,
 ) {
   const stream =
     new TransformStream();
@@ -1760,9 +1759,8 @@ function createZipStream(
             continue;
           }
 
-          // The root is already sanitized by orderZipFilename; only child paths
-          // use the legacy sanitizer so spaces, accents and parentheses survive.
-          const path = `${folderName}/${safeZipPath(entry.path)}`;
+          // Keep the useful subfolders directly at the archive root.
+          const path = safeZipPath(entry.path);
 
           const filenameBytes =
             encoder.encode(
@@ -1956,7 +1954,7 @@ function modularProductionScope(services) {
   ].filter(Boolean).join('\n'))].join('\n\n');
 }
 
-// The downloadable filename and the archive root use the same safe name.
+// The downloadable filename is human-readable; no redundant wrapper folder.
 function downloadNamePart(value, max=80) {
   const cleaned=String(value ?? '').normalize('NFC').toUpperCase()
     .replace(/[\u0000-\u001f\u007f<>:"/\\|?*]/g, ' ')
@@ -2060,8 +2058,7 @@ export async function downloadV2OrderFolder(
   }
 
   const filename = orderZipFilename(bundle.order, age, theme);
-  const folderName = filename.slice(0, -4);
-  const stream = createZipStream(entries, folderName);
+  const stream = createZipStream(entries);
 
   return new Response(
     stream,

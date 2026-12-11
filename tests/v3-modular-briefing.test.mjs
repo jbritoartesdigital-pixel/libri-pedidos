@@ -1094,8 +1094,7 @@ test('V120 admin ZIP includes modular questions and authorized originals, not th
  assert.equal(response.status,200);assert.match(response.headers.get('content-type'),/application\/zip/);
  assert.match(response.headers.get('content-disposition'),/ - 4 ANOS \(JARDIM V120\)\.zip/);
  const bytes=new Uint8Array(await response.arrayBuffer()),raw=new TextDecoder().decode(bytes);
- const filename=decodeURIComponent(response.headers.get('content-disposition').split("filename*=UTF-8''")[1]);
- assertZipRoot(bytes,filename);
+ assertZipRoot(bytes,['00_INICIO_DE_NOVO_PROJETO.txt','DADOS_DO_CONVITE/resumo_pedido.txt','DADOS_DO_CONVITE/dados_do_convite.txt','FOTOS/aniversariante_01.jpg','IDENTIDADE_VISUAL/briefing_identidade.txt']);
  const starter=zipTextEntry(bytes,'00_INICIO_DE_NOVO_PROJETO.txt'),summary=zipTextEntry(bytes,'DADOS_DO_CONVITE/resumo_pedido.txt');
  assert.match(starter,/SERVIÇOS CONTRATADOS/);assert.match(starter,/BRIEFING \/ PEDIDO:[\s\S]*Jardim V120[\s\S]*Musica V120/);
  assert.doesNotMatch(starter,/^Cliente:|^WhatsApp:|^Total original:/m);assert.match(summary,/^Cliente:/m);

@@ -113,7 +113,7 @@ const server=createServer(async(req,res)=>{
    res.writeHead(result.status,Object.fromEntries(result.headers));res.end(Buffer.from(await result.arrayBuffer()));return;
   }
   const p=url.pathname==='/loja'?'client-v3.html':url.pathname==='/admin-v2'?'admin-v2.html':url.pathname.startsWith('/meu-pedido/')?'client-v2.html':url.pathname.slice(1);
-  if(!/^images\/libri-capas-20261211\/[a-z-]+\.avif$/.test(p)&&!/^images\/store-gallery\/(?:manifest\.json|[a-z0-9-]+\.(?:mp4|webp))$/.test(p)&&!/^images\/store-covers\/[a-z0-9-]+\/[a-z0-9_-]+\.webp$/.test(p)&&!/^(client-v[23]\.html|admin-v2\.html|admin-manifest-v2\.webmanifest|(?:js|css|images|fonts)\/[a-z0-9_.-]+)$/.test(p)){res.writeHead(404);res.end();return;}
+  if(!/^images\/libri-capas-20261211\/[a-z-]+\.webp$/.test(p)&&!/^images\/store-gallery\/(?:manifest\.json|[a-z0-9-]+\.(?:mp4|webp))$/.test(p)&&!/^images\/store-covers\/[a-z0-9-]+\/[a-z0-9_-]+\.webp$/.test(p)&&!/^(client-v[23]\.html|admin-v2\.html|admin-manifest-v2\.webmanifest|(?:js|css|images|fonts)\/[a-z0-9_.-]+)$/.test(p)){res.writeHead(404);res.end();return;}
   const mime=p.endsWith('.json')?'application/json':p.endsWith('.js')?'text/javascript':p.endsWith('.css')?'text/css':p.endsWith('.png')?'image/png':/\.jpe?g$/i.test(p)?'image/jpeg':p.endsWith('.avif')?'image/avif':p.endsWith('.webp')?'image/webp':p.endsWith('.mp4')?'video/mp4':p.endsWith('.ttf')?'font/ttf':'text/html';
   res.writeHead(200,{'content-type':mime});res.end(await readFile(path.join('public',p)));
  }catch(e){console.error(e);if(!res.headersSent)res.writeHead(500);res.end('fixture error');}
@@ -248,9 +248,9 @@ async function smoke(galleryOnly=false){
     assert.equal(await page.locator('.shop-product [data-value="cinematic_video"], .shop-product [data-value="cinematic_interactive"]').count(),0);
     for(const [code,filename] of Object.entries({cinematic:'cinematografico',interactive_essential:'essencial',interactive_gif:'em-movimento',interactive_animated:'envelope-animado'})){
       const cover=page.locator('.shop-product [data-value="'+code+'"] [data-approved-cover]');
-      assert.equal(await cover.getAttribute('data-approved-cover'),'/images/libri-capas-20261211/'+filename+'.avif');
+      assert.equal(await cover.getAttribute('data-approved-cover'),'/images/libri-capas-20261211/'+filename+'.webp');
       await cover.locator('img').waitFor();
-      assert.equal(await cover.locator('img').evaluate(img=>img.complete&&img.naturalWidth===300),true);
+      assert.equal(await cover.locator('img').evaluate(img=>img.complete&&img.naturalWidth===1024&&img.naturalHeight===1024),true);
     }
     assert.match(await page.locator('.shop-product [data-value="interactive_gif"]').innerText(),/Personagem não fala/);
     assert.match(await page.locator('.shop-product [data-value="interactive_animated"]').innerText(),/Abertura de envelope/);
@@ -266,9 +266,9 @@ async function smoke(galleryOnly=false){
     assert.match(await page.locator('.shop-cinema-formats').innerText(),/Cinematográfico Interativo \(com botões\)/);
     for(const [code,filename] of Object.entries({cinematic_video:'cinematografico-video',cinematic_interactive:'cinematografico-interativo'})){
       const cover=page.locator('.shop-cinema-format [data-shop-format="'+code+'"]');
-      assert.equal(await cover.getAttribute('data-approved-cover'),'/images/libri-capas-20261211/'+filename+'.avif');
+      assert.equal(await cover.getAttribute('data-approved-cover'),'/images/libri-capas-20261211/'+filename+'.webp');
       await cover.locator('img').waitFor();
-      assert.equal(await cover.locator('img').evaluate(img=>img.complete&&img.naturalWidth===300),true);
+      assert.equal(await cover.locator('img').evaluate(img=>img.complete&&img.naturalWidth===1024&&img.naturalHeight===1024),true);
     }
     await click(page,'shop-cinematic-format','cinematic_video');
     await page.locator('.shop-inline-scenes').waitFor();

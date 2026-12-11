@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';import {bui
 test('delivery message includes actual links and instructions without premature delivery',()=>{
  const token='ord_'+'a'.repeat(36),area='https://pedidos.libriconvites.com.br/meu-pedido/'+token;
  const brief={customer:{name:'Ana Maria'},event:{honoreeName:'Clara'},services:[{family:'convite',productName:'Convite digital',delivery:{delivered:true,interactiveUrl:'https://example.com/convite'},whatsappActions:[{kind:'delivery',url:'https://wa.me/5561999999999?text='+encodeURIComponent(area)}]},{family:'retrospectiva',productName:'Retrospectiva',delivery:{delivered:false,externalUrl:'https://example.com/privado'}}]};
- const m=buildDeliveryMessage(brief);assert.match(m,/Oi, Ana/);assert.match(m,/parte do seu pedido/);assert.ok(m.includes(area));assert.ok(m.includes('https://example.com/convite'));assert.doesNotMatch(m,/privado|Retrospectiva|pedido está prontinho/);
+ const m=buildDeliveryMessage(brief);assert.match(m,/Oi, Ana/);assert.match(m,/parte do seu pedido/);assert.ok(m.includes(area));assert.ok(!m.includes('https://example.com/convite'));assert.doesNotMatch(m,/privado|Retrospectiva|pedido está prontinho/);
 });
 test('mensagem final de convite inclui instruções, feedback e somente cupom elegível',()=>{
  const area='https://pedidos.libriconvites.com.br/meu-pedido/ord_'+'b'.repeat(36);
@@ -15,15 +15,21 @@ test('mensagem final de convite inclui instruções, feedback e somente cupom el
 });
 test('convite interativo usa compartilhamento por link; retrospectiva não recebe instruções de convite',()=>{
  const service={family:'convite',delivery:{delivered:true,interactiveUrl:'https://example.com/convite'}};
- assert.match(buildDeliveryMessage({services:[service]}),/copie o link/i);
+ assert.match(buildDeliveryMessage({services:[service]}),/área do seu pedido/i);
  assert.doesNotMatch(buildDeliveryMessage({services:[service]}),/WhatsApp em HD/);
  const retro=buildDeliveryMessage({services:[{family:'retrospectiva',delivery:{delivered:true,externalChannel:'whatsapp'}}]});assert.match(retro,/Sua retrospectiva está prontinha/);assert.doesNotMatch(retro,/WhatsApp em HD/);
 });
 
-test('entrega externa final não repete link da área; entrega interna mantém acesso',()=>{
+test('entrega externa e interna apontam para o portal sem expor o Drive',()=>{
  const area='https://pedidos.libriconvites.com.br/meu-pedido/ord_'+'c'.repeat(36);
  const service={family:'convite',delivery:{delivered:true,downloadAvailable:true,downloadUntil:'2027-03-10',externalUrl:'https://example.com/video'},whatsappActions:[{kind:'delivery',url:'https://wa.me/5561999999999?text='+encodeURIComponent(area)}]};
  const brief={customer:{name:'Fábia'},event:{honoreeName:'Sofia'},services:[service],deliveryReferral:{code:'FABIA891',discountType:'percent',discountValue:5,validUntil:'2027-12-10T13:00:00Z'}};
- const m=buildDeliveryMessage(brief);assert.match(m,/Oi, Fábia! Seu convite está prontinho!/);assert.ok(m.includes('https://example.com/video'));assert.ok(!m.includes(area));assert.match(m,/FABIA891/);assert.match(m,/10\/12\/2027/);assert.ok(m.length<800);
+ const m=buildDeliveryMessage(brief);assert.match(m,/Oi, Fábia! Seu convite está prontinho!/);assert.ok(!m.includes('https://example.com/video'));assert.ok(m.includes(area));assert.match(m,/FABIA891/);assert.match(m,/10\/12\/2027/);assert.ok(m.length<800);
  const internal=buildDeliveryMessage({...brief,services:[{...service,delivery:{delivered:true,downloadAvailable:true,files:[{available:true}]}}]});assert.ok(internal.includes(area));
+});
+
+test('cinematográfico interativo com vídeo e convite envia somente o portal',()=>{
+ const area='https://pedidos.libriconvites.com.br/meu-pedido/ord_'+'d'.repeat(36);
+ const message=buildDeliveryMessage({services:[{family:'convite',delivery:{delivered:true,videoRequired:true,downloadAvailable:true,downloadUntil:'2027-03-11',interactiveUrl:'https://libriconvites.com.br/exemplo',externalUrl:'https://drive.google.com/file/d/test/view',externalDownloadUrl:'https://drive.google.com/uc?export=download&id=test'},whatsappActions:[{kind:'delivery',url:'https://wa.me/5561999999999?text='+encodeURIComponent(area)}]}]});
+ assert.ok(message.includes(area));assert.match(message,/Baixar meu vídeo/);assert.match(message,/Abrir meu convite interativo/);assert.doesNotMatch(message,/drive\.google\.com|libriconvites\.com\.br\/exemplo/);
 });

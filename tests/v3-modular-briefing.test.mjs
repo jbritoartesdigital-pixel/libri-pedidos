@@ -281,7 +281,7 @@ test('independent production requires agenda, tracks previews and revision round
  assert.equal(denied.status,401);
 });
 
-import {stageV3FinalFile,deliverV3Service,downloadV3FinalFile,removeV3FinalFile} from '../src/lib/v3-service-delivery.js';
+import {stageV3FinalFile,deliverV3Service,downloadV3FinalFile,removeV3FinalFile,editV3DeliveryLinks} from '../src/lib/v3-service-delivery.js';
 import {runV3DeliveryRetention} from '../src/lib/v3-delivery-retention.js';
 test('legacy approved preview delivery exposes only delivered service files',async t=>{
  const {db,order}=await paid(t),token=order.publicToken,family='identidade_visual';
@@ -1412,8 +1412,22 @@ test('cinematic interactive delivery requires both public invitation and Drive v
  await assert.rejects(deliverV3Service(env,token,family,{version:0,confirmed:true,interactiveUrl:invite}),/arquivo de vídeo/);
  await assert.rejects(deliverV3Service(env,token,family,{version:0,confirmed:true,interactiveUrl:invite,externalUrl:'https://drive.google.com/drive/folders/test'}),/não uma pasta/);
  const done=await deliverV3Service(env,token,family,{version:0,confirmed:true,interactiveUrl:invite,externalUrl:video});
- assert.equal(done.interactiveUrl,invite);assert.equal(done.externalUrl,video);assert.equal(done.externalDownloadUrl,'https://drive.google.com/uc?export=download&id=VideoTest&resourcekey=test');
+ assert.equal(done.interactiveUrl,invite);assert.equal(done.externalUrl,video);assert.equal(done.externalDownloadUrl,'https://drive.usercontent.google.com/download?export=download&id=VideoTest&resourcekey=test');
  db.sqlite.prepare("UPDATE v3_order_services SET download_until='2000-01-01T00:00:00Z' WHERE id=?").run(s.id);
  const expired=(await getV3ModularBriefing(db,token)).services.find(x=>x.family===family).delivery;
  assert.equal(expired.interactiveUrl,invite);assert.equal(expired.externalDownloadUrl,null);assert.equal(expired.externalUrl,null);
+});
+
+test('cinematográfico entregue pelo WhatsApp pode receber endereços depois sem reiniciar prazos',async t=>{
+ const {db,order}=await paid(t,'cinematic_interactive','cinematic_interactive_3'),token=order.publicToken,family='convite',env={DB:db};
+ const done=await deliverV3Service(env,token,family,{version:0,confirmed:true,deliveredViaWhatsapp:true});
+ assert.equal(done.externalChannel,'whatsapp');assert.equal(done.interactiveUrl,null);
+ const invite='https://libriconvites.com.br/festa-teste',video='https://drive.google.com/file/d/VideoTest/view';
+ const changed=await editV3DeliveryLinks(env,token,family,{version:1,confirmed:true,interactiveUrl:invite,externalUrl:video});
+ assert.equal(changed.interactiveUrl,invite);assert.equal(changed.externalUrl,video);
+ assert.equal(changed.deliveredAt,done.deliveredAt);assert.equal(changed.downloadUntil,done.downloadUntil);assert.equal(changed.originalsUntil,done.originalsUntil);
+ await assert.rejects(editV3DeliveryLinks(env,token,family,{version:1,confirmed:true,interactiveUrl:invite}),/Atualize/);
+ await assert.rejects(editV3DeliveryLinks(env,token,family,{version:2,confirmed:true,interactiveUrl:'https://example.com/'}),/domínio/);
+ const revised=await editV3DeliveryLinks(env,token,family,{version:2,confirmed:true,interactiveUrl:'https://libriconvites.com.br/novo'});
+ assert.equal(revised.externalUrl,video);assert.equal(revised.interactiveUrl,'https://libriconvites.com.br/novo');
 });

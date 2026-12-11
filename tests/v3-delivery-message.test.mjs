@@ -33,3 +33,9 @@ test('cinematográfico interativo com vídeo e convite envia somente o portal',(
  const message=buildDeliveryMessage({services:[{family:'convite',delivery:{delivered:true,videoRequired:true,downloadAvailable:true,downloadUntil:'2027-03-11',interactiveUrl:'https://libriconvites.com.br/exemplo',externalUrl:'https://drive.google.com/file/d/test/view',externalDownloadUrl:'https://drive.google.com/uc?export=download&id=test'},whatsappActions:[{kind:'delivery',url:'https://wa.me/5561999999999?text='+encodeURIComponent(area)}]}]});
  assert.ok(message.includes(area));assert.match(message,/Baixar meu vídeo/);assert.match(message,/Abrir meu convite interativo/);assert.doesNotMatch(message,/drive\.google\.com|libriconvites\.com\.br\/exemplo/);
 });
+
+test('mensagem do interativo com vídeo disponível não inclui links diretos nem rótulos antigos',()=>{
+ const area='https://pedidos.libriconvites.com.br/meu-pedido/ord_'+'e'.repeat(36);
+ const m=buildDeliveryMessage({customer:{name:'Cliente teste'},event:{honoreeName:'Aniversariante teste'},services:[{family:'convite',delivery:{delivered:true,videoRequired:true,downloadAvailable:true,downloadUntil:'2027-03-11',interactiveUrl:'https://libriconvites.com.br/exemplo/',externalUrl:'https://drive.google.com/file/d/test/view',externalDownloadUrl:'https://drive.usercontent.google.com/download?export=download&id=test'},whatsappActions:[{kind:'delivery',url:'https://wa.me/5561999999999?text='+encodeURIComponent(area)}]}],deliveryReferral:{code:'TESTE123',discountType:'percent',discountValue:5}});
+ assert.ok(m.includes(area));assert.match(m,/compartilhe apenas o link do convite/);assert.match(m,/WhatsApp em HD/);assert.match(m,/11\/03\/2027/);assert.match(m,/TESTE123/);assert.doesNotMatch(m,/drive\.usercontent|drive\.google|libriconvites\.com\.br\/exemplo|\*Seu convite:\*|\*Baixar seu vídeo:\*/);
+});

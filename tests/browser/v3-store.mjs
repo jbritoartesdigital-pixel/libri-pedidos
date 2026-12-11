@@ -246,7 +246,7 @@ async function smoke(galleryOnly=false){
     assert.equal(await page.locator('.shop-product .shop-card-differential').count(),4);
     assert.match(await page.locator('.shop-product [data-value="cinematic"]').innerText(),/Cinematográfico/);
     assert.equal(await page.locator('.shop-product [data-value="cinematic_video"], .shop-product [data-value="cinematic_interactive"]').count(),0);
-    assert.equal(await page.locator('.shop-product [data-value="cinematic"] [data-approved-cover]').getAttribute('data-approved-cover'),'/images/store-covers/cinematografico.svg');
+    assert.equal(await page.locator('.shop-product [data-value="cinematic"] [data-approved-cover]').getAttribute('data-approved-cover'),'/images/libri-cinematografico.svg');
     assert.match(await page.locator('.shop-product [data-value="interactive_gif"]').innerText(),/Personagem não fala/);
     assert.match(await page.locator('.shop-product [data-value="interactive_animated"]').innerText(),/Abertura de envelope/);
     assert.match(await page.locator('.shop-product [data-value="interactive_essential"]').innerText(),/A opção mais simples/);

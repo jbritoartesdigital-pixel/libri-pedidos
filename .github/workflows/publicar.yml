@@ -1,4 +1,5 @@
 name: Publicar Portal de Pedidos
+# Release Loja analytics: publicacao autorizada em 2026-12-11.
 on:
   workflow_dispatch:
     inputs:

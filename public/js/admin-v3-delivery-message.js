@@ -9,18 +9,20 @@ export function buildDeliveryMessage(brief){
  const single=done.length===1?done[0].family:null;
  const greeting=single==='convite'?'Seu convite está prontinho!':single==='retrospectiva'?'Sua retrospectiva está prontinha!':single==='identidade_visual'?'Sua identidade visual está prontinha!':'Seu pedido está prontinho!';
  const lines=[(first?'Oi, '+first+'! ':'Olá! ')+(all?greeting+' 💛✨':'Já temos uma parte do seu pedido prontinha! 💛'),'','Cada detalhe foi criado especialmente para '+(honoree?'a comemoração de '+honoree:'essa comemoração')+'. Espero que você ame!'];
- let needsArea=!all;
- for(const s of done){
-  const d=s.delivery,invite=safeLink(d.interactiveUrl),external=d.downloadAvailable?safeLink(d.externalUrl):'',available=(d.files||[]).some(f=>f.available);
-  lines.push('');if(done.length>1)lines.push('*'+s.productName+'*');
-  if(invite)lines.push('📲 *Seu convite:*',invite,'Copie o link e envie aos convidados.');
-  if(external)lines.push(d.videoRequired?'🎬 *Baixar seu vídeo:*':s.family==='convite'&&!invite?'📲 *Seu convite:*':'📁 *Seus arquivos:*',safeLink(d.externalDownloadUrl)||external);
-  if(d.externalChannel==='whatsapp'&&!external&&!invite)lines.push('📎 Seu arquivo foi entregue aqui pelo WhatsApp.');
-  if((available&&!external)||(d.downloadAvailable&&!external&&!invite&&d.externalChannel!=='whatsapp')||(!invite&&!external&&d.externalChannel!=='whatsapp'))needsArea=true;
-  if(s.family==='convite'&&!invite&&(available||external||d.externalChannel==='whatsapp'))lines.push('','Salve o vídeo no celular e compartilhe pelo WhatsApp em HD, quando disponível, sem encaminhar diretamente da nossa conversa.');
-  if(d.downloadAvailable&&(available||external)){const day=String(d.downloadUntil||'').slice(0,10);if(/^\d{4}-\d{2}-\d{2}$/.test(day))lines.push('','Lembre-se de guardar seus arquivos até '+day.split('-').reverse().join('/')+'.');}
+ const deliveries=done.map(s=>({s,d:s.delivery,invite:!!safeLink(s.delivery.interactiveUrl),download:!!s.delivery.downloadAvailable&&(!!safeLink(s.delivery.externalUrl)||(s.delivery.files||[]).some(f=>f.available))}));
+ const portalDelivery=deliveries.some(x=>x.invite||x.download||x.d.externalChannel!=='whatsapp');
+ const needsArea=portalDelivery||!all;
+ if(needsArea&&area){
+  lines.push('','*Acesse a área do seu pedido:*',area);
+  if(deliveries.some(x=>x.invite))lines.push('Toque em “Abrir meu convite interativo” e compartilhe o convite com seus convidados.');
+  if(deliveries.some(x=>x.download&&x.s.family==='convite'&&x.d.videoRequired))lines.push('Toque em “Baixar meu vídeo” para salvar o vídeo no celular.');
+  if(deliveries.some(x=>x.download&&!(x.s.family==='convite'&&x.d.videoRequired)))lines.push('Baixe os arquivos disponíveis na área do pedido.');
+ }else if(needsArea){lines.push('','Acesse a área do seu pedido para conferir a entrega.');}
+ for(const {s,d,invite,download} of deliveries){
+  if(d.externalChannel==='whatsapp'&&!download&&!invite)lines.push('','Confira o material enviado por aqui no WhatsApp.');
+  if(s.family==='convite'&&(d.videoRequired?(download||d.externalChannel==='whatsapp'):!invite&&(download||d.externalChannel==='whatsapp')))lines.push('','Salve o vídeo no celular e compartilhe pelo WhatsApp em HD, quando disponível, sem encaminhar diretamente da nossa conversa.');
+  if(download){const day=String(d.downloadUntil||'').slice(0,10);if(/^\d{4}-\d{2}-\d{2}$/.test(day))lines.push('','Lembre-se de guardar seus arquivos até '+day.split('-').reverse().join('/')+'.');}
  }
- if(area&&needsArea)lines.push('','*Área do seu pedido*',area);
  if(all){
   const r=brief.deliveryReferral;
   if(r&&/^(?:IND-[A-Z0-9]+|[A-Z]{1,8}[0-9]{3})$/.test(r.code||'')&&Number.isSafeInteger(r.discountValue)&&r.discountValue>0&&['percent','fixed'].includes(r.discountType)){

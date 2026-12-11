@@ -1217,7 +1217,8 @@ export async function getV2StoreConfig(
         monthlyRevenueGoalCents: Number(settings.monthly_revenue_goal_cents || 200000),
         productionCosts: parseJson(settings.production_costs_json || '{}', {}),
         uploadRetentionDays: Number(settings.upload_retention_days || 0),
-        automaticDeletionEnabled: false,
+        automaticDeletionEnabled: true,
+        automaticDeletionDays: 30,
       },
 
       checkout: {

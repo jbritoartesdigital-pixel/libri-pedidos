@@ -3405,7 +3405,7 @@ test('private returning-customer lookup and advanced order filters cover archive
   await assert.rejects(searchV2AdminOrders(DB, { from: '2026-11-01', to: '2026-01-01' }));
 });
 
-test('retention never deletes automatically, requires finalization, manual backup and exact code', async t => {
+test('manual retention review requires finalization, backup and exact code', async t => {
   const DB = database(); providerMock(t); const e = env(DB);
   const order = await startV2Checkout(request, e, input({
     event: { honoreeName: 'Arquivo seguro', type: 'birthday', date: day(50) },
@@ -4626,3 +4626,44 @@ test('mobile agenda modal offers weekend exclusion and displays skipped reservat
  const res=await handleAdminFinanceV2Api(new Request(url),e,url);
  assert.equal(res.status,200);assert.equal((await res.json()).report.text,report.text);
  });
+
+
+test('automatic legacy image retention is scoped, bounded, retryable and preserves order history', async t => {
+  const DB=database();providerMock(t);const e=env(DB);
+  const checkout=await startV2Checkout(request,e,input({
+    event:{honoreeName:'Retenção de teste',type:'birthday',date:day(50)},
+    deliveryWindow:{start:day(10),end:day(12)},...await terms(DB)
+  }));
+  const id=DB.sqlite.prepare('SELECT id FROM v2_orders WHERE order_code=?').get(checkout.order.code).id;
+  const {runLegacyPhotoRetention,previewV2PhotoRetention}=await import('../src/lib/v2-admin-storage.js');
+  const now=new Date('2026-12-10T12:00:00Z'), old='2026-10-01T00:00:00Z', recent='2026-12-01T00:00:00Z';
+  const base='orders/'+id+'/briefing/reference/', atelie='orders/'+id+'/atelie/childPhotos/test.jpg';
+  const add=(key,mime,stamp)=>DB.sqlite.prepare("INSERT INTO v2_briefing_uploads(order_id,category,original_filename,stored_filename,mime_type,size_bytes,r2_key,created_at) VALUES (?,'reference','test','test',?,3,?,?)").run(id,mime,key,stamp);
+  add(base+'old.jpg','image/jpeg',old);
+  add(base+'recent.jpg','image/jpeg',recent);
+  add(base+'document.pdf','application/pdf',old);
+  add('orders/999999/briefing/reference/unsafe.jpg','image/jpeg',old);
+  DB.sqlite.prepare("INSERT INTO v3_atelie_uploads(order_id,field_key,original_filename,mime_type,size_bytes,r2_key,created_at) VALUES (?,'childPhotos','test.jpg','image/jpeg',3,?,?)").run(id,atelie,old);
+  const removed=[];let fail=true;
+  e.FILES={async delete(key){if(key===base+'old.jpg'&&fail)throw Error('temporary storage failure');removed.push(key);}};
+  assert.equal((await runLegacyPhotoRetention(e,{now})).removed,0,'in production');
+  DB.sqlite.prepare("UPDATE v2_orders SET status='finalized',finalized_at=? WHERE id=?").run('2026-11-10T12:01:00Z',id);
+  assert.equal((await runLegacyPhotoRetention(e,{now})).removed,0,'not yet 30 full days');
+  DB.sqlite.prepare("UPDATE v2_orders SET finalized_at=? WHERE id=?").run('2026-11-10T12:00:00Z',id);
+  const first=await runLegacyPhotoRetention(e,{now});
+  assert.equal(first.failed,1);assert.equal(first.removed,1);assert.deepEqual(removed,[atelie]);
+  assert.equal(DB.sqlite.prepare('SELECT COUNT(*) AS n FROM v2_briefing_uploads').get().n,4);
+  fail=false;
+  assert.equal((await runLegacyPhotoRetention(e,{now})).removed,1);
+  assert.deepEqual(removed,[atelie,base+'old.jpg']);
+  assert.equal((await runLegacyPhotoRetention(e,{now})).removed,0);
+  assert.equal(DB.sqlite.prepare('SELECT COUNT(*) AS n FROM v2_briefing_uploads').get().n,3);
+  assert.equal(DB.sqlite.prepare("SELECT COUNT(*) AS n FROM v2_order_history WHERE order_id=? AND action_code='photos_deleted_automatically'").get(id).n,2);
+  assert.equal(DB.sqlite.prepare('SELECT status FROM v2_orders WHERE id=?').get(id).status,'finalized');
+  assert.equal((await previewV2PhotoRetention(DB)).automaticDays,30);
+  // A modular checkout must remain entirely under the per-service V3 policy.
+  add(base+'v3.jpg','image/jpeg',old);
+  DB.sqlite.prepare("INSERT INTO v3_order_checkout_snapshots(order_id,request_key,request_hash,quote_json,terms_version) VALUES (?,'retention-test','hash','{}',(SELECT version FROM v2_terms_versions LIMIT 1))").run(id);
+  assert.equal((await runLegacyPhotoRetention(e,{now})).removed,0);
+  assert.equal(DB.sqlite.prepare('SELECT COUNT(*) AS n FROM v2_briefing_uploads').get().n,4);
+});

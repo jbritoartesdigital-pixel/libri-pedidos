@@ -3,6 +3,7 @@ import {purgeStoreFunnel} from './v3-store-funnel.js';
 import {runV3DeliveryDeadlineReminders} from './v3-service-reminders.js';
 import {reconcileV3Supplements} from './v3-supplement-payment.js';
 import {runV3DeliveryRetention} from './v3-delivery-retention.js';
+import {runLegacyPhotoRetention} from './v2-admin-storage.js';
 import { nowIso } from './http.js';
 import { expireBlackLibriClaims } from './v2-black-libri.js';
 import { syncMercadoPagoOrder } from './v2-mercadopago.js';
@@ -78,6 +79,7 @@ export async function runV2Scheduler(env) {
   result.abandonedOrders = await cleanupAbandonedUnpaidV2Orders(env);
   // Retention must continue for delivered orders even if new sales are paused.
   try{result.v3Retention=await runV3DeliveryRetention(env);}catch(error){console.error('V3 retention failed',error.message);result.v3Retention={failed:true};}
+  try{result.legacyPhotoRetention=await runLegacyPhotoRetention(env);}catch(error){console.error('Legacy photo retention failed',error.message);result.legacyPhotoRetention={failed:true};}
   // Preserve existing approval and revision records but stop generating routine preview alerts.
   try{const r=await env.DB.prepare("UPDATE v2_notifications SET resolved_at=?,read_at=COALESCE(read_at,?) WHERE event_code='V3_APPROVAL_REMINDER' AND resolved_at IS NULL").bind(stamp,stamp).run();result.v3ApprovalReminders={created:0,resolved:r.meta?.changes||0};}catch(error){result.v3ApprovalReminders={failed:true};}
   try{result.v3DeliveryDeadlines=await runV3DeliveryDeadlineReminders(env);}catch(error){console.error('V3 delivery deadlines failed',error.message);result.v3DeliveryDeadlines={failed:true};}

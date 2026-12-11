@@ -142,12 +142,12 @@ export function renderStoreSettings(
             value="${(Number(s.growth?.monthlyRevenueGoalCents ?? 200000) / 100).toFixed(2)}">
         </div>
         <div class="field">
-          <label for="retentionDays">Guardar fotos após a festa</label>
+          <label for="retentionDays">Prazo de revisão manual de fotos</label>
           <select id="retentionDays" class="select">
-            ${[[0,'Sem prazo automático'],[30,'30 dias'],[90,'90 dias'],[180,'180 dias'],[365,'1 ano']]
+            ${[[0,'Sem revisão manual'],[30,'30 dias'],[90,'90 dias'],[180,'180 dias'],[365,'1 ano']]
               .map(([days,label]) => `<option value="${days}" ${Number(s.growth?.uploadRetentionDays || 0) === days ? 'selected' : ''}>${label}</option>`).join('')}
           </select>
-          <small>Esta configuração só gera avisos de revisão. Não exclui nenhuma foto automaticamente.</small>
+          <small>Este prazo só controla a lista de revisão manual, não o prazo de exclusão automática.</small>
         </div>
         <div class="field full">
           <h3>Custo estimado de produção por convite</h3>
@@ -167,7 +167,7 @@ export function renderStoreSettings(
       </div>
 
       <div class="notice info" style="margin-top:14px">
-        Os arquivos continuam privados. A limpeza automática está desativada; os prazos acima servem para identificar pedidos antigos.
+        As imagens originais dos pedidos antigos são excluídas automaticamente 30 dias após a finalização. O histórico do pedido é preservado.
       </div>
       <button class="btn btn-ghost" id="viewRetention" type="button">Ver fotos antigas e fazer backup</button>
       <div id="retentionResults" class="list" style="margin-top:12px"></div>
@@ -190,7 +190,7 @@ export function renderStoreSettings(
       const data = await api('/api/admin/v2/storage/retention');
       const policy = data.retention;
       if (!policy.enabled) {
-        place.textContent = 'Primeiro escolha um prazo e salve as configurações. Sem prazo, nenhuma foto será indicada para exclusão.';
+        place.textContent = 'Sem prazo de revisão manual. A exclusão automática de imagens após 30 dias continua ativa.';
         return;
       }
       place.innerHTML = '<p class="muted">' + esc(policy.message) + '</p>' +

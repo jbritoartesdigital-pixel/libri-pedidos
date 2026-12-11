@@ -36,6 +36,41 @@ export async function handleStoreFunnel(request,env,url){
   if(body.action==='identify'&&Object.keys(body).every(k=>['id','action','name','consent'].includes(k))&&body.consent==='named-v1'&&typeof body.name==='string'&&body.name.trim().length>0&&body.name.trim().length<=60&&!/[\u0000-\u001f\u007f]/.test(body.name)){
     const stamp=new Date().toISOString();await env.DB.prepare(`INSERT INTO v3_store_journey_names(journey_id,preferred_name,consent_version,consented_at) SELECT id,?,'named-v1',? FROM v3_store_journeys WHERE id=? AND had_order=0 ON CONFLICT(journey_id) DO UPDATE SET preferred_name=excluded.preferred_name,consent_version=excluded.consent_version,consented_at=excluded.consented_at`).bind(body.name.trim(),stamp,body.id).run();return new Response(null,{status:204,headers:{'cache-control':'no-store'}});
   }
+  const reply=()=>new Response(null,{status:204,headers:{'cache-control':'no-store'}});
+  if(body.action==='forget_attribution'&&Object.keys(body).every(k=>['id','action'].includes(k))){
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM v3_store_journey_attribution WHERE journey_id=?').bind(body.id),
+      env.DB.prepare('DELETE FROM v3_store_journey_products WHERE journey_id=?').bind(body.id)
+    ]);return reply();
+  }
+  if(body.action==='attribution'&&Object.keys(body).every(k=>['id','action','source','medium','consent'].includes(k))&&body.consent==='analytics-v2'){
+    if(!['instagram','facebook','meta','whatsapp','google','tiktok','pinterest','libri','email','other','unknown'].includes(body.source)||
+      !['paid','organic','referral','email','unknown'].includes(body.medium))return new Response(null,{status:422});
+    const cf=request.cf||{},country=/^[A-Z]{2}$/.test(String(cf.country||''))?cf.country:'';
+    const geo=v=>String(v||'').normalize('NFC').replace(/[^\p{L}\p{M} .'-]/gu,'').trim().slice(0,80);
+    const ua=String(request.headers.get('user-agent')||'').slice(0,300);
+    const device=/iPad|Tablet|Android(?!.*Mobile)/i.test(ua)?'tablet':/Mobile|iPhone/i.test(ua)?'mobile':/Windows|Macintosh|Linux|X11/i.test(ua)?'desktop':'unknown';
+    await env.DB.prepare(`INSERT OR IGNORE INTO v3_store_journey_attribution
+      (journey_id,source,medium,country,region,city,device,recorded_at)
+      SELECT id,?,?,?,?,?,?,? FROM v3_store_journeys WHERE id=? AND had_order=0`)
+      .bind(body.source,body.medium,country,geo(cf.region),geo(cf.city),device,new Date().toISOString(),body.id).run();
+    if(!await env.DB.prepare('SELECT 1 AS recorded FROM v3_store_journey_attribution WHERE journey_id=?').bind(body.id).first())return new Response(null,{status:409});
+    return reply();
+  }
+  if(body.action==='product'&&Object.keys(body).every(k=>['id','action','product','kind','consent'].includes(k))&&body.consent==='analytics-v2'){
+    if(typeof body.product!=='string'||!/^[a-z0-9_]{1,64}$/.test(body.product)||!['view','select'].includes(body.kind))return new Response(null,{status:422});
+    // Only real catalog product codes; never accept free-form visitor data.
+    const product=await env.DB.prepare('SELECT code FROM v2_products WHERE code=?').bind(body.product).first();
+    if(!product)return new Response(null,{status:422});
+    await env.DB.prepare(`INSERT INTO v3_store_journey_products(journey_id,product_code,viewed,selected)
+      SELECT j.id,?,?,? FROM v3_store_journeys j JOIN v3_store_journey_attribution a ON a.journey_id=j.id
+      WHERE j.id=? AND j.had_order=0
+      ON CONFLICT(journey_id,product_code) DO UPDATE SET
+      viewed=MAX(viewed,excluded.viewed),selected=MAX(selected,excluded.selected)`)
+      .bind(body.product,body.kind==='view'?1:0,body.kind==='select'?1:0,body.id).run();
+    if(!await env.DB.prepare('SELECT 1 AS recorded FROM v3_store_journey_products WHERE journey_id=? AND product_code=?').bind(body.id,body.product).first())return new Response(null,{status:409});
+    return reply();
+  }
   if(Object.keys(body).some(k=>!['id','stage'].includes(k))||!FUNNEL_STAGES.includes(body.stage))return new Response(null,{status:422});
   await recordStoreStage(env.DB,body.id,body.stage);return new Response(null,{status:204,headers:{'cache-control':'no-store'}});
  }catch{return new Response(null,{status:400});}

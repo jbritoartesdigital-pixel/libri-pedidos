@@ -579,10 +579,12 @@ const app = {
         url.pathname,
       )
     ) {
-      return redirectTo(
-        request,
-        '/pedido',
-      );
+      // Preserve only public marketing tags; all other legacy parameters stay excluded.
+      const target=new URL('/pedido',url.origin);
+      for(const key of ['utm_source','utm_medium','utm_campaign','utm_content','utm_term','gclid','fbclid']){
+        const value=url.searchParams.get(key);if(value&&value.length<=180)target.searchParams.set(key,value);
+      }
+      return Response.redirect(target.toString(),308);
     }
 
     if (

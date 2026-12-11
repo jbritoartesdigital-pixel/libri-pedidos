@@ -54,6 +54,7 @@ export async function handleStoreFunnel(request,env,url){
       (journey_id,source,medium,country,region,city,device,recorded_at)
       SELECT id,?,?,?,?,?,?,? FROM v3_store_journeys WHERE id=? AND had_order=0`)
       .bind(body.source,body.medium,country,geo(cf.region),geo(cf.city),device,new Date().toISOString(),body.id).run();
+    if(!await env.DB.prepare('SELECT 1 AS recorded FROM v3_store_journey_attribution WHERE journey_id=?').bind(body.id).first())return new Response(null,{status:409});
     return reply();
   }
   if(body.action==='product'&&Object.keys(body).every(k=>['id','action','product','kind','consent'].includes(k))&&body.consent==='analytics-v2'){
@@ -67,6 +68,7 @@ export async function handleStoreFunnel(request,env,url){
       ON CONFLICT(journey_id,product_code) DO UPDATE SET
       viewed=MAX(viewed,excluded.viewed),selected=MAX(selected,excluded.selected)`)
       .bind(body.product,body.kind==='view'?1:0,body.kind==='select'?1:0,body.id).run();
+    if(!await env.DB.prepare('SELECT 1 AS recorded FROM v3_store_journey_products WHERE journey_id=? AND product_code=?').bind(body.id,body.product).first())return new Response(null,{status:409});
     return reply();
   }
   if(Object.keys(body).some(k=>!['id','stage'].includes(k))||!FUNNEL_STAGES.includes(body.stage))return new Response(null,{status:422});

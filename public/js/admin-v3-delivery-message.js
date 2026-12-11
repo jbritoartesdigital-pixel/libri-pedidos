@@ -13,7 +13,7 @@ export function buildDeliveryMessage(brief){
  const portalDelivery=deliveries.some(x=>x.invite||x.download||x.d.externalChannel!=='whatsapp');
  const needsArea=portalDelivery||!all;
  if(needsArea&&area){
-  lines.push('','*Acesse a área do seu pedido:*',area);
+  lines.push('','*Acesse a área do seu pedido:*',area+(all?'?entrega=2':''));
   if(deliveries.some(x=>x.invite)){
    lines.push('','📲 *Como compartilhar seu convite interativo:*','Toque em “Abrir meu convite interativo” para visualizar ou em “Copiar link”. Cole o link na conversa do WhatsApp, aguarde a prévia do convite carregar e só então envie aos convidados. Compartilhe apenas o link do convite, nunca o link da área do pedido.','O convite interativo fica no ar até um dia após a festa.');
   }

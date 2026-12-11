@@ -2,13 +2,13 @@ import test from 'node:test';import assert from 'node:assert/strict';import {bui
 test('delivery message includes actual links and instructions without premature delivery',()=>{
  const token='ord_'+'a'.repeat(36),area='https://pedidos.libriconvites.com.br/meu-pedido/'+token;
  const brief={customer:{name:'Ana Maria'},event:{honoreeName:'Clara'},services:[{family:'convite',productName:'Convite digital',delivery:{delivered:true,interactiveUrl:'https://example.com/convite'},whatsappActions:[{kind:'delivery',url:'https://wa.me/5561999999999?text='+encodeURIComponent(area)}]},{family:'retrospectiva',productName:'Retrospectiva',delivery:{delivered:false,externalUrl:'https://example.com/privado'}}]};
- const m=buildDeliveryMessage(brief);assert.match(m,/Oi, Ana/);assert.match(m,/parte do seu pedido/);assert.ok(m.includes(area));assert.ok(!m.includes('https://example.com/convite'));assert.doesNotMatch(m,/privado|Retrospectiva|pedido está prontinho/);
+ const m=buildDeliveryMessage(brief);assert.match(m,/Oi, Ana/);assert.match(m,/parte do seu pedido/);assert.ok(m.includes(area));assert.doesNotMatch(m,/\?entrega=2/);assert.ok(!m.includes('https://example.com/convite'));assert.doesNotMatch(m,/privado|Retrospectiva|pedido está prontinho/);
 });
 test('mensagem final de convite inclui instruções, feedback e somente cupom elegível',()=>{
  const area='https://pedidos.libriconvites.com.br/meu-pedido/ord_'+'b'.repeat(36);
  const brief={customer:{name:'Cliente Teste'},event:{honoreeName:'Festa teste'},services:[{family:'convite',productName:'Convite digital',delivery:{delivered:true,downloadAvailable:true,downloadUntil:'2027-03-10T00:00:00.000Z',files:[{available:true}]},whatsappActions:[{kind:'delivery',url:'https://wa.me/5561999999999?text='+encodeURIComponent(area)}]}],deliveryReferral:{code:'ANA527',discountType:'percent',discountValue:5}};
  const message=buildDeliveryMessage(brief);
- assert.match(message,/Seu convite está prontinho!/);assert.match(message,/WhatsApp em HD/);assert.match(message,/sem encaminhar/);assert.match(message,/10\/03\/2027/);assert.match(message,/ANA527/);assert.match(message,/5% de desconto/);assert.match(message,/instagram\.com\/p\/DdLyjkMOS17/);assert.match(message,/Obrigada por permitir/);assert.equal((message.match(/Obrigada/g)||[]).length,1);assert.ok(message.includes(area));
+ assert.match(message,/Seu convite está prontinho!/);assert.match(message,/WhatsApp em HD/);assert.match(message,/sem encaminhar/);assert.match(message,/10\/03\/2027/);assert.match(message,/ANA527/);assert.match(message,/5% de desconto/);assert.match(message,/instagram\.com\/p\/DdLyjkMOS17/);assert.match(message,/Obrigada por permitir/);assert.equal((message.match(/Obrigada/g)||[]).length,1);assert.ok(message.includes(area+'?entrega=2'));
  assert.doesNotMatch(buildDeliveryMessage({...brief,deliveryReferral:null}),/ANA527|Indique a Libri/);
  assert.equal(buildDeliveryMessage({...brief,cancellation:{}}),'');
  const partial=buildDeliveryMessage({...brief,services:[...brief.services,{family:'retrospectiva',delivery:{delivered:false}}]});assert.doesNotMatch(partial,/instagram\.com|ANA527/);

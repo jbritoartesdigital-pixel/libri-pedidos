@@ -246,10 +246,15 @@ async function smoke(galleryOnly=false){
     assert.equal(await page.locator('.shop-product .shop-card-differential').count(),4);
     assert.match(await page.locator('.shop-product [data-value="cinematic"]').innerText(),/Cinematográfico/);
     assert.equal(await page.locator('.shop-product [data-value="cinematic_video"], .shop-product [data-value="cinematic_interactive"]').count(),0);
-    assert.equal(await page.locator('.shop-product [data-value="cinematic"] [data-approved-cover]').getAttribute('data-approved-cover'),'/images/libri-cinematografico.webp');
+    for(const [code,filename] of Object.entries({cinematic:'cinematografico',interactive_essential:'essencial',interactive_gif:'em-movimento',interactive_animated:'envelope-animado'})){
+      const cover=page.locator('.shop-product [data-value="'+code+'"] [data-approved-cover]');
+      assert.equal(await cover.getAttribute('data-approved-cover'),'/images/libri-capas-20261211/'+filename+'.avif');
+      await cover.locator('img').waitFor();
+      assert.equal(await cover.locator('img').evaluate(img=>img.complete&&img.naturalWidth===300),true);
+    }
     assert.match(await page.locator('.shop-product [data-value="interactive_gif"]').innerText(),/Personagem não fala/);
     assert.match(await page.locator('.shop-product [data-value="interactive_animated"]').innerText(),/Abertura de envelope/);
-    assert.match(await page.locator('.shop-product [data-value="interactive_essential"]').innerText(),/A opção mais simples/);
+    assert.match(await page.locator('.shop-product [data-value="interactive_essential"]').innerText(),/Arte estática com botões/);
     assert.equal(await page.locator('.shop-product [data-value="premium"]').count(),0);
     assert.deepEqual((await page.locator('.shop-product [data-action="shop-detail"]').evaluateAll(els=>els.map(el=>el.dataset.value))).slice(0,1),['cinematic']);
     await click(page,'shop-detail','cinematic');
@@ -258,6 +263,13 @@ async function smoke(galleryOnly=false){
     assert.equal(await page.locator('.shop-cinema-demo').count(),2);
     assert.match(await page.locator('.shop-cinema-format .shop-price').first().innerText(),/A partir de\s+R\$/);
     assert.match(await page.locator('.shop-cinema-formats').innerText(),/site da festa/);
+    assert.match(await page.locator('.shop-cinema-formats').innerText(),/Cinematográfico Interativo \(com botões\)/);
+    for(const [code,filename] of Object.entries({cinematic_video:'cinematografico-video',cinematic_interactive:'cinematografico-interativo'})){
+      const cover=page.locator('.shop-cinema-format [data-shop-format="'+code+'"]');
+      assert.equal(await cover.getAttribute('data-approved-cover'),'/images/libri-capas-20261211/'+filename+'.avif');
+      await cover.locator('img').waitFor();
+      assert.equal(await cover.locator('img').evaluate(img=>img.complete&&img.naturalWidth===300),true);
+    }
     await click(page,'shop-cinematic-format','cinematic_video');
     await page.locator('.shop-inline-scenes').waitFor();
     assert.equal(await page.locator('.shop-format-switch button').count(),2);

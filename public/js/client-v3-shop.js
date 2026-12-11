@@ -13,7 +13,10 @@ const approvedFormats={infantil:['cinematic_interactive','cinematic_video','inte
 export function approvedCover(event,product,family,real=true){
  if(!real)return ''; // Always retain the three original collection covers.
  const base='/images/store-covers/';
- if(family==='invitation'&&product==='cinematic')return '/images/libri-cinematografico.webp';
+ if(family==='invitation'){
+  const newCovers={cinematic:'cinematografico',cinematic_video:'cinematografico-video',cinematic_interactive:'cinematografico-interativo',interactive_essential:'essencial',interactive_gif:'em-movimento',interactive_animated:'envelope-animado'};
+  if(newCovers[product]&&(product==='cinematic'||event==='birthday'))return '/images/libri-capas-20261211/'+newCovers[product]+'.avif';
+ }
  if(family==='identity'){const code=real?String(product).replace(/^atelie_/,''):'colecao';return ['essencia','encanto','universo','colecao'].includes(code)?base+'atelie/'+code+'.webp':'';}
  if(family==='retrospective'){const suffix=String(product).match(/(?:^|_)(050|070|100|150|200|250)(?:_|$)/)?.[1];const code=real?approvedRetro[suffix]:'colecao';return code?base+'retrospectivas/'+code+'.webp':'';}
  const folder=event==='birthday'?'infantil':event==='15_years'?'15-anos':event==='wedding'?'casamento':'outras-celebracoes';

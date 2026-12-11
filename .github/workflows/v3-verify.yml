@@ -92,6 +92,7 @@ jobs:
             public/images/store-covers
             public/images/store-gallery
             public/images/libri-store-share-v3.png
+            public/images/libri-store-whatsapp-20261210.jpg
             .store-assets.sha256
           key: libri-store-assets-v1-${{ runner.os }}-ubuntu24-${{ hashFiles('assets/store-covers/**', 'assets/store-gallery/**', 'scripts/prepare-store-covers.py', 'scripts/prepare-store-gallery.py', 'public/js/client-v3-shop-muse.js') }}
       - name: Preparar as 42 capas aprovadas da loja
@@ -118,7 +119,9 @@ jobs:
         run: |
           test -s public/images/store-gallery/manifest.json
           test -s public/images/libri-store-share-v3.png
-          { find public/images/store-covers public/images/store-gallery -type f -print0; printf '%s\0' public/images/libri-store-share-v3.png; } | sort -z | xargs -0 sha256sum > /tmp/libri-store-assets.sha256
+          test -s public/images/libri-store-whatsapp-20261210.jpg
+ public/images/libri-store-whatsapp-20261210.jpg
+          { find public/images/store-covers public/images/store-gallery -type f -print0; printf '%s\0' public/images/libri-store-share-v3.png public/images/libri-store-whatsapp-20261210.jpg; } | sort -z | xargs -0 sha256sum > /tmp/libri-store-assets.sha256
           if [ "$STORE_CACHE_HIT" = true ]; then
             diff -q .store-assets.sha256 /tmp/libri-store-assets.sha256
           else

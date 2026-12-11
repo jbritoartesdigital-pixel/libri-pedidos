@@ -65,3 +65,13 @@ render_image(share, "-resize", "1200x630^", "-gravity", "North",
              "-extent", "1200x630", "-strip", "PNG24:" + str(preview))
 assert png_dimensions(preview) == (1200, 630), "Invalid Open Graph size"
 print("4 capas de casamento atualizadas; nova prévia WhatsApp 1200 x 630 gerada")
+
+# Same approved artwork, smaller and with a new URL for link-preview crawlers.
+whatsapp = root / "public/images/libri-store-whatsapp-20261210.jpg"
+for quality in (88, 82, 76, 70, 64, 58, 52, 46):
+    render_image(preview, "-background", "white", "-alpha", "remove", "-alpha", "off",
+                 "-strip", "-sampling-factor", "4:4:4", "-quality", str(quality), whatsapp)
+    if whatsapp.stat().st_size <= 300 * 1024:
+        break
+assert 0 < whatsapp.stat().st_size <= 300 * 1024, "Preview exceeds 300 KiB"
+assert whatsapp.read_bytes()[:3] == b"\xff\xd8\xff", "Invalid JPEG preview"

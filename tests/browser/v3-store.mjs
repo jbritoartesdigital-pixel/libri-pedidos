@@ -121,7 +121,7 @@ const server=createServer(async(req,res)=>{
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const origin='http://127.0.0.1:'+server.address().port;
 const browser=await chromium.launch({headless:true});
-const errors=[];await mkdir('artifacts/v3-browser',{recursive:true});await copyFile('public/images/libri-store-share-v3.png','artifacts/v3-browser/libri-store-share-v3.png');
+const errors=[];await mkdir('artifacts/v3-browser',{recursive:true});await copyFile('public/images/libri-store-whatsapp-20261210.jpg','artifacts/v3-browser/libri-store-whatsapp-20261210.jpg');
 async function pageFor(width,height,preferredName='',consent='deny'){
  const context=await browser.newContext({viewport:{width,height},reducedMotion:'reduce'});
  // No outgoing requests to production or payment providers.
@@ -380,8 +380,8 @@ try{
  assert.equal(await cp.locator('.shop-family-card .shop-price').count(),3);
  assert.equal(await cp.locator('.shop-proof-number').innerText(),'+90');assert.match(await cp.locator('.shop-proof').innerText(),/desde junho de 2026/);assert.equal(await cp.locator('.shop-proof-example').count(),0);
  if(width===1280){assert.ok(await cp.locator('.v3-main').evaluate(el=>el.getBoundingClientRect().width>=1100));assert.equal(await cp.locator('.shop-family-grid').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),3);}
- assert.equal(await cp.locator('meta[property="og:image"]').getAttribute('content'),'https://pedidos.libriconvites.com.br/images/libri-store-share-v3.png');assert.equal(await cp.locator('meta[property="og:image:width"]').getAttribute('content'),'1200');assert.equal(await cp.locator('meta[property="og:image:height"]').getAttribute('content'),'630');
- if(width===390){const size=await cp.evaluate(async()=>{const img=new Image();img.src='/images/libri-store-share-v3.png';await img.decode();return [img.naturalWidth,img.naturalHeight]});assert.deepEqual(size,[1200,630]);}
+ assert.equal(await cp.locator('meta[property="og:image"]').getAttribute('content'),'https://pedidos.libriconvites.com.br/images/libri-store-whatsapp-20261210.jpg');assert.equal(await cp.locator('meta[property="og:image:secure_url"]').getAttribute('content'),'https://pedidos.libriconvites.com.br/images/libri-store-whatsapp-20261210.jpg');assert.equal(await cp.locator('meta[property="og:image:type"]').getAttribute('content'),'image/jpeg');assert.equal(await cp.locator('meta[property="og:image:width"]').getAttribute('content'),'1200');assert.equal(await cp.locator('meta[property="og:image:height"]').getAttribute('content'),'630');
+ if(width===390){const size=await cp.evaluate(async()=>{const img=new Image();img.src='/images/libri-store-whatsapp-20261210.jpg';await img.decode();return [img.naturalWidth,img.naturalHeight]});assert.deepEqual(size,[1200,630]);}
  assert.equal(await cp.locator('#shop-event-date').count(),1);assert.equal(await cp.locator('.shop-agenda-disclosure').count(),1);
  await cp.screenshot({path:'artifacts/v3-browser/vitrine-home-'+width+'.png',fullPage:true});
  await click(cp,'shop-family','invitation');await cp.locator('[data-shop-view="events"]').waitFor();assert.equal(await cp.locator('.shop-nav-back').count(),1);assert.equal(await cp.locator('.shop-event-card').count(),4);assert.ok(await cp.locator('.shop-event-grid').evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight));await click(cp,'shop-event','birthday');await cp.locator('[data-shop-view="catalog"]').waitFor();assert.equal(await cp.locator('.shop-product').count(),5);const order=await cp.locator('.shop-product [data-action="shop-detail"]').evaluateAll(els=>els.map(el=>el.dataset.value));assert.deepEqual(order.slice(0,2),['cinematic_interactive','cinematic_video']);await click(cp,'shop-browse');await cp.locator('[data-shop-view="browse"]').waitFor();assert.equal(await cp.locator('.shop-product').count(),8);assert.equal(await cp.locator('.shop-product [data-value="premium"]').count(),1);

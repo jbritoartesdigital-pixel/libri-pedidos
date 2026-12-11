@@ -8,6 +8,17 @@ const labels={shared:'Dados da comemoração',convite:'Convite digital',identida
 const productionLabels={pending:'Aguardando briefing',ready:'Pronto para produção',in_production:'Em produção',waiting_customer:'Aguardando sua resposta',adjustments:'Em ajustes',approved:'Aprovado',delivered:'Entregue',cancelled:'Cancelado'};
 function safeWhatsApp(value){try{const u=new URL(value);return u.protocol==='https:'&&u.hostname==='wa.me'?u.href:null;}catch{return null;}}
 function safePayment(value){try{const u=new URL(value);return u.protocol==='https:'&&/(^|\.)mercadopago\.com(\.br)?$/.test(u.hostname)?u.href:null;}catch{return null;}}
+export function renderV3InviteActions(delivery){
+ const url=delivery?.interactiveUrl;
+ if(!delivery?.delivered||!url)return '';
+ return '<div class="v3-invite-actions"><a class="btn primary" data-invite-public-link href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">Abrir meu convite interativo</a><button type="button" class="btn secondary" data-copy-invite aria-live="polite">Copiar link</button></div>';
+}
+export async function copyV3InviteLink(button,clipboard=globalThis.navigator?.clipboard,manual=globalThis.prompt){
+ const url=button.closest('.v3-invite-actions')?.querySelector('[data-invite-public-link]')?.getAttribute('href');
+ if(!url)return false;
+ try{await clipboard.writeText(url);button.textContent='Link copiado!';return true;}
+ catch{button.textContent='Copiar link';if(typeof manual==='function')manual('Copie o link do convite para compartilhar:',url);return false;}
+}
 export function renderReferralCard(area){
  const r=area.referral;if(!r||area.locked||area.cancellation||!/^(?:IND-[A-Z0-9]+|[A-Z]{1,8}[0-9]{3})$/.test(r.code||''))return '';
  const benefit=r.discountType==='percent'?r.discountValue+'%':money(r.discountValue);
@@ -190,7 +201,7 @@ export async function startV3CustomerArea(root,{token,initial,api,upload=uploadV
     const d=s.delivery;if(!d?.delivered)return '';
     const base='/api/v2/customer-area/'+encodeURIComponent(token)+'/v3/delivery/'+esc(s.family)+'/files/';
     return '<div class="v3-delivery-links" style="display:grid;gap:10px;margin-top:12px">'+
-    (d.interactiveUrl?'<a class="btn primary" href="'+esc(d.interactiveUrl)+'" target="_blank" rel="noopener noreferrer">Abrir meu convite interativo</a>':'')+
+    renderV3InviteActions(d)+
     (d.externalUrl?'<a class="btn '+(d.interactiveUrl?'secondary':'primary')+'" href="'+esc(d.externalDownloadUrl||d.externalUrl)+'" target="_blank" rel="noopener noreferrer">'+(d.videoRequired?'Baixar meu vídeo':'Baixar pelo Google Drive')+'</a>'+(d.externalDownloadUrl?'<details class="private-download-help"><summary>Precisa de ajuda para baixar?</summary><p>Se o Google solicitar confirmação, toque em Fazer download. Se abrir a reprodução, use a seta de download ou o menu de três pontos.</p><a href="'+esc(d.externalUrl)+'" target="_blank" rel="noopener noreferrer">Abrir arquivo no Drive</a></details>':''):'')+
     (d.files||[]).filter(f=>f.available).map(f=>'<a class="btn secondary" href="'+esc(base+f.id)+'">Baixar '+esc(f.filename)+'</a>').join('')+
     (d.externalChannel==='whatsapp'?'<p>Seu arquivo foi enviado pelo WhatsApp.</p>':'')+'</div>';
@@ -472,6 +483,7 @@ export async function startV3CustomerArea(root,{token,initial,api,upload=uploadV
   });
   root.addEventListener('submit',e=>{if(e.target.id==='v3-module-form'){e.preventDefault();save();}});
   root.addEventListener('click',async e=>{
+    const copyInvite=e.target.closest('[data-copy-invite]');if(copyInvite){await copyV3InviteLink(copyInvite);return;}
     if(e.target.closest('[data-copy-referral]')){const b=e.target.closest('[data-copy-referral]');try{await navigator.clipboard.writeText(area.referral.code);b.textContent='Código copiado!';}catch{b.textContent='Selecione e copie o código acima';}return;}
     const tab=e.target.closest('[data-v3-tab]')?.dataset.v3Tab||e.target.closest('[data-v3-start]')?.dataset.v3Start;
     if(tab&&!busy&&!uploadStarting){

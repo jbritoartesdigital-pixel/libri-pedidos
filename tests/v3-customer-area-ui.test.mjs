@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {v3FieldHtml,renderV3Materials,startV3CustomerArea,renderV3Uploads,uploadV3WithProgress} from '../public/js/client-v2-area-v3.js';
+import {v3FieldHtml,renderV3Materials,startV3CustomerArea,renderV3Uploads,uploadV3WithProgress,renderV3InviteActions,copyV3InviteLink} from '../public/js/client-v2-area-v3.js';
 test('V3 field rendering escapes text and supports both invitation and Atelie choices',()=>{
   assert.match(v3FieldHtml({key:'mode',label:'<tema>',type:'choice',options:['sim','não']},'sim'),/&lt;tema&gt;/);
   assert.match(v3FieldHtml({key:'mode',label:'Tema',type:'choice',options:[{value:'yes',label:'Sim'}]},'yes'),/value="yes"[^>]*checked/);
@@ -67,4 +67,14 @@ test('V129 upload reports actual network progress and requires server confirmati
  xhr.upload.onprogress({lengthComputable:true,loaded:30,total:100});xhr.upload.onprogress({lengthComputable:true,loaded:100,total:100});
  assert.deepEqual(progress,[.3,1]);xhr.status=201;xhr.responseText=JSON.stringify({ok:true,result:{id:4}});xhr.onload();assert.equal((await result).result.id,4);
  const failed=uploadV3WithProgress('/upload',new FormData(),()=>{});xhr.onerror();await assert.rejects(failed,e=>e.uncertain===true);
+});
+
+test('interactive delivery has compact open and copy actions only after delivery',()=>{
+ const d={delivered:true,interactiveUrl:'https://libriconvites.com.br/festa/?a=1&b=2',externalUrl:'https://drive.google.com/file/d/test/view'};
+ const html=renderV3InviteActions(d);assert.match(html,/Abrir meu convite interativo/);assert.match(html,/data-copy-invite[^>]*>Copiar link/);assert.match(html,/a=1&amp;b=2/);assert.doesNotMatch(html,/drive\.google|meu-pedido/);assert.equal(renderV3InviteActions({...d,delivered:false}),'');assert.equal(renderV3InviteActions({...d,interactiveUrl:null}),'');
+});
+test('copy invite copies the exact public link and offers a manual fallback',async()=>{
+ const url='https://libriconvites.com.br/festa/?a=1&b=2';const button={textContent:'Copiar link',closest:()=>({querySelector:()=>({getAttribute:()=>url})})};let copied,manual;
+ assert.equal(await copyV3InviteLink(button,{writeText:async v=>{copied=v;}},()=>assert.fail('unexpected fallback')),true);assert.equal(copied,url);assert.equal(button.textContent,'Link copiado!');
+ assert.equal(await copyV3InviteLink(button,{writeText:async()=>{throw Error('clipboard blocked');}},(_,v)=>{manual=v;}),false);assert.equal(manual,url);assert.equal(button.textContent,'Copiar link');
 });

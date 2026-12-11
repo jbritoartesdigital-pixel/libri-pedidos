@@ -14,7 +14,7 @@ export function buildDeliveryMessage(brief){
  const needsArea=portalDelivery||!all;
  if(needsArea&&area){
   lines.push('','*Acesse a área do seu pedido:*',area);
-  if(deliveries.some(x=>x.invite))lines.push('Toque em “Abrir meu convite interativo” e compartilhe apenas o link do convite com seus convidados. A área do pedido é de uso exclusivo da cliente.');
+  if(deliveries.some(x=>x.invite))lines.push('Toque em “Abrir meu convite interativo” para visualizar ou em “Copiar link” para compartilhar apenas o link do convite com seus convidados. A área do pedido é de uso exclusivo da cliente.');
   if(deliveries.some(x=>x.download&&x.s.family==='convite'&&x.d.videoRequired))lines.push('Toque em “Baixar meu vídeo” para salvar o vídeo no celular.');
   if(deliveries.some(x=>x.download&&!(x.s.family==='convite'&&x.d.videoRequired)))lines.push('Baixe seus arquivos pelo portal.');
  }else if(needsArea){lines.push('','Acesse a área do seu pedido para conferir a entrega.');}

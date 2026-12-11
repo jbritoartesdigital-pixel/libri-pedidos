@@ -80,8 +80,8 @@ export async function deliverV3Service(env,token,family,input={}){
  if(s.production_status==='approved'&&approved?.status!=='approved')fail('A última prévia precisa estar aprovada.');
  const files=(await env.DB.prepare('SELECT r2_key FROM v3_service_final_files WHERE service_id=? AND purged_at IS NULL').bind(s.id).all()).results||[];
  const url=interactive(s)&&(!externalDone||input.interactiveUrl)?link(input.interactiveUrl):null;
- const external=externalDone?{channel:'whatsapp',url:null}:family==='retrospectiva'?externalV3RetroMedia({channel:input.externalChannel,url:input.externalUrl}):(input.externalUrl?externalV3RetroMedia({channel:'drive',url:input.externalUrl}):null);
- if(!externalDone&&cinematic(s)&&(!external?.url||!driveFileDownload(external.url)))fail('Informe o link do arquivo de vídeo no Google Drive (não uma pasta).',422);
+ const external=family==='convite'&&input.externalUrl?externalV3RetroMedia({channel:'drive',url:input.externalUrl}):externalDone?{channel:'whatsapp',url:null}:family==='retrospectiva'?externalV3RetroMedia({channel:input.externalChannel,url:input.externalUrl}):(input.externalUrl?externalV3RetroMedia({channel:'drive',url:input.externalUrl}):null);
+ if(cinematic(s)&&((!externalDone&&!external?.url)||(external?.url&&!driveFileDownload(external.url))))fail('Informe o link do arquivo de vídeo no Google Drive (não uma pasta).',422);
  if(!external&&!url&&!files.length)fail('Informe o link do Google Drive para entregar os arquivos finais.',422);
  if(!externalDone&&files.length&&!env.FILES)fail('Armazenamento indisponível.',503);
  for(const f of externalDone?[]:files){if(!await env.FILES.head(f.r2_key))fail('Um arquivo final está indisponível. Confira antes de entregar.');}
@@ -92,6 +92,33 @@ export async function deliverV3Service(env,token,family,input={}){
  env.DB.prepare("INSERT INTO v3_service_production_events(service_id,actor,action,note,preview_id) VALUES(?,'admin','delivered',?,?)").bind(s.id,externalDone?'Entrega final confirmada pela administração via WhatsApp, sem inventar respostas ou aprovação da prévia.':'',approved?.status==='approved'?approved.id:null)
  ]);
  return getV3Delivery(env.DB,{...s,production_status:'delivered',delivered_at:stamp,download_until:until(90),originals_until:until(30),interactive_url:url,external_delivery_channel:external?.channel||null,external_delivery_url:external?.url||null},{admin:true});
+ });
+}
+export async function editV3DeliveryLinks(env,token,family,input={}){
+ const initial=await access(env.DB,token,family);if(!initial)return null;
+ return withV2PaymentLock(env.DB,initial.ctx.order.id,async()=>{
+  const {s,ctx}=await access(env.DB,token,family);
+  if(s.production_status!=='delivered'||!s.delivered_at)fail('A entrega ainda não foi concluída.');
+  if(!ctx.finance?.fullyPaid)fail('Registre o saldo integral do pedido.');
+  if(!Number.isSafeInteger(input.version)||input.version!==s.production_version)fail('Atualize a ficha antes de continuar.');
+  if(input.confirmed!==true)fail('Confirme a alteração dos endereços.',422);
+  const hasVideo=Object.hasOwn(input,'externalUrl'),hasInvite=Object.hasOwn(input,'interactiveUrl');
+  if(!hasVideo&&!hasInvite)fail('Informe o que deseja atualizar.',422);
+  let video=s.external_delivery_url,channel=s.external_delivery_channel,invite=s.interactive_url;
+  if(hasVideo){
+   if(input.externalUrl){
+    if(!s.download_until||Date.now()>=Date.parse(s.download_until))fail('O prazo de download já terminou. Não é possível reativá-lo pela edição.');
+    video=externalV3RetroMedia({channel:'drive',url:input.externalUrl}).url;
+    if(cinematic(s)&&!driveFileDownload(video))fail('Informe o arquivo do vídeo no Google Drive (não uma pasta).',422);
+    channel='drive';
+   }else{video=null;if(channel==='drive')channel=null;}
+  }
+  if(hasInvite){if(!interactive(s))fail('Este modelo não possui convite interativo.',422);invite=input.interactiveUrl?link(input.interactiveUrl):null;}
+  await env.DB.batch([
+   env.DB.prepare("UPDATE v3_order_services SET interactive_url=?,external_delivery_channel=?,external_delivery_url=?,production_version=production_version+1,updated_at=datetime('now') WHERE id=?").bind(invite,channel,video,s.id),
+   env.DB.prepare("INSERT INTO v3_service_production_events(service_id,actor,action,note) VALUES(?,'admin','delivery_links_updated','Endereços de entrega atualizados, sem alterar a data ou os prazos.')").bind(s.id)
+  ]);
+  return getV3Delivery(env.DB,{...s,interactive_url:invite,external_delivery_channel:channel,external_delivery_url:video},{admin:true});
  });
 }
 export async function downloadV3FinalFile(env,token,family,id,{admin=false}={}){

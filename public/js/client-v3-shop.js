@@ -1,6 +1,6 @@
 import {formatFeatures} from './client-v3-shop-compare.js?v=1';
 import {groupShopIncludes} from './client-v3-shop-includes.js?v=1';
-import {shopFullDemo} from './client-v3-shop-demos.js?v=12';
+import {shopFullDemo,shopVideoOnly} from './client-v3-shop-demos.js?v=12';
 import {shopArtwork} from './client-v3-shop-art.js?v=5';
 export const SHOP_FAMILIES=[['invitation','Convites digitais','Histórias e convites para encantar seus convidados.'],['identity','Identidade Visual','Uma coleção exclusiva de artes para a sua festa.'],['retrospective','Retrospectivas','Transforme suas lembranças em um filme especial.']];
 export const shopEscape=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -13,6 +13,7 @@ const approvedFormats={infantil:['cinematic_interactive','cinematic_video','inte
 export function approvedCover(event,product,family,real=true){
  if(!real)return ''; // Always retain the three original collection covers.
  const base='/images/store-covers/';
+ if(family==='invitation'&&product==='cinematic')return base+'cinematografico.svg';
  if(family==='identity'){const code=real?String(product).replace(/^atelie_/,''):'colecao';return ['essencia','encanto','universo','colecao'].includes(code)?base+'atelie/'+code+'.webp':'';}
  if(family==='retrospective'){const suffix=String(product).match(/(?:^|_)(050|070|100|150|200|250)(?:_|$)/)?.[1];const code=real?approvedRetro[suffix]:'colecao';return code?base+'retrospectivas/'+code+'.webp':'';}
  const folder=event==='birthday'?'infantil':event==='15_years'?'15-anos':event==='wedding'?'casamento':'outras-celebracoes';
@@ -21,13 +22,13 @@ export function approvedCover(event,product,family,real=true){
 function cover(event,product,family,real=true){const approved=approvedCover(event,product,family,real),collection=!real?'/images/libri-colecao-'+({invitation:'convites',identity:'identidade',retrospective:'retrospectiva'}[family]||'convites')+'.webp':'';return '<div class="shop-cover'+(!real?' shop-collection-cover':'')+'" data-shop-kind="'+e(family)+'" data-shop-format="'+e(product)+'"'+(approved||collection?' data-approved-cover="'+e(approved||collection)+'"':'')+(real&&!approved?' data-shop-cover="'+e(product)+'" data-shop-event="'+e(event||'birthday')+'"':'')+'>'+shopArtwork(event||'birthday',product,family)+(real?'<span class="shop-art-label">Arte ilustrativa</span>':'')+'</div>';}
 // Commercial descriptions distinguish the experience, without changing contracted scope.
 const benefits={
- cinematic:['Um filme personalizado','Escolha entre receber o vídeo ou ter um site exclusivo da festa com o filme e botões clicáveis.'],
+ cinematic:['Personagens que falam','Uma história animada personalizada, em vídeo ou com botões interativos.'],
  premium:['Envelope exclusivo + monograma','Uma experiência sofisticada: envelope personalizado, monograma do casal e convite interativo de navegação contínua.'],
  book:['Um livro digital para folhear','Um livro personalizado, com páginas que os convidados folheiam para descobrir os detalhes da celebração.'],
  infinite:['Deslize para descobrir','Um convite em formato de site, com seções que se revelam ao deslizar a tela.'],
  interactive_essential:['A opção mais simples','Uma opção mais simples e delicada, com arte estática personalizada e botões interativos, como localização, confirmação e presentes. Ideal para quem busca praticidade e economia, sem animações.'],
- interactive_gif:['Arte em movimento contínuo','Uma arte personalizada com elementos em movimento contínuo e botões para acessar as informações da festa.'],
- interactive_animated:['Uma abertura que revela o convite','Uma abertura animada personalizada revela a arte do convite, com botões interativos.'],
+ interactive_gif:['Personagem não fala','Arte com movimentos que se repetem e botões clicáveis.'],
+ interactive_animated:['Abertura de envelope','O envelope se abre e revela o convite com botões clicáveis.'],
  cinematic_video:['Um filme personalizado','Uma história animada com personagens, cenas e falas conforme a proposta, entregue em vídeo para compartilhar pelo WhatsApp.'],
  cinematic_interactive:['História animada + botões','Uma história animada com personagens, cenas e falas conforme a proposta, seguida de um convite com recursos clicáveis.']
 };
@@ -62,8 +63,9 @@ export function shopCommercialCopy(event,item,family){
  }
  return {highlight,description,summary:''};
 }
+const cinemaDemoLink=(event,format)=>{const demo=format==='cinematic_video'?shopVideoOnly:shopFullDemo(event,format)||shopFullDemo('birthday',format);return demo?'<a class="shop-link shop-cinema-demo" href="'+e(demo.url)+'" target="_blank" rel="noopener noreferrer">'+(format==='cinematic_video'?'Ver exemplo em vídeo':'Ver exemplo interativo')+' <span aria-hidden="true">↗</span></a>':'';};
 const fullDemoLink=(event,format)=>{const demo=shopFullDemo(event,format);return demo?'<a class="shop-link shop-full-demo" href="'+e(demo.url)+'" target="_blank" rel="noopener noreferrer" aria-label="Ver demonstração completa: '+e(demo.title)+'">Abrir modelo demonstrativo <span aria-hidden="true">↗</span></a>':'';};
-const cardPrice=price=>{const value=String(price??'');return value.startsWith('A partir de ')?'<strong class="shop-price"><span class="shop-price-prefix">A partir de</span><span class="shop-price-value">'+e(value.slice(12))+'</span></strong>':'<strong class="shop-price"><span class="shop-price-value">'+e(value)+'</span></strong>';};
+const cardPrice=price=>{const value=String(price??'');return value.startsWith('A partir de ')?'<strong class="shop-price"><span class="shop-price-prefix">A partir de</span> <span class="shop-price-value">'+e(value.slice(12))+'</span></strong>':'<strong class="shop-price"><span class="shop-price-value">'+e(value)+'</span></strong>';};
 const copyMarkup=(copy)=> (copy.highlight?'<strong class="shop-card-differential">'+e(copy.highlight)+'</strong>':'')+(copy.description?'<p class="shop-benefit">'+e(copy.description)+'</p>':'')+(copy.summary?'<p class="shop-card-scope">'+e(copy.summary)+'</p>':'');
 const card=(event,item,family,action='shop-detail',copyEvent=event)=>'<article class="shop-product shop-catalog-card"><button type="button" class="shop-image-button" data-action="'+action+'" data-value="'+e(item.code)+'" aria-label="Conhecer '+e(item.name)+'">'+cover(event,item.coverCode||item.code,family)+'<div class="shop-product-copy"><h2>'+e(item.name)+'</h2>'+cardPrice(item.price)+copyMarkup(shopCommercialCopy(copyEvent,item,family))+'<span class="shop-product-link">'+(family==='invitation'?'Conhecer modelo':'Conhecer pacote')+' <span aria-hidden="true">›</span></span></div></button></article>';
 const collectionCovers={invitation:['birthday','collection_invitation'],identity:['birthday','collection_identity'],retrospective:['birthday','collection_retrospective']};
@@ -292,7 +294,7 @@ export function shopBrowse(events,filter,items,portfolio=''){return shopHeading(
 export function shopCatalogue(family,event,items){return shopHeading(family==='invitation'?'Convites digitais':'Coleção Libri',family==='invitation'?(labels[event]||'Escolha seu modelo'):(SHOP_FAMILIES.find(x=>x[0]===family)?.[1]||'Escolha seu pacote'))+(family==='invitation'?'<div class="shop-occasion-actions">'+btn('shop-events','','Trocar celebração','shop-event-change')+btn('shop-browse','','Ver todos os formatos','shop-event-change')+'</div>':'')+'<div class="shop-catalog-meta"><span>'+items.length+' '+(items.length===1?'produto':'produtos')+'</span></div><div class="shop-product-grid">'+items.map(item=>card(event,item,family)).join('')+'</div>'+(family==='invitation'?shopCompare(items):'<p class="shop-catalog-delivery">Prazo mínimo de 15 dias após pagamento e dados e materiais completos, conforme o serviço.</p>')+(items.length?'':'<p>Nenhum produto disponível para esta celebração no momento.</p>');}
 export function shopCinematicChoice(event,items){
  const copy={cinematic_video:['Em vídeo','Você recebe um filme personalizado para enviar diretamente pelo WhatsApp. Seus convidados assistem ao vídeo, mas não conseguem clicar nas informações da festa.'],cinematic_interactive:['Interativo','Imagine um site exclusivo da sua festa, com seu vídeo cinematográfico e botões para abrir a localização, confirmar presença e consultar sugestões de presentes.']};
- return shopHeading(labels[event]||'Convites digitais','Cinematográfico','01. Escolha como deseja convidar')+'<p class="shop-cinema-intro">A mesma qualidade cinematográfica, duas formas de convidar.</p><div class="shop-cinema-formats">'+items.map(item=>{const [title,description]=copy[item.code];return '<article class="shop-cinema-format">'+cover(event,item.code,'invitation')+'<div><h2>'+e(title)+'</h2>'+cardPrice(item.price)+'<p>'+e(description)+'</p>'+btn('shop-cinematic-format',item.code,'Escolher '+e(title.toLowerCase()),'shop-primary')+fullDemoLink(event,item.code)+'</div></article>';}).join('')+'</div><p class="shop-cinema-intro">Na próxima etapa, você verá todos os pacotes de cenas e seus valores.</p>';
+ return shopHeading(labels[event]||'Convites digitais','Cinematográfico','01. Escolha como deseja convidar')+'<p class="shop-cinema-intro">A mesma qualidade cinematográfica, duas formas de convidar.</p><div class="shop-cinema-formats">'+items.map(item=>{const [title,description]=copy[item.code];return '<article class="shop-cinema-format">'+cover(event,item.code,'invitation')+'<div><h2>'+e(title)+'</h2>'+cardPrice(item.price)+'<p>'+e(description)+'</p>'+btn('shop-cinematic-format',item.code,'Escolher '+e(title.toLowerCase()),'shop-primary')+cinemaDemoLink(event,item.code)+'</div></article>';}).join('')+'</div><p class="shop-cinema-intro">Na próxima etapa, você verá todos os pacotes de cenas e seus valores.</p>';
 }
 export function shopCartCover(event,product,family){return cover(event,product,family);}
 export function shopDetail({family,event,item,includes,configuration,examples,price,available,needsScenes=false,showScenePrice=false,error,delivery=''}){

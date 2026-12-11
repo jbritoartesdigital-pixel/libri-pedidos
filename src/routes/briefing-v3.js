@@ -11,7 +11,7 @@ import {getV3RevisionEditor,previewV3Revision,createV3Revision,acceptV3Revision,
 import {changeV3AdminDeposit,recordV3AdminBalance,recordV3AdminPix,recoverV3AdminPix,cancelV3UnpaidOrder} from '../lib/v3-admin-payment-policy.js';
 import {previewV3SupplementCapacity,startV3SupplementPayment,verifyV3SupplementPayment} from '../lib/v3-supplement-payment.js';
 import {previewV3Supplement,createV3Supplement,decideV3Supplement} from '../lib/v3-service-supplements.js';
-import {stageV3FinalFile,removeV3FinalFile,deliverV3Service,downloadV3FinalFile} from '../lib/v3-service-delivery.js';
+import {stageV3FinalFile,removeV3FinalFile,deliverV3Service,editV3DeliveryLinks,downloadV3FinalFile} from '../lib/v3-service-delivery.js';
 import {changeV3Production,publishV3ServicePreview,publishV3ExternalPreview,streamV3ServicePreview} from '../lib/v3-service-production.js';
 import {uploadV3ServiceImage,getV3ServiceImage,deleteV3ServiceImage} from '../lib/v3-service-uploads.js';
 import {previewV3ServiceAgenda,scheduleV3Service,releaseV3ServiceCapacity,startV3ServiceFromBriefing} from '../lib/v3-service-agenda.js';
@@ -235,7 +235,7 @@ export async function handleAdminBriefingV3Api(request,env,url){
       return json({ok:true,result,briefing:await getV3AdminBriefing(env.DB,row.public_token)});
     }catch(e){return errorResponse(e);}
   }
-  const final=url.pathname.match(/^\/api\/admin\/v2\/orders\/(LIBRI-\d{1,12})\/v3\/delivery\/(convite|identidade_visual|retrospectiva)\/(publish|files)(?:\/(\d+))?$/);
+  const final=url.pathname.match(/^\/api\/admin\/v2\/orders\/(LIBRI-\d{1,12})\/v3\/delivery\/(convite|identidade_visual|retrospectiva)\/(publish|files|links)(?:\/(\d+))?$/);
   if(final){
     const [,code,family,action,id]=final;
     try{
@@ -244,6 +244,7 @@ export async function handleAdminBriefingV3Api(request,env,url){
       if(action==='files'&&id&&request.method==='GET')return await downloadV3FinalFile(env,row.public_token,family,Number(id),{admin:true});
       let result;
       if(action==='publish'&&!id&&request.method==='POST')result=await deliverV3Service(env,row.public_token,family,await boundedJson(request));
+      else if(action==='links'&&!id&&request.method==='POST')result=await editV3DeliveryLinks(env,row.public_token,family,await boundedJson(request));
       else if(action==='files'&&!id&&request.method==='POST')result=await stageV3FinalFile(request,env,row.public_token,family);
       else if(action==='files'&&id&&request.method==='DELETE')result=await removeV3FinalFile(env,row.public_token,family,Number(id),(await boundedJson(request)).version);
       else return fail('Método não permitido.',405);

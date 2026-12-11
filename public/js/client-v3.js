@@ -6,7 +6,7 @@ import {mountStorePrivacy} from './store-privacy.js';
 import {pendingV3CheckoutKey,mountV3PaymentRecovery} from './client-v3-payment-recovery.js?v=79';
 import { mountV3Checkout } from './client-v3-checkout.js?v=116';
 import {commercialEntryCode, commercialEventAllowed, storeEventAllowed} from './client-v3-commercial-entry.js?v=3';
-import {shopHome,shopEvents,shopCatalogue,shopDetail,shopHeading,shopCartCover,shopBrowse,mountShopTestimonials,shopPortfolio,mountShopPortfolio,approvedCover,shopCinematicChoice} from './client-v3-shop.js?v=43';
+import {shopHome,shopEvents,shopCatalogue,shopDetail,shopHeading,shopCartCover,shopBrowse,mountShopTestimonials,shopPortfolio,mountShopPortfolio,approvedCover,shopCinematicChoice} from './client-v3-shop.js?v=44';
 import {SHOP_UPSELL_COPY,rankShopUpsells,firstShopUpsell,shopUpsellPrice} from './client-v3-shop-upsell.js?v=1';
 import {INVITATION_INCLUDES} from './client-v3-shop-includes.js?v=1';
 import {sceneRecommendation,storefrontStage} from './client-v3-shop-compare.js?v=1';
@@ -811,7 +811,7 @@ const shopPriceOrder=(a,b)=>shopRank(b)-shopRank(a)||shopStartingCents(b)-shopSt
 function groupCinematics(items){
  const cinema=items.filter(x=>SCENE_PRODUCTS.has(x.code));if(!cinema.length)return items;
  const first=cinema[0],prices=cinema.flatMap(x=>getProduct(x.code)?.variants.map(v=>Number(v.priceCents))||[]);
- const group={...first,code:'cinematic',coverCode:first.code,name:'Cinematográfico',description:'Uma história de cinema personalizada. Escolha em vídeo ou interativo.',price:startingPrice(prices)};
+ const group={...first,code:'cinematic',coverCode:'cinematic',name:'Cinematográfico',description:'Uma história de cinema personalizada. Escolha em vídeo ou interativo.',price:startingPrice(prices)};
  return items.flatMap(x=>x===first?[group]:SCENE_PRODUCTS.has(x.code)?[]:[x]);
 }
 function shopCinematicOptions(){return shopItems().filter(x=>SCENE_PRODUCTS.has(x.code)).sort((a,b)=>a.code==='cinematic_video'?-1:b.code==='cinematic_video'?1:0);}

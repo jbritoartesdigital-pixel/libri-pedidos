@@ -121,6 +121,37 @@ export async function editV3DeliveryLinks(env,token,family,input={}){
   return getV3Delivery(env.DB,{...s,interactive_url:invite,external_delivery_channel:channel,external_delivery_url:video},{admin:true});
  });
 }
+// Only resolve metadata on the published Libri invitation itself. No cookies, redirects,
+// private order token, third-party thumbnail service or persistent image cache.
+export async function resolveV3InvitePreview(value,request=fetch){
+ try{
+  const page=new URL(value);
+  if(page.protocol!=='https:'||page.username||page.password||page.port||!((page.hostname==='libriconvites.com.br'||page.hostname.endsWith('.libriconvites.com.br'))&&page.hostname!=='pedidos.libriconvites.com.br'))return null;
+  const response=await request(page.href,{redirect:'error',headers:{accept:'text/html'},signal:AbortSignal.timeout(3500)});
+  if(!response.ok||!/^text\/html\b/i.test(response.headers.get('content-type')||'')||!response.body)return null;
+  const reader=response.body.getReader(),decoder=new TextDecoder();let html='',bytes=0;
+  try{
+   while(bytes<131072){
+    const part=await reader.read();if(part.done)break;
+    const chunk=part.value.subarray(0,131072-bytes);bytes+=chunk.byteLength;html+=decoder.decode(chunk,{stream:true});
+    if(/<\/head\s*>/i.test(html))break;
+   }
+  }finally{await reader.cancel().catch(()=>{});}
+  const head=html.split(/<\/head\s*>/i)[0].replace(/<!--[\s\S]*?-->|<script\b[\s\S]*?<\/script\s*>/gi,'');
+  for(const tag of head.matchAll(/<meta\b[^>]*>/gi)){
+   const attrs=Object.create(null);for(const a of tag[0].matchAll(/([a-z][\w:-]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'<>]+))/gi))attrs[a[1].toLowerCase()]=a[2]??a[3]??a[4];
+   if(!['og:image','og:image:secure_url','twitter:image'].includes((attrs.property||attrs.name||'').toLowerCase())||!attrs.content)continue;
+   const img=new URL(attrs.content.replace(/&amp;/g,'&'),page);
+   if(img.origin===page.origin&&!img.username&&!img.password&&!img.port&&!/\/(?:api|admin|meu-pedido)(?:\/|$)/i.test(img.pathname))return img.href;
+  }
+ }catch{}
+ return null;
+}
+export async function getV3InvitePreview(env,token){
+ const c=await access(env.DB,token,'convite');
+ if(!c||!c.ctx.finance?.fullyPaid||c.s.production_status!=='delivered'||!c.s.interactive_url)return null;
+ return resolveV3InvitePreview(c.s.interactive_url);
+}
 export async function downloadV3FinalFile(env,token,family,id,{admin=false}={}){
  const c=await access(env.DB,token,family);if(!c)return httpFail('Pedido não encontrado.',404);
  if(!admin&&!c.ctx.finance?.fullyPaid)return httpFail('Saldo do pedido em aberto.',403);

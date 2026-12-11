@@ -1,4 +1,4 @@
-import {approvedCover} from './client-v3-shop.js?v=42';
+import {approvedCover} from './client-v3-shop.js?v=47';
 import {buildV3ModuleSchema} from './briefing-schema-v3.v119.js?v=129';
 // V3 customer area is isolated from legacy single-product forms.
 const esc=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
@@ -11,7 +11,7 @@ function safePayment(value){try{const u=new URL(value);return u.protocol==='http
 export function renderReferralCard(area){
  const r=area.referral;if(!r||area.locked||area.cancellation||!/^(?:IND-[A-Z0-9]+|[A-Z]{1,8}[0-9]{3})$/.test(r.code||''))return '';
  const benefit=r.discountType==='percent'?r.discountValue+'%':money(r.discountValue);
- return '<section class="card v3-client-service"><h3>Indique a Libri 💕</h3><p>Compartilhe seu código com uma amiga. Ela recebe '+esc(benefit)+' de desconto nas condições do cupom.</p><p><strong style="letter-spacing:.06em;overflow-wrap:anywhere">'+esc(r.code)+'</strong></p>'+(r.validUntil?'<p>Válido até '+esc(new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo'}).format(new Date(r.validUntil)))+'.</p>':'')+'<button type="button" class="btn secondary" data-copy-referral>Copiar código</button></section>';
+ return '<section class="card v3-client-service private-referral"><h3>Indique a Libri 💕</h3><p>Suas amigas ganham '+esc(benefit)+' de desconto nas condições do cupom.</p><div class="private-referral-code"><strong>'+esc(r.code)+'</strong><button type="button" class="btn secondary" data-copy-referral>Copiar cupom</button></div>'+(r.validUntil?'<small>Válido até '+esc(new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo'}).format(new Date(r.validUntil)))+'.</small>':'')+'</section>';
 }
 export function renderMomentsUpgrades(area){
   if(area.locked||area.cancellation)return '';
@@ -191,7 +191,7 @@ export async function startV3CustomerArea(root,{token,initial,api,upload=uploadV
     const base='/api/v2/customer-area/'+encodeURIComponent(token)+'/v3/delivery/'+esc(s.family)+'/files/';
     return '<div class="v3-delivery-links" style="display:grid;gap:10px;margin-top:12px">'+
     (d.interactiveUrl?'<a class="btn primary" href="'+esc(d.interactiveUrl)+'" target="_blank" rel="noopener noreferrer">Abrir meu convite interativo</a>':'')+
-    (d.externalUrl?'<a class="btn '+(d.interactiveUrl?'secondary':'primary')+'" href="'+esc(d.externalDownloadUrl||d.externalUrl)+'" target="_blank" rel="noopener noreferrer">'+(d.videoRequired?'Baixar meu vídeo':'Baixar pelo Google Drive')+'</a>'+(d.externalDownloadUrl?'<a class="btn secondary" href="'+esc(d.externalUrl)+'" target="_blank" rel="noopener noreferrer">Não conseguiu baixar? Abrir no Drive</a><small class="field-help">Se o Google solicitar confirmação, escolha Fazer download. Se abrir a reprodução, use a opção Fazer download do próprio Drive (seta para baixo ou menu de três pontos).</small>':''):'')+
+    (d.externalUrl?'<a class="btn '+(d.interactiveUrl?'secondary':'primary')+'" href="'+esc(d.externalDownloadUrl||d.externalUrl)+'" target="_blank" rel="noopener noreferrer">'+(d.videoRequired?'Baixar meu vídeo':'Baixar pelo Google Drive')+'</a>'+(d.externalDownloadUrl?'<details class="private-download-help"><summary>Precisa de ajuda para baixar?</summary><p>Se o Google solicitar confirmação, toque em Fazer download. Se abrir a reprodução, use a seta de download ou o menu de três pontos.</p><a href="'+esc(d.externalUrl)+'" target="_blank" rel="noopener noreferrer">Abrir arquivo no Drive</a></details>':''):'')+
     (d.files||[]).filter(f=>f.available).map(f=>'<a class="btn secondary" href="'+esc(base+f.id)+'">Baixar '+esc(f.filename)+'</a>').join('')+
     (d.externalChannel==='whatsapp'?'<p>Seu arquivo foi enviado pelo WhatsApp.</p>':'')+'</div>';
   }
@@ -200,10 +200,28 @@ export async function startV3CustomerArea(root,{token,initial,api,upload=uploadV
     const links=(area.customerAccessLinks||[]).filter(x=>{try{const u=new URL(x.url);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&(u.hostname==='libriconvites.com.br'||u.hostname.endsWith('.libriconvites.com.br')||x.key==='filter'&&['instagram.com','www.instagram.com'].includes(u.hostname));}catch{return false;}});
     return links.length?'<section class="card private-disclosure"><h2 class="private-section-heading">Seus acessos</h2><nav class="private-section-list" aria-label="Serviços disponíveis">'+links.map(x=>'<a class="private-section-link" href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer"><span>'+esc(x.label)+'<small class="private-access-description">'+esc(x.description)+'</small></span><span aria-hidden="true">›</span></a>').join('')+'</nav></section>':'';
   }
+  function deliveredArtwork(s){
+    const d=s.delivery||{};if(s.family!=='convite')return '';
+    let videoThumb='';
+    if(d.externalUrl&&d.videoRequired){try{const u=new URL(d.externalUrl);if(u.protocol==='https:'&&u.hostname==='drive.google.com'){const id=u.pathname.match(/^\/file\/d\/([A-Za-z0-9_-]+)/)?.[1]||u.searchParams.get('id');if(id&&/^[A-Za-z0-9_-]+$/.test(id)){const thumb=new URL('https://drive.google.com/thumbnail');thumb.searchParams.set('id',id);thumb.searchParams.set('sz','w240');if(u.searchParams.get('resourcekey'))thumb.searchParams.set('resourcekey',u.searchParams.get('resourcekey'));videoThumb=thumb.href;}}}catch{}}
+    if(!d.interactiveUrl&&!videoThumb)return '';
+    return '<a class="private-preview-link" hidden data-invite-preview="'+(d.interactiveUrl?'1':'0')+'" data-video-preview="'+esc(videoThumb)+'" href="'+esc(d.interactiveUrl||d.externalUrl)+'" target="_blank" rel="noopener noreferrer" aria-label="Ver prévia do convite"><img class="private-service-cover private-delivered-thumbnail" alt="Prévia da sua criação" referrerpolicy="no-referrer"></a>';
+  }
+  async function mountDeliveredArtwork(){
+    for(const node of root.querySelectorAll('[data-invite-preview]')){
+     const img=node.querySelector('img');let inviteImage='';
+     if(node.dataset.invitePreview==='1'&&!simulation){try{inviteImage=(await api('/api/v2/customer-area/'+encodeURIComponent(token)+'/v3/delivery/convite/artwork')).imageUrl||'';}catch{}}
+     if(!node.isConnected)return;
+     const fallback=node.dataset.videoPreview||'';
+     img.addEventListener('load',()=>{if(node.isConnected)node.hidden=false;});
+     img.addEventListener('error',()=>{if(fallback&&img.src!==fallback){img.src=fallback;}else node.hidden=true;});
+     if(inviteImage||fallback)img.src=inviteImage||fallback;
+    }
+  }
   function deliveredSummary(){
     return '<header class="v3-client-header"><span class="v3-client-kicker">'+esc(area.orderCode)+'</span><h1>Sua criação está pronta! ♡</h1><p>'+esc(area.event.honoreeName)+' · '+day(area.event.date)+'</p></header>'+
-    '<div class="private-desktop-layout"><div class="private-desktop-main"><h2 class="private-section-heading">Suas criações</h2>'+area.services.map(s=>'<section class="card v3-client-service"><div class="private-service-intro"><img class="private-service-cover" alt="" src="'+esc(approvedCover(area.event.type||'birthday',s.productCode||'',({convite:'invitation',identidade_visual:'identity',retrospectiva:'retrospective'})[s.family]||'invitation')||'/images/libri-colecao-'+({convite:'convites',identidade_visual:'identidade',retrospectiva:'retrospectiva'}[s.family]||'convites')+'.webp')+'"><div><h3>'+esc(s.productName)+'</h3><span class="v3-client-service-status">Entregue</span></div></div>'+deliveryHtml(s)+'<details class="private-disclosure" style="margin-top:16px"><summary>O que você contratou</summary><p>'+esc(s.variantName||'')+'</p>'+(s.extras||[]).map(x=>'<p>'+esc(x.quantity)+' × '+esc(x.name)+'</p>').join('')+'<p>Valor: '+money(s.totalCents)+'</p><p>Entregue em '+day(s.delivery.deliveredAt.slice(0,10))+'</p></details></section>').join('')+'</div>'+
-    '<aside class="private-desktop-side">'+customerAccessHtml()+optionalCard('Amplie seu álbum',renderMomentsUpgrades(area))+renderReferralCard(area)+'<section class="card private-disclosure"><h2 class="private-section-heading">Mais opções</h2><nav class="private-section-list" aria-label="Opções do pedido"><button class="private-section-link" type="button" data-v3-tab="contracts"><span>Meus documentos</span><span aria-hidden="true">›</span></button><a class="private-section-link" href="/loja"><span>Contratar novo serviço</span><span aria-hidden="true">›</span></a></nav></section>'+supportLink()+'</aside></div>';
+    '<div class="private-desktop-layout private-delivered-layout"><div class="private-desktop-main">'+area.services.map(s=>'<section class="card v3-client-service private-delivered-service"><div class="private-service-intro">'+deliveredArtwork(s)+'<div><h3>'+esc(s.productName)+'</h3><span class="v3-client-service-status">Entregue</span></div></div>'+deliveryHtml(s)+'<details class="private-disclosure" style="margin-top:16px"><summary>O que você contratou</summary><p>'+esc(s.variantName||'')+'</p>'+(s.extras||[]).map(x=>'<p>'+esc(x.quantity)+' × '+esc(x.name)+'</p>').join('')+'<p>Valor: '+money(s.totalCents)+'</p><p>Entregue em '+day(s.delivery.deliveredAt.slice(0,10))+'</p></details></section>').join('')+'</div>'+
+    '<aside class="private-desktop-side">'+renderReferralCard(area)+customerAccessHtml()+optionalCard('Amplie seu álbum',renderMomentsUpgrades(area))+'<section class="card private-disclosure"><h2 class="private-section-heading">Mais opções</h2><nav class="private-section-list" aria-label="Opções do pedido"><button class="private-section-link" type="button" data-v3-tab="contracts"><span>Meus documentos</span><span aria-hidden="true">›</span></button><a class="private-section-link" href="/loja"><span>Contratar novo serviço</span><span aria-hidden="true">›</span></a></nav></section>'+supportLink()+'</aside></div>';
   }
   function productionHtml(s){
     const p=s.progress;if(!p)return '';
@@ -302,7 +320,7 @@ export async function startV3CustomerArea(root,{token,initial,api,upload=uploadV
       '<button type="button" class="btn secondary" data-v3-action="payment">Verificar pagamento</button></section>';
   }
   function render(){
-    if(allDelivered()&&active==='summary'){root.innerHTML=deliveredSummary();root.setAttribute('aria-busy','false');return;}
+    if(allDelivered()&&active==='summary'){root.innerHTML=deliveredSummary();void mountDeliveredArtwork();root.setAttribute('aria-busy','false');return;}
     const m=current();
     root.innerHTML=clientHeader()+saveStatusHtml()+(active==='summary'?briefingHome():'')+
       (error?'<p role="alert" class="card">'+esc(error)+'</p>':'')+(notice?'<p role="status" class="card">'+esc(notice)+'</p>':'')+

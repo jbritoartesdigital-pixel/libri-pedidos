@@ -246,7 +246,7 @@ async function smoke(galleryOnly=false){
     assert.equal(await page.locator('.shop-product .shop-card-differential').count(),4);
     assert.match(await page.locator('.shop-product [data-value="cinematic"]').innerText(),/Cinematográfico/);
     assert.equal(await page.locator('.shop-product [data-value="cinematic_video"], .shop-product [data-value="cinematic_interactive"]').count(),0);
-    assert.equal(await page.locator('.shop-product [data-value="cinematic"] [data-approved-cover]').getAttribute('data-approved-cover'),'/images/libri-cinematografico.svg');
+    assert.equal(await page.locator('.shop-product [data-value="cinematic"] [data-approved-cover]').getAttribute('data-approved-cover'),'/images/libri-cinematografico.webp');
     assert.match(await page.locator('.shop-product [data-value="interactive_gif"]').innerText(),/Personagem não fala/);
     assert.match(await page.locator('.shop-product [data-value="interactive_animated"]').innerText(),/Abertura de envelope/);
     assert.match(await page.locator('.shop-product [data-value="interactive_essential"]').innerText(),/A opção mais simples/);
@@ -257,9 +257,15 @@ async function smoke(galleryOnly=false){
     assert.equal(await page.locator('[data-action="shop-cinematic-format"]').count(),2);
     assert.equal(await page.locator('.shop-cinema-demo').count(),2);
     assert.match(await page.locator('.shop-cinema-format .shop-price').first().innerText(),/A partir de\s+R\$/);
-    assert.match(await page.locator('.shop-cinema-formats').innerText(),/site exclusivo da sua festa/);
+    assert.match(await page.locator('.shop-cinema-formats').innerText(),/site da festa/);
     await click(page,'shop-cinematic-format','cinematic_video');
     await page.locator('.shop-inline-scenes').waitFor();
+    assert.equal(await page.locator('.shop-format-switch button').count(),2);
+    assert.equal(await page.locator('.shop-format-switch [data-value="cinematic_video"]').getAttribute('aria-pressed'),'true');
+    await click(page,'shop-cinematic-format','cinematic_interactive');
+    await page.locator('.shop-format-switch [data-value="cinematic_interactive"][aria-pressed="true"]').waitFor();
+    await click(page,'shop-cinematic-format','cinematic_video');
+    await page.locator('.shop-format-switch [data-value="cinematic_video"][aria-pressed="true"]').waitFor();
     await page.locator('.shop-includes summary').click();
     assert.equal(await page.locator('.shop-includes li').count(),5);
     assert.ok((await page.locator('.shop-includes').innerText()).includes('Vídeo digital pronto para compartilhar pelo WhatsApp.'));

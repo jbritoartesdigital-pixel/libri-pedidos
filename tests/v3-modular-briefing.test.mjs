@@ -7,11 +7,11 @@ import {quoteV3Cart} from '../src/lib/v3-cart-quote.js';
 import {createV3OrderRecords} from '../src/lib/v3-order-records.js';
 import {previewV3CartDelivery} from '../src/lib/v3-cart-delivery.js';
 
-async function setup(inviteAddons=[]){
+async function setup(inviteAddons=[],inviteProduct='interactive_essential',inviteVariant='interactive_essential_default'){
   const db=database();
   await setAtelieSaleStatus(db,'essencia',true);
   const customerId=Number(db.sqlite.prepare("INSERT INTO v2_customers(name,whatsapp) VALUES('Teste','5561999999999')").run().lastInsertRowid);
-  const items=[{productCode:'interactive_essential',variantCode:'interactive_essential_default',addonCodes:inviteAddons},
+  const items=[{productCode:inviteProduct,variantCode:inviteVariant,addonCodes:inviteAddons},
     {productCode:'atelie_essencia',variantCode:'atelie_essencia_default',addonCodes:[]}];
   const eventDate=day(65);
   const preview=await previewV3CartDelivery(db,{items,eventType:'birthday',eventDate,paymentMethod:'pix'});
@@ -29,8 +29,8 @@ import {resumeV2Payment} from '../src/lib/v2-checkout.js';
 
 import {syncMercadoPagoOrder} from '../src/lib/v2-mercadopago.js';
 import {getV3ModularBriefing,saveV3ModuleDraft,recordV3RetroMaterialReceipt,buildV3ModuleSchema} from '../src/lib/v3-modular-briefing.js';
-async function paid(t){
-  const {db,input}=await setup();
+async function paid(t,product='interactive_essential',variant='interactive_essential_default'){
+  const {db,input}=await setup([],product,variant);
   const mp=providerMock(t);
   const order=await createV3OrderRecords(db,input);
   const env={DB:db,MERCADO_PAGO_ACCESS_TOKEN:'TEST-token'};
@@ -1398,4 +1398,22 @@ test('approved V3 creative questions and flexible buttons are conditional withou
  assert.ok(schema.uploadRules.some(r=>r.fieldKey==='person_photos'&&r.label==='Fotos do casal'));
  assert.ok(schema.uploadRules.some(r=>r.fieldKey==='gallery_photos'));assert.ok(schema.uploadRules.some(r=>r.fieldKey==='gift_list_photos'));
  const empty=buildV3ModuleSchema(order,[service],'convite',{});assert.ok(!keys(empty).includes('other_buttons'));assert.ok(!keys(empty).includes('creative_idea'));
+});
+
+
+test('cinematic interactive delivery requires both public invitation and Drive video file; download expires independently',async t=>{
+ const {db,order}=await paid(t,'cinematic_interactive','cinematic_interactive_3'),token=order.publicToken,family='convite',env={DB:db};
+ const s=db.sqlite.prepare('SELECT id FROM v3_order_services WHERE order_id=? AND family=?').get(order.orderId,family);
+ db.sqlite.prepare("UPDATE v3_order_services SET production_status='in_production' WHERE id=?").run(s.id);
+ const invite='https://libriconvites.com.br/festa-teste',video='https://drive.google.com/file/d/VideoTest/view?resourcekey=test';
+ const d=(await getV3ModularBriefing(db,token)).services.find(x=>x.family===family).delivery;
+ assert.equal(d.interactiveRequired,true);assert.equal(d.videoRequired,true);
+ await assert.rejects(deliverV3Service(env,token,family,{version:0,confirmed:true,externalUrl:video}),/domínio/);
+ await assert.rejects(deliverV3Service(env,token,family,{version:0,confirmed:true,interactiveUrl:invite}),/arquivo de vídeo/);
+ await assert.rejects(deliverV3Service(env,token,family,{version:0,confirmed:true,interactiveUrl:invite,externalUrl:'https://drive.google.com/drive/folders/test'}),/não uma pasta/);
+ const done=await deliverV3Service(env,token,family,{version:0,confirmed:true,interactiveUrl:invite,externalUrl:video});
+ assert.equal(done.interactiveUrl,invite);assert.equal(done.externalUrl,video);assert.equal(done.externalDownloadUrl,'https://drive.google.com/uc?export=download&id=VideoTest&resourcekey=test');
+ db.sqlite.prepare("UPDATE v3_order_services SET download_until='2000-01-01T00:00:00Z' WHERE id=?").run(s.id);
+ const expired=(await getV3ModularBriefing(db,token)).services.find(x=>x.family===family).delivery;
+ assert.equal(expired.interactiveUrl,invite);assert.equal(expired.externalDownloadUrl,null);assert.equal(expired.externalUrl,null);
 });

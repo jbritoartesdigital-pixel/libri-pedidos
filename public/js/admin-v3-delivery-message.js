@@ -14,7 +14,7 @@ export function buildDeliveryMessage(brief){
   const d=s.delivery,invite=safeLink(d.interactiveUrl),external=d.downloadAvailable?safeLink(d.externalUrl):'',available=(d.files||[]).some(f=>f.available);
   lines.push('');if(done.length>1)lines.push('*'+s.productName+'*');
   if(invite)lines.push('📲 *Seu convite:*',invite,'Copie o link e envie aos convidados.');
-  if(external)lines.push(s.family==='convite'&&!invite?'📲 *Seu convite:*':'📁 *Seus arquivos:*',external);
+  if(external)lines.push(d.videoRequired?'🎬 *Baixar seu vídeo:*':s.family==='convite'&&!invite?'📲 *Seu convite:*':'📁 *Seus arquivos:*',safeLink(d.externalDownloadUrl)||external);
   if(d.externalChannel==='whatsapp'&&!external&&!invite)lines.push('📎 Seu arquivo foi entregue aqui pelo WhatsApp.');
   if((available&&!external)||(d.downloadAvailable&&!external&&!invite&&d.externalChannel!=='whatsapp')||(!invite&&!external&&d.externalChannel!=='whatsapp'))needsArea=true;
   if(s.family==='convite'&&!invite&&(available||external||d.externalChannel==='whatsapp'))lines.push('','Salve o vídeo no celular e compartilhe pelo WhatsApp em HD, quando disponível, sem encaminhar diretamente da nossa conversa.');

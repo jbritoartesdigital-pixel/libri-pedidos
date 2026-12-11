@@ -17,7 +17,7 @@ for(const path of ['/','/pedido','/loja','/pedido/cinematografico-interativo']){
 }
 const preview=await fetch(previewUrl,{headers:{'user-agent':'WhatsApp/2.26.1','cache-control':'no-cache'},signal:AbortSignal.timeout(20000)});
 const image=new Uint8Array(await preview.arrayBuffer());
-if(!preview.ok||!/^image\\/jpeg(?:;|$)/i.test(preview.headers.get('content-type')||'')||image.length>300*1024||image[0]!==255||image[1]!==216||image[2]!==255)throw Error('JPEG público inválido: HTTP '+preview.status+' / '+image.length+' bytes');
+if(!preview.ok||(preview.headers.get('content-type')||'').split(';')[0].trim().toLowerCase()!=='image/jpeg'||image.length>300*1024||image[0]!==255||image[1]!==216||image[2]!==255)throw Error('JPEG público inválido: HTTP '+preview.status+' / '+image.length+' bytes');
 console.log('Preview WhatsApp público validado: '+image.length+' bytes.');
 const legacy=await (await request('/pedido?versao=2')).text();
 if(legacy.includes('id="v3-app"')||!legacy.includes('client-v2.js'))throw Error('Compatibilidade da loja anterior não confirmada.');

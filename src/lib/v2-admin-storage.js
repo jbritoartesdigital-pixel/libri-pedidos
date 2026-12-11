@@ -1,4 +1,4 @@
-// Manual, auditable cleanup. No scheduled task uses these functions.
+// Legacy manual review plus automatic, bounded retention of original images.
 import { nowIso } from './http.js';
 
 function dayInSaoPaulo() {
@@ -26,8 +26,8 @@ async function retentionDays(db) {
 export async function previewV2PhotoRetention(db) {
   const days = await retentionDays(db);
   if (!days) return {
-    enabled: false, days: 0, automaticDeletion: false, orders: [],
-    message: 'Sem prazo de revisão configurado. Nenhum arquivo será excluído.',
+    enabled: false, days: 0, automaticDeletion: true, automaticDays: 30, orders: [],
+    message: 'Revisão manual sem prazo configurado. As imagens legadas são excluídas automaticamente 30 dias após a finalização.',
   };
   const cutoff = daysAgo(dayInSaoPaulo(), days);
   const rows = await db.prepare(`
@@ -41,12 +41,12 @@ export async function previewV2PhotoRetention(db) {
     ORDER BY o.finalized_at ASC LIMIT 100
   `).bind(cutoff).all();
   return {
-    enabled: true, days, automaticDeletion: false, cutoff,
+    enabled: true, days, automaticDeletion: true, automaticDays: 30, cutoff,
     orders: (rows.results || []).map(row => ({
       code: row.order_code, honoreeName: row.honoree_display_name,
       finalizedAt: row.finalized_at, photoCount: Number(row.photo_count || 0),
     })),
-    message: 'Faça backup da pasta antes de excluir as fotos manualmente. Nada é apagado automaticamente.',
+    message: 'As imagens legadas são excluídas automaticamente 30 dias após a finalização. A revisão manual permanece disponível mediante confirmação de backup.',
   };
 }
 
@@ -87,4 +87,39 @@ export async function purgeV2FinishedOrderPhotos(env, orderCode, body = {}) {
     VALUES (?, 'photos_deleted_manually', 'Fotos antigas excluídas após confirmação de backup.', ?, ?)
   `).bind(row.id, JSON.stringify({ removed, retentionDays: retention.days }), nowIso()).run();
   return { ok: true, code: orderCode, removed };
+}
+
+
+// Only original image uploads from finalized legacy orders, never modular V3,
+// payment records, contracts, final deliveries or external storage.
+export async function runLegacyPhotoRetention(env,{now=new Date(),limit=20}={}) {
+  const result={removed:0,failed:0};
+  if(!env.FILES || typeof env.FILES.delete!=='function') return result;
+  const db=env.DB, cutoff=new Date(now.getTime()-30*86400000).toISOString();
+  const batchSize=Math.max(1,Math.min(20,Number.isSafeInteger(limit)?limit:20));
+  for(const [table,folder] of [['v2_briefing_uploads','briefing'],['v3_atelie_uploads','atelie']]){
+    // Only fixed, internal table names are interpolated. Enforce object ownership
+    // and keep recently uploaded images even if the historical order is old.
+    const eligibility=`o.status='finalized' AND julianday(o.finalized_at)<=julianday(?)
+      AND julianday(u.created_at)<=julianday(?)
+      AND lower(u.mime_type) LIKE 'image/%'
+      AND substr(u.r2_key,1,length('orders/'||o.id||'/${folder}/'))='orders/'||o.id||'/${folder}/'
+      AND NOT EXISTS(SELECT 1 FROM v3_order_checkout_snapshots v WHERE v.order_id=o.id)
+      AND NOT EXISTS(SELECT 1 FROM v3_order_services v WHERE v.order_id=o.id)`;
+    const query=`SELECT u.id,u.order_id,u.r2_key FROM ${table} u JOIN v2_orders o ON o.id=u.order_id WHERE ${eligibility}`;
+    const rows=(await db.prepare(query+' ORDER BY o.finalized_at,u.id LIMIT ?').bind(cutoff,cutoff,batchSize).all()).results||[];
+    for(const row of rows){
+      try{
+        const current=await db.prepare(query+' AND u.id=? AND u.order_id=? AND u.r2_key=?').bind(cutoff,cutoff,row.id,row.order_id,row.r2_key).first();
+        if(!current)continue;
+        await env.FILES.delete(row.r2_key);
+        await db.batch([
+          db.prepare(`DELETE FROM ${table} WHERE id=? AND order_id=? AND r2_key=?`).bind(row.id,row.order_id,row.r2_key),
+          db.prepare("INSERT INTO v2_order_history(order_id,action_code,description,metadata_json,created_at) VALUES (?,'photos_deleted_automatically','Imagem original excluída após 30 dias da finalização.',?,?)").bind(row.order_id,JSON.stringify({removed:1,retentionDays:30,source:table}),now.toISOString())
+        ]);
+        result.removed++;
+      }catch(error){result.failed++;console.error('Legacy photo retention failed',row.id,error.message);}
+    }
+  }
+  return result;
 }

@@ -6,7 +6,7 @@ import {mountStorePrivacy} from './store-privacy.js';
 import {pendingV3CheckoutKey,mountV3PaymentRecovery} from './client-v3-payment-recovery.js?v=79';
 import { mountV3Checkout } from './client-v3-checkout.js?v=116';
 import {commercialEntryCode, commercialEventAllowed, storeEventAllowed} from './client-v3-commercial-entry.js?v=3';
-import {shopHome,shopEvents,shopCatalogue,shopDetail,shopHeading,shopCartCover,shopBrowse,mountShopTestimonials,shopPortfolio,mountShopPortfolio,approvedCover,shopCinematicChoice} from './client-v3-shop.js?v=47';
+import {shopHome,shopEvents,shopCatalogue,shopDetail,shopHeading,shopCartCover,shopBrowse,mountShopTestimonials,shopPortfolio,mountShopPortfolio,approvedCover,shopCinematicChoice} from './client-v3-shop.js?v=49';
 import {SHOP_UPSELL_COPY,rankShopUpsells,firstShopUpsell,shopUpsellPrice} from './client-v3-shop-upsell.js?v=1';
 import {INVITATION_INCLUDES} from './client-v3-shop-includes.js?v=1';
 import {sceneRecommendation,storefrontStage} from './client-v3-shop-compare.js?v=1';
@@ -53,19 +53,19 @@ const PRODUCTS = {
     description: 'A criança ou homenageado pode virar personagem de uma história feita para a festa, com cenários e animações personalizados. Você envia o vídeo pelo WhatsApp.'
   },
   cinematic_interactive: {
-    title: 'Cinematográfico Interativo',
+    title: 'Cinematográfico Interativo (com botões)',
     description: 'É a história animada personalizada e, no final, uma tela com botões para os convidados verem o caminho, confirmarem presença ou consultarem presentes.'
   },
   interactive_essential: {
-    title: 'Interativo Essencial',
+    title: 'Essencial',
     description: 'Você envia pelo WhatsApp. O convidado toca na mensagem, abre o convite no celular e encontra até 3 botões já incluídos para acessar informações da festa.'
   },
   interactive_gif: {
-    title: 'Interativo GIF',
+    title: 'Em Movimento',
     description: 'O convite abre na tela do celular, com detalhes que se movimentam sem parar e até 3 botões já incluídos para ajudar os convidados.'
   },
   interactive_animated: {
-    title: 'Interativo com Abertura Animada',
+    title: 'Envelope Animado',
     description: 'Uma pequena animação revela seu convite. Depois, os convidados encontram as informações e até 3 botões já incluídos.'
   },
   premium: {
@@ -276,7 +276,7 @@ function actions(back, nextText, nextAction = 'next') {
 function cardTitleHtml(value,title,action){
   const lines=action==='intent'?{story:['Convite','cinematográfico'],simple:['Convite','interativo simples']}[value]:
     action==='creation'?{invitation:['Convite','digital'],identity:['Identidade','visual']}[value]:
-    action==='product'?{cinematic_video:['Cinematográfico','em vídeo'],cinematic_interactive:['Cinematográfico','interativo'],interactive_essential:['Interativo','essencial'],interactive_gif:['Interativo','em movimento'],interactive_animated:['Interativo','com abertura animada']}[value]:null;
+    action==='product'?{cinematic_video:['Cinematográfico','em vídeo'],cinematic_interactive:['Cinematográfico','interativo (com botões)'],interactive_essential:['Essencial','com botões'],interactive_gif:['Em Movimento','sem fala'],interactive_animated:['Envelope Animado','com botões']}[value]:null;
   if(!lines||lines.join(' ').toLocaleLowerCase('pt-BR')!==String(title).toLocaleLowerCase('pt-BR'))return clean(title);
   return lines.map(line=>'<span class="v106-title-line">'+clean(line)+'</span>').join(' ');
 }
@@ -672,7 +672,7 @@ function renderShopAddons({resetScroll=false}={}){
  const blocks=state.cartItems.map((item,i)=>{
  const products=cartInvitationAddons(item,i),extras=cartExtrasHtml(item,i);
  if(!products&&!extras)return '';
- const name=cartQuote?.items?.find(x=>x.productCode===item.productCode)?.productName||getProduct(item.productCode)?.name||'Personalize seu pacote';
+ const name=PRODUCTS[item.productCode]?.title||cartQuote?.items?.find(x=>x.productCode===item.productCode)?.productName||getProduct(item.productCode)?.name||'Personalize seu pacote';
  return (state.cartItems.length>1?'<h2 class="shop-addons-family">'+clean(name)+'</h2>':'')+(products?'<div class="shop-addons-grid">'+products+'</div>':'')+extras;
  }).join('');
  root.innerHTML='<section class="shop-shell shop-addons-page" data-shop-view="addons"><button type="button" class="shop-nav-back" data-action="shop-addons-back">← Voltar à sacola</button>'+shopHeading('','Personalize sua experiência','Escolha somente os adicionais que desejar. Todos são opcionais.')+blocks+'<div class="shop-addons-footer"><div class="v3-total"><strong>Total no Pix</strong><b>'+money(cartQuote.totalCents)+'</b></div>'+(cartError?'<p role="alert" class="shop-error">'+clean(cartError)+'</p>':'')+'<button type="button" class="shop-primary" data-action="shop-addons-continue" '+(cartAddonBusy?'disabled':'')+'>'+(cartAddonBusy?'Atualizando valores…':'Continuar pedido')+'</button></div></section>';
@@ -755,7 +755,7 @@ function renderCart() {
   const lines=items.map((item,i)=>{
     const priced=cartQuote?.items?.find(x=>x.productCode===item.productCode&&x.variantCode===item.variantCode);
     const product=getProduct(item.productCode);
-    const name=priced?.productName||product?.name||ateliePackages.find(p=>'atelie_'+p.code===item.productCode)?.name||'Serviço selecionado';
+    const name=PRODUCTS[item.productCode]?.title||priced?.productName||product?.name||ateliePackages.find(p=>'atelie_'+p.code===item.productCode)?.name||'Serviço selecionado';
     const upgrade=priced?.upgradeSuggestion;
     const suggestion=upgrade?'<div class="v105-cart-suggestion"><button type="button" class="v3-btn v3-btn-text" data-action="cart-upgrade-preview" data-value="'+i+'">Conhecer '+clean(upgrade.name)+(upgrade.savingsCents?' · economize '+money(upgrade.savingsCents):' · mesmo valor')+'</button></div>':'';
     const addons=(item.addonCodes||[]).map(code=>({code,addon:getAddon(code)})).filter(x=>x.addon);

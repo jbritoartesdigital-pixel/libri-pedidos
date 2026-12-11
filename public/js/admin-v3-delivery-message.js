@@ -9,18 +9,22 @@ export function buildDeliveryMessage(brief){
  const single=done.length===1?done[0].family:null;
  const greeting=single==='convite'?'Seu convite está prontinho!':single==='retrospectiva'?'Sua retrospectiva está prontinha!':single==='identidade_visual'?'Sua identidade visual está prontinha!':'Seu pedido está prontinho!';
  const lines=[(first?'Oi, '+first+'! ':'Olá! ')+(all?greeting+' 💛✨':'Já temos uma parte do seu pedido prontinha! 💛'),'','Cada detalhe foi criado especialmente para '+(honoree?'a comemoração de '+honoree:'essa comemoração')+'. Espero que você ame!'];
- const deliveries=done.map(s=>({s,d:s.delivery,invite:!!safeLink(s.delivery.interactiveUrl),download:!!s.delivery.downloadAvailable&&(!!safeLink(s.delivery.externalUrl)||(s.delivery.files||[]).some(f=>f.available))}));
+ const deliveries=done.map(s=>({s,d:s.delivery,invite:!!safeLink(s.delivery.interactiveUrl),interactive:s.family==='convite'&&(s.delivery.interactiveRequired===true||!!safeLink(s.delivery.interactiveUrl)),download:!!s.delivery.downloadAvailable&&(!!safeLink(s.delivery.externalUrl)||(s.delivery.files||[]).some(f=>f.available))}));
  const portalDelivery=deliveries.some(x=>x.invite||x.download||x.d.externalChannel!=='whatsapp');
  const needsArea=portalDelivery||!all;
  if(needsArea&&area){
   lines.push('','*Acesse a área do seu pedido:*',area);
-  if(deliveries.some(x=>x.invite))lines.push('Toque em “Abrir meu convite interativo” para visualizar ou em “Copiar link” para compartilhar apenas o link do convite com seus convidados. A área do pedido é de uso exclusivo da cliente.');
-  if(deliveries.some(x=>x.download&&x.s.family==='convite'&&x.d.videoRequired))lines.push('Toque em “Baixar meu vídeo” para salvar o vídeo no celular.');
+  if(deliveries.some(x=>x.invite)){
+   lines.push('','📲 *Como compartilhar seu convite interativo:*','Toque em “Abrir meu convite interativo” para visualizar ou em “Copiar link”. Cole o link na conversa do WhatsApp, aguarde a prévia do convite carregar e só então envie aos convidados. Compartilhe apenas o link do convite, nunca o link da área do pedido.','O convite interativo fica no ar até um dia após a festa.');
+  }
+  if(deliveries.some(x=>x.download&&x.s.family==='convite'&&x.d.videoRequired)){
+   lines.push('','🎬 *Seu vídeo:*',deliveries.some(x=>x.download&&x.interactive&&x.d.videoRequired)?'Toque em “Baixar meu vídeo” para salvar o vídeo do Google Drive como recordação. Para convidar, compartilhe somente o link do convite interativo, não o vídeo.':'Toque em “Baixar meu vídeo” para salvar o vídeo no celular.');
+  }
   if(deliveries.some(x=>x.download&&!(x.s.family==='convite'&&x.d.videoRequired)))lines.push('Baixe seus arquivos pelo portal.');
  }else if(needsArea){lines.push('','Acesse a área do seu pedido para conferir a entrega.');}
- for(const {s,d,invite,download} of deliveries){
+ for(const {s,d,invite,interactive,download} of deliveries){
   if(d.externalChannel==='whatsapp'&&!download&&!invite)lines.push('','Confira o material enviado por aqui no WhatsApp.');
-  if(s.family==='convite'&&(d.videoRequired?(download||d.externalChannel==='whatsapp'):!invite&&(download||d.externalChannel==='whatsapp')))lines.push('','Salve o vídeo e compartilhe pelo WhatsApp em HD, sem encaminhar da nossa conversa.');
+  if(s.family==='convite'&&!interactive&&(download||d.externalChannel==='whatsapp'))lines.push('','Salve o vídeo e compartilhe pelo WhatsApp em HD, sem encaminhar da nossa conversa.');
   if(download){const day=String(d.downloadUntil||'').slice(0,10);if(/^\d{4}-\d{2}-\d{2}$/.test(day))lines.push('','Guarde seus arquivos até '+day.split('-').reverse().join('/')+'.');}
  }
  if(all){

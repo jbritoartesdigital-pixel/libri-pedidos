@@ -653,13 +653,13 @@ const app = {
     const shareImage=url.pathname.match(/^\/meu-pedido\/(ord_[a-f0-9]{36})\/preview\.png$/);
     const sharePage=url.pathname.match(/^\/meu-pedido\/(ord_[a-f0-9]{36})\/?$/);
     if(shareImage&&['GET','HEAD'].includes(request.method)){
-      const info=await orderShareInfo(env.DB,shareImage[1]);
+      const info=await orderShareInfo(env.DB,shareImage[1],url.searchParams.get('entrega')==='2');
       return new Response(request.method==='HEAD'?null:await renderOrderSharePng(info),{headers:{'content-type':'image/png','cache-control':'private, no-store, max-age=0'}});
     }
     if(sharePage&&request.method==='GET'){
       const shell=await serveStaticShell(request,env,'/client-v2.html');
       if(!shell.ok)return shell;
-      const info=await orderShareInfo(env.DB,sharePage[1]);
+      const info=await orderShareInfo(env.DB,sharePage[1],url.searchParams.get('entrega')==='2');
       const html=await shell.text(),headers=new Headers(shell.headers);
       headers.delete('content-length');headers.delete('etag');headers.delete('content-encoding');
       return new Response(html.replace('</head>',orderShareMeta(info,sharePage[1])+'\n</head>'),{status:shell.status,headers});

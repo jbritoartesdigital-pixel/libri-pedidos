@@ -11,7 +11,7 @@ import {getV3RevisionEditor,previewV3Revision,createV3Revision,acceptV3Revision,
 import {changeV3AdminDeposit,recordV3AdminBalance,recordV3AdminPix,recoverV3AdminPix,cancelV3UnpaidOrder} from '../lib/v3-admin-payment-policy.js';
 import {previewV3SupplementCapacity,startV3SupplementPayment,verifyV3SupplementPayment} from '../lib/v3-supplement-payment.js';
 import {previewV3Supplement,createV3Supplement,decideV3Supplement} from '../lib/v3-service-supplements.js';
-import {stageV3FinalFile,removeV3FinalFile,deliverV3Service,editV3DeliveryLinks,downloadV3FinalFile} from '../lib/v3-service-delivery.js';
+import {stageV3FinalFile,removeV3FinalFile,deliverV3Service,editV3DeliveryLinks,downloadV3FinalFile,getV3InvitePreview} from '../lib/v3-service-delivery.js';
 import {changeV3Production,publishV3ServicePreview,publishV3ExternalPreview,streamV3ServicePreview} from '../lib/v3-service-production.js';
 import {uploadV3ServiceImage,getV3ServiceImage,deleteV3ServiceImage} from '../lib/v3-service-uploads.js';
 import {previewV3ServiceAgenda,scheduleV3Service,releaseV3ServiceCapacity,startV3ServiceFromBriefing} from '../lib/v3-service-agenda.js';
@@ -83,6 +83,8 @@ export async function handleCustomerBriefingV3Api(request,env,url){
       return result?json({ok:true,result,briefing:await customerBrief(env,token)}):fail('Pedido não encontrado.',404);
     }catch(e){return errorResponse(e);}
   }
+  const invitePreview=url.pathname.match(/^\/api\/v2\/customer-area\/(ord_[a-f0-9]{36})\/v3\/delivery\/convite\/artwork$/);
+  if(invitePreview){if(request.method!=='GET')return fail('Método não permitido.',405);try{return json({ok:true,imageUrl:await getV3InvitePreview(env,invitePreview[1])});}catch(e){return errorResponse(e);}}
   const final=url.pathname.match(/^\/api\/v2\/customer-area\/(ord_[a-f0-9]{36})\/v3\/delivery\/(convite|identidade_visual|retrospectiva)\/files\/(\d+)$/);
   if(final){if(request.method!=='GET')return fail('Método não permitido.',405);try{return await downloadV3FinalFile(env,final[1],final[2],Number(final[3]));}catch(e){return errorResponse(e);}}
   const production=url.pathname.match(/^\/api\/v2\/customer-area\/(ord_[a-f0-9]{36})\/v3\/production\/(convite|identidade_visual|retrospectiva)(?:\/preview\/(\d+))?$/);

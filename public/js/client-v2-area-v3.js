@@ -1,4 +1,4 @@
-import {approvedCover} from './client-v3-shop.js?v=46';
+import {approvedCover} from './client-v3-shop.js?v=47';
 import {buildV3ModuleSchema} from './briefing-schema-v3.v119.js?v=129';
 // V3 customer area is isolated from legacy single-product forms.
 const esc=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
@@ -202,9 +202,21 @@ export async function startV3CustomerArea(root,{token,initial,api,upload=uploadV
   }
   function deliveredArtwork(s){
     const d=s.delivery||{};if(s.family!=='convite')return '';
-    // A Drive thumbnail refers only to the delivered file, never to the catalog artwork.
-    if(d.externalUrl&&d.videoRequired){try{const u=new URL(d.externalUrl);if(u.protocol==='https:'&&u.hostname==='drive.google.com'){const id=u.pathname.match(/^\/file\/d\/([A-Za-z0-9_-]+)/)?.[1]||u.searchParams.get('id');if(id&&/^[A-Za-z0-9_-]+$/.test(id)){const thumb=new URL('https://drive.google.com/thumbnail');thumb.searchParams.set('id',id);thumb.searchParams.set('sz','w240');if(u.searchParams.get('resourcekey'))thumb.searchParams.set('resourcekey',u.searchParams.get('resourcekey'));return '<a class="private-preview-link" href="'+esc(d.interactiveUrl||d.externalUrl)+'" target="_blank" rel="noopener noreferrer" aria-label="Ver prévia do convite"><img class="private-service-cover private-delivered-thumbnail" alt="Prévia do seu vídeo" referrerpolicy="no-referrer" src="'+esc(thumb.href)+'"></a>';}}}catch{}}
-    return '';
+    let videoThumb='';
+    if(d.externalUrl&&d.videoRequired){try{const u=new URL(d.externalUrl);if(u.protocol==='https:'&&u.hostname==='drive.google.com'){const id=u.pathname.match(/^\/file\/d\/([A-Za-z0-9_-]+)/)?.[1]||u.searchParams.get('id');if(id&&/^[A-Za-z0-9_-]+$/.test(id)){const thumb=new URL('https://drive.google.com/thumbnail');thumb.searchParams.set('id',id);thumb.searchParams.set('sz','w240');if(u.searchParams.get('resourcekey'))thumb.searchParams.set('resourcekey',u.searchParams.get('resourcekey'));videoThumb=thumb.href;}}}catch{}}
+    if(!d.interactiveUrl&&!videoThumb)return '';
+    return '<a class="private-preview-link" hidden data-invite-preview="'+(d.interactiveUrl?'1':'0')+'" data-video-preview="'+esc(videoThumb)+'" href="'+esc(d.interactiveUrl||d.externalUrl)+'" target="_blank" rel="noopener noreferrer" aria-label="Ver prévia do convite"><img class="private-service-cover private-delivered-thumbnail" alt="Prévia da sua criação" referrerpolicy="no-referrer"></a>';
+  }
+  async function mountDeliveredArtwork(){
+    for(const node of root.querySelectorAll('[data-invite-preview]')){
+     const img=node.querySelector('img');let inviteImage='';
+     if(node.dataset.invitePreview==='1'&&!simulation){try{inviteImage=(await api('/api/v2/customer-area/'+encodeURIComponent(token)+'/v3/delivery/convite/artwork')).imageUrl||'';}catch{}}
+     if(!node.isConnected)return;
+     const fallback=node.dataset.videoPreview||'';
+     img.addEventListener('load',()=>{if(node.isConnected)node.hidden=false;});
+     img.addEventListener('error',()=>{if(fallback&&img.src!==fallback){img.src=fallback;}else node.hidden=true;});
+     if(inviteImage||fallback)img.src=inviteImage||fallback;
+    }
   }
   function deliveredSummary(){
     return '<header class="v3-client-header"><span class="v3-client-kicker">'+esc(area.orderCode)+'</span><h1>Sua criação está pronta! ♡</h1><p>'+esc(area.event.honoreeName)+' · '+day(area.event.date)+'</p></header>'+
@@ -308,7 +320,7 @@ export async function startV3CustomerArea(root,{token,initial,api,upload=uploadV
       '<button type="button" class="btn secondary" data-v3-action="payment">Verificar pagamento</button></section>';
   }
   function render(){
-    if(allDelivered()&&active==='summary'){root.innerHTML=deliveredSummary();root.setAttribute('aria-busy','false');return;}
+    if(allDelivered()&&active==='summary'){root.innerHTML=deliveredSummary();void mountDeliveredArtwork();root.setAttribute('aria-busy','false');return;}
     const m=current();
     root.innerHTML=clientHeader()+saveStatusHtml()+(active==='summary'?briefingHome():'')+
       (error?'<p role="alert" class="card">'+esc(error)+'</p>':'')+(notice?'<p role="status" class="card">'+esc(notice)+'</p>':'')+

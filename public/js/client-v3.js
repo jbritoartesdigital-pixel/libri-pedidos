@@ -1,7 +1,7 @@
 import {loadMuseClips,museGalleryClips} from './client-v3-shop-muse.js?v=6';
 import {shopDemos,shopPublicDemos,shopVideoOnly} from './client-v3-shop-demos.js?v=12';
 import {shopDeliveryHtml,bindShopDelivery} from './client-v3-shop-delivery.js?v=6';
-import {trackStoreStage,setJourneyName} from './store-funnel.js';
+import {trackStoreStage,setJourneyName,trackStoreModel} from './store-funnel.js';
 import {mountStorePrivacy} from './store-privacy.js';
 import {pendingV3CheckoutKey,mountV3PaymentRecovery} from './client-v3-payment-recovery.js?v=79';
 import { mountV3Checkout } from './client-v3-checkout.js?v=116';
@@ -133,6 +133,7 @@ function putCart(item,{replacementConfirmed=false}={}) {
   }
   cartQuote=null;
   state.cartItems = state.cartItems.filter(x=>cartFamily(x.productCode)!==cartFamily(item.productCode)).concat(item);
+  if(!simulationMode)trackStoreModel(item.productCode,'select');
   save();return true;
 }
 const getProduct = code => (catalog?.products || []).find(item => item.code === code);
@@ -990,6 +991,7 @@ function renderShop(){
  }
  else if(shopView==='detail'){
  const item=shopItems().find(x=>x.code===shopCode);if(!item){shopView='catalog';renderShop();return;}
+ if(!simulationMode)trackStoreModel(shopFamily==='invitation'?item.code:item.coverCode,'view');
  const includes=shopFamily==='identity'?(item.source.scopeApproved?item.source.includedItems.map(eventAtelieCopy):[]):shopFamily==='retrospective'?(item.source.included||[]):(INVITATION_INCLUDES[item.code]||[]);
  const priced=shopFamily==='invitation'&&quote&&liveQuoteKey===quoteKey()?money(quote.totalCents):item.price;
  html=shopDetail({family:shopFamily,event:activeShopEvent(),item,includes,configuration:shopFamily==='invitation'?shopConfig():shopFamily==='retrospective'?'<p class="shop-detail-section">Até '+Number(item.source.maxVideoSeconds)+' segundos por vídeo; '+Number(item.source.maxTotalVideoSeconds)/60+' minutos de material bruto no total.</p>':'',price:priced,available:item.available&&(shopFamily!=='invitation'||Boolean(currentVariant()&&quote&&liveQuoteKey===quoteKey())),needsScenes:item.available&&shopFamily==='invitation'&&SCENE_PRODUCTS.has(item.code)&&!Boolean(currentVariant()&&quote&&liveQuoteKey===quoteKey()),showScenePrice:shopFamily==='invitation'&&SCENE_PRODUCTS.has(item.code),error:shopError,delivery:'',cinematicOptions:shopFamily==='invitation'&&SCENE_PRODUCTS.has(item.code)?shopCinematicOptions():[]});

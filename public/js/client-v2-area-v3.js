@@ -190,8 +190,8 @@ export async function startV3CustomerArea(root,{token,initial,api,upload=uploadV
     const d=s.delivery;if(!d?.delivered)return '';
     const base='/api/v2/customer-area/'+encodeURIComponent(token)+'/v3/delivery/'+esc(s.family)+'/files/';
     return '<div class="v3-delivery-links" style="display:grid;gap:10px;margin-top:12px">'+
-    (d.interactiveUrl?'<a class="btn primary" href="'+esc(d.interactiveUrl)+'" target="_blank" rel="noopener noreferrer">Abrir meu convite</a>':'')+
-    (d.externalUrl?'<a class="btn '+(d.interactiveUrl?'secondary':'primary')+'" href="'+esc(d.externalUrl)+'" target="_blank" rel="noopener noreferrer">Baixar pelo Google Drive</a>':'')+
+    (d.interactiveUrl?'<a class="btn primary" href="'+esc(d.interactiveUrl)+'" target="_blank" rel="noopener noreferrer">Abrir meu convite interativo</a>':'')+
+    (d.externalUrl?'<a class="btn '+(d.interactiveUrl?'secondary':'primary')+'" href="'+esc(d.externalDownloadUrl||d.externalUrl)+'" target="_blank" rel="noopener noreferrer">'+(d.videoRequired?'Baixar meu vídeo':'Baixar pelo Google Drive')+'</a>'+(d.externalDownloadUrl?'<a class="btn secondary" href="'+esc(d.externalUrl)+'" target="_blank" rel="noopener noreferrer">Se não baixar, abrir arquivo no Drive</a>':''):'')+
     (d.files||[]).filter(f=>f.available).map(f=>'<a class="btn secondary" href="'+esc(base+f.id)+'">Baixar '+esc(f.filename)+'</a>').join('')+
     (d.externalChannel==='whatsapp'?'<p>Seu arquivo foi enviado pelo WhatsApp.</p>':'')+'</div>';
   }

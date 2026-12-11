@@ -6,7 +6,7 @@ import {mountStorePrivacy} from './store-privacy.js';
 import {pendingV3CheckoutKey,mountV3PaymentRecovery} from './client-v3-payment-recovery.js?v=79';
 import { mountV3Checkout } from './client-v3-checkout.js?v=116';
 import {commercialEntryCode, commercialEventAllowed, storeEventAllowed} from './client-v3-commercial-entry.js?v=3';
-import {shopHome,shopEvents,shopCatalogue,shopDetail,shopHeading,shopCartCover,shopBrowse,mountShopTestimonials,shopPortfolio,mountShopPortfolio,approvedCover} from './client-v3-shop.js?v=42';
+import {shopHome,shopEvents,shopCatalogue,shopDetail,shopHeading,shopCartCover,shopBrowse,mountShopTestimonials,shopPortfolio,mountShopPortfolio,approvedCover,shopCinematicChoice} from './client-v3-shop.js?v=43';
 import {SHOP_UPSELL_COPY,rankShopUpsells,firstShopUpsell,shopUpsellPrice} from './client-v3-shop-upsell.js?v=1';
 import {INVITATION_INCLUDES} from './client-v3-shop-includes.js?v=1';
 import {sceneRecommendation,storefrontStage} from './client-v3-shop-compare.js?v=1';
@@ -42,7 +42,7 @@ const EVENTS = [
 const SHOP_EVENTS=[['birthday','Aniversário infantil','birthday','Aniversário infantil'],['birthday_adult','Aniversário adulto','birthday','Aniversário adulto'],['15_years','15 anos','15_years',''],['wedding','Casamento','wedding',''],['celebration','Chá ou celebração','celebration',''],['baptism','Batizado','other','Batizado'],['graduation','Formatura','other','Formatura'],['corporate','Corporativo','other','Corporativo'],['other','Outra celebração','other','']];
 const shopEventDef=key=>SHOP_EVENTS.find(x=>x[0]===key);
 const shopEventBase=key=>shopEventDef(key)?.[2]||key;
-const shopEventAllowed=(code,key)=>storeEventAllowed(code,key);
+const shopEventAllowed=(code,key)=>code==='cinematic'?['cinematic_video','cinematic_interactive'].some(c=>getProduct(c)?.variants.length&&storeEventAllowed(c,key)):storeEventAllowed(code,key);
 const normalizedEventSubtype=(type,subtype)=>type==='birthday'&&!String(subtype||'').trim()?'Aniversário infantil':String(subtype||'').trim();
 const sameCelebration=(type,subtype,otherType,otherSubtype)=>type===otherType&&normalizedEventSubtype(type,subtype)===normalizedEventSubtype(otherType,otherSubtype);
 const activeShopEvent=()=>SHOP_EVENTS.find(x=>x[2]===state.eventType&&x[3]&&x[3]===normalizedEventSubtype(state.eventType,state.eventSubtype))?.[0]||state.eventType;
@@ -808,6 +808,13 @@ const shopFormatOrder=['premium','interactive_essential','interactive_gif','inte
 const shopStartingCents=code=>{const prices=(getProduct(code)?.variants||[]).map(v=>Number(v.priceCents)).filter(v=>Number.isFinite(v)&&v>0);return prices.length?Math.min(...prices):0;};
 const shopRank=code=>code==='cinematic_interactive'?2:code==='cinematic_video'?1:0;
 const shopPriceOrder=(a,b)=>shopRank(b)-shopRank(a)||shopStartingCents(b)-shopStartingCents(a);
+function groupCinematics(items){
+ const cinema=items.filter(x=>SCENE_PRODUCTS.has(x.code));if(!cinema.length)return items;
+ const first=cinema[0],prices=cinema.flatMap(x=>getProduct(x.code)?.variants.map(v=>Number(v.priceCents))||[]);
+ const group={...first,code:'cinematic',coverCode:first.code,name:'Cinematográfico',description:'Uma história de cinema personalizada. Escolha em vídeo ou interativo.',price:startingPrice(prices)};
+ return items.flatMap(x=>x===first?[group]:SCENE_PRODUCTS.has(x.code)?[]:[x]);
+}
+function shopCinematicOptions(){return shopItems().filter(x=>SCENE_PRODUCTS.has(x.code)).sort((a,b)=>a.code==='cinematic_video'?-1:b.code==='cinematic_video'?1:0);}
 function shopItems(){
  if(shopFamily==='invitation')return Object.keys(PRODUCTS).sort(shopPriceOrder).filter(code=>getProduct(code)?.variants.length&&shopEventAllowed(code,activeShopEvent())).map(code=>{const p=getProduct(code),prices=p.variants.map(x=>Number(x.priceCents));return {code,name:PRODUCTS[code].title,description:formatShort[code]||PRODUCTS[code].description,price:prices.length>1?startingPrice(prices):money(prices[0]),available:true};});
  if(shopFamily==='identity')return ateliePackages.slice().sort((a,b)=>(b.purchaseAvailable?Number(b.priceCents)||0:0)-(a.purchaseAvailable?Number(a.priceCents)||0:0)).map(x=>({code:x.code,coverCode:'atelie_'+x.code,name:x.name,description:eventAtelieCopy(x.shortDescription),price:x.purchaseAvailable?money(x.priceCents):'Consultar disponibilidade',available:!!x.purchaseAvailable,source:x}));
@@ -878,8 +885,8 @@ async function loadShopArt(revision){
 function shopConfig(){
  const p=currentProduct();if(!p)return '';
  const variants=p.variants.slice().sort((a,b)=>Number(a.sceneCount||0)-Number(b.sceneCount||0));
- const options=variants.length>1?'<section class="shop-detail-section"><h2>Quantidade de cenas</h2><p>Cada cena é uma parte animada da história do convite. Mais cenas permitem incluir mais momentos, cenários e detalhes.</p><label class="shop-variant-label" for="shop-variant">Cenas e valor</label><select class="shop-select" id="shop-variant"><option value="">Selecione uma opção</option>'+variants.map(v=>'<option value="'+clean(v.code)+'" '+(v.code===state.variantCode?'selected':'')+'>'+clean(v.sceneCount?v.sceneCount+(Number(v.sceneCount)===1?' cena':' cenas'):v.name)+' · '+money(v.priceCents)+(sceneRecommendation(v.sceneCount)?' · '+clean(sceneRecommendation(v.sceneCount)):'')+'</option>').join('')+'</select><p>A abertura já está incluída. Para uma história curtinha, sugerimos 3 cenas; para uma mais completa, 6.</p></section>':'';
- return options;
+ if(variants.length<=1)return '';
+ return '<section class="shop-detail-section shop-scene-section"><h2>02. Escolha suas cenas</h2><p>Cada cena é uma parte animada da história do convite. A abertura já está incluída.</p><fieldset class="shop-inline-scenes"><legend>Confira todos os valores e escolha seu pacote</legend>'+variants.map(v=>'<label><input type="radio" name="shop-inline-scene" value="'+clean(v.code)+'" '+(v.code===state.variantCode?'checked':'')+'><span><strong>'+clean(v.sceneCount?v.sceneCount+(Number(v.sceneCount)===1?' cena':' cenas'):v.name)+'</strong>'+(sceneRecommendation(v.sceneCount)?'<small>'+clean(sceneRecommendation(v.sceneCount))+'</small>':'')+'</span><b>'+money(v.priceCents)+'</b></label>').join('')+'</fieldset><select id="shop-variant" hidden aria-hidden="true" tabindex="-1"><option value="">Selecione uma opção</option>'+variants.map(v=>'<option value="'+clean(v.code)+'" '+(v.code===state.variantCode?'selected':'')+'>'+clean(v.name)+'</option>').join('')+'</select></section>';
 }
 function shopDeliveryModels(event){event=shopEventBase(event);const models=[];for(const p of catalog?.products||[]){if(!PRODUCTS[p.code]||!commercialEventAllowed(p.code,event))continue;for(const v of p.variants)models.push({label:PRODUCTS[p.code].title+(v.sceneCount?' · '+v.sceneCount+' cenas':'')+' · '+money(v.priceCents),item:{productCode:p.code,variantCode:v.code,addonCodes:[]}});}for(const p of ateliePackages.filter(x=>x.purchaseAvailable&&x.variantCode))models.push({label:'Identidade Visual · '+p.name+' · '+money(p.priceCents),item:{productCode:'atelie_'+p.code,variantCode:p.variantCode,addonCodes:[]}});for(const p of retrosPackages.filter(x=>x.previewAvailable&&x.variantCode))models.push({label:'Retrospectiva · '+p.name+' · '+money(p.previewPriceCents),item:{productCode:p.productCode,variantCode:p.variantCode,addonCodes:[]}});return models;}
 function mountShopDelivery(context,items){bindShopDelivery(root,{date:cartEventDate,eventType:context==='home'?'':state.eventType,items,request,context,modelsForEvent:shopDeliveryModels,eventBase:shopEventBase,homeSelection:homeDeliverySelection,onHomeSelection:value=>{homeDeliverySelection=value;},onDate:date=>{cartEventDate=date;save();}});}
@@ -971,39 +978,44 @@ function renderShop(){
  const stage=storefrontStage(shopView);if(stage)trackStoreStage(stage);
  let html;
  if(shopView==='home')html=shopHome(servicePrice,(storefrontSettings.featured??['cinematic_video','cinematic_interactive']).flatMap(code=>{const p=getProduct(code);if(!p?.variants.length)return [];const prices=p.variants.map(v=>Number(v.priceCents));return [{code,name:PRODUCTS[code].title,description:formatShort[code],price:prices.length>1?startingPrice(prices):money(prices[0])}];}),storefrontSettings,shopDeliveryHtml(cartEventDate,'home',SHOP_EVENTS),visibleShopPortfolio('',true));
- else if(shopView==='browse')html=shopBrowse(SHOP_EVENTS,shopBrowseFilter,shopFormatOrder.slice().sort(shopPriceOrder).flatMap(code=>{const p=getProduct(code);const event=shopBrowseFilter||SHOP_EVENTS.find(([key])=>shopEventAllowed(code,key))?.[0];if(!p?.variants.length||!event||!shopEventAllowed(code,event))return [];const prices=p.variants.map(v=>Number(v.priceCents));return [{code,event,name:PRODUCTS[code].title,description:formatShort[code],price:prices.length>1?startingPrice(prices):money(prices[0])}];}),visibleShopPortfolio(shopBrowseFilter));
+ else if(shopView==='browse')html=shopBrowse(SHOP_EVENTS,shopBrowseFilter,groupCinematics(shopFormatOrder.slice().sort(shopPriceOrder).flatMap(code=>{const p=getProduct(code);const event=shopBrowseFilter||SHOP_EVENTS.find(([key])=>shopEventAllowed(code,key))?.[0];if(!p?.variants.length||!event||!shopEventAllowed(code,event))return [];const prices=p.variants.map(v=>Number(v.priceCents));return [{code,event,name:PRODUCTS[code].title,description:formatShort[code],price:prices.length>1?startingPrice(prices):money(prices[0])}];})),visibleShopPortfolio(shopBrowseFilter));
  else if(shopView==='events')html=shopEvents(shopFamily,shopEntry?SHOP_EVENTS.filter(x=>shopEventAllowed(shopEntry,x[0])):SHOP_EVENTS);
  else if(shopView==='subtype'){
  const choices=state.eventType==='other'?[...(!shopEntry||shopEventAllowed(shopEntry,'birthday_adult')?[['birthday_adult','Aniversário adulto']]:[]),...(!shopEntry||shopEventAllowed(shopEntry,'celebration')?EVENT_SUBTYPES.celebration.map(([value,label])=>['celebration:'+value,label]):[]),...EVENT_SUBTYPES.other]:EVENT_SUBTYPES[state.eventType]||[];
  html=shopHeading(labelForEvent(),'Qual é a celebração?')+'<div class="shop-options">'+choices.map(x=>'<button class="shop-option" data-action="shop-subtype" data-value="'+clean(x[0])+'">'+clean(x[1])+' <span>›</span></button>').join('')+'</div>';
  }
- else if(shopView==='catalog')html=shopCatalogue(shopFamily,activeShopEvent(),shopItems())+(shopFamily==='invitation'?visibleShopPortfolio(activeShopEvent()):'');
+ else if(shopView==='catalog')html=shopCatalogue(shopFamily,activeShopEvent(),shopFamily==='invitation'?groupCinematics(shopItems()):shopItems())+(shopFamily==='invitation'?visibleShopPortfolio(activeShopEvent()):'');
+ else if(shopView==='detail'&&shopCode==='cinematic'&&shopFamily==='invitation'){
+ html=shopCinematicChoice(activeShopEvent(),shopCinematicOptions());
+ }
  else if(shopView==='detail'){
  const item=shopItems().find(x=>x.code===shopCode);if(!item){shopView='catalog';renderShop();return;}
  const includes=shopFamily==='identity'?(item.source.scopeApproved?item.source.includedItems.map(eventAtelieCopy):[]):shopFamily==='retrospective'?(item.source.included||[]):(INVITATION_INCLUDES[item.code]||[]);
  const priced=shopFamily==='invitation'&&quote&&liveQuoteKey===quoteKey()?money(quote.totalCents):item.price;
- html=shopDetail({family:shopFamily,event:activeShopEvent(),item,includes,configuration:shopFamily==='invitation'?shopConfig():shopFamily==='retrospective'?'<p class="shop-detail-section">Até '+Number(item.source.maxVideoSeconds)+' segundos por vídeo; '+Number(item.source.maxTotalVideoSeconds)/60+' minutos de material bruto no total.</p>':'',price:priced,available:item.available&&(shopFamily!=='invitation'||Boolean(currentVariant()&&quote&&liveQuoteKey===quoteKey())),needsScenes:item.available&&shopFamily==='invitation'&&SCENE_PRODUCTS.has(item.code)&&!Boolean(currentVariant()&&quote&&liveQuoteKey===quoteKey()),error:shopError,delivery:''});
+ html=shopDetail({family:shopFamily,event:activeShopEvent(),item,includes,configuration:shopFamily==='invitation'?shopConfig():shopFamily==='retrospective'?'<p class="shop-detail-section">Até '+Number(item.source.maxVideoSeconds)+' segundos por vídeo; '+Number(item.source.maxTotalVideoSeconds)/60+' minutos de material bruto no total.</p>':'',price:priced,available:item.available&&(shopFamily!=='invitation'||Boolean(currentVariant()&&quote&&liveQuoteKey===quoteKey())),needsScenes:item.available&&shopFamily==='invitation'&&SCENE_PRODUCTS.has(item.code)&&!Boolean(currentVariant()&&quote&&liveQuoteKey===quoteKey()),showScenePrice:shopFamily==='invitation'&&SCENE_PRODUCTS.has(item.code),error:shopError,delivery:''});
  }else{shopView='home';renderShop();return;}
  root.innerHTML='<section class="shop-shell" data-shop-view="'+clean(shopView)+'">'+(shopView!=='home'?'<button type="button" class="shop-nav-back" data-action="shop-back">← Voltar</button>':'')+html+'</section>';markShopHistory(shopView);
  root.setAttribute('aria-busy','false');shopBag();
  void loadShopArt(revision);
  if(shopView==='home'||shopView==='browse'||(shopView==='catalog'&&shopFamily==='invitation'))void loadShopGeneralGallery(revision);
  if(shopView==='home'){mountShopTestimonials(root);mountShopDelivery('home',[]);}mountShopPortfolio(root);
+ root.querySelectorAll('input[name="shop-inline-scene"]').forEach(radio=>radio.addEventListener('change',()=>{const select=root.querySelector('#shop-variant');if(radio.checked&&select){select.value=radio.value;select.dispatchEvent(new Event('change'));}}));
  root.querySelector('#shop-variant')?.addEventListener('change',async ev=>{
  const select=ev.target,value=select.value,button=root.querySelector('[data-shop-purchase]'),price=root.querySelector('.shop-detail-price'),purchase=root.querySelector('.shop-purchase');if(!button)return;
- const prev=state.variantCode;select.disabled=true;button.disabled=true;button.textContent='Conferindo valor…';root.setAttribute('aria-busy','true');
+ const prev=state.variantCode;const radios=[...root.querySelectorAll('input[name="shop-inline-scene"]')];radios.forEach(r=>r.disabled=true);select.disabled=true;button.disabled=true;button.textContent='Conferindo valor…';root.setAttribute('aria-busy','true');
  let error='';try{if(!value){state.variantCode='';quote=null;liveQuoteKey='';}else{if(!currentProduct()?.variants.some(v=>v.code===value))throw new Error('Selecione uma configuração válida.');state.variantCode=value;await refreshQuote();}save();}
  catch(e){state.variantCode=prev;select.value=prev;quote=null;liveQuoteKey='';error=e.message||'Não foi possível conferir o valor.';}
  if(revision!==shopRenderRevision||!select.isConnected)return;
- const ready=Boolean(currentVariant()&&quote&&liveQuoteKey===quoteKey()),chooseScenes=SCENE_PRODUCTS.has(state.productCode)&&!ready;button.disabled=!ready&&!chooseScenes;button.textContent=ready||chooseScenes?'Adicionar à sacola':'Indisponível';if(chooseScenes)button.setAttribute('aria-haspopup','dialog');else button.removeAttribute('aria-haspopup');select.disabled=false;
- if(price)price.textContent=ready?money(quote.totalCents):shopItems().find(x=>x.code===shopCode)?.price||'';
+ const ready=Boolean(currentVariant()&&quote&&liveQuoteKey===quoteKey()),chooseScenes=SCENE_PRODUCTS.has(state.productCode)&&!ready;button.disabled=!ready;button.textContent=ready?'Continuar':chooseScenes?'Escolha as cenas acima':'Indisponível';button.removeAttribute('aria-haspopup');select.disabled=false;radios.forEach(r=>{r.disabled=false;r.checked=r.value===state.variantCode;});
+ if(price)price.textContent=ready?money(quote.totalCents):shopItems().find(x=>x.code===shopCode)?.price||'';const total=root.querySelector('.shop-purchase-price');if(total)total.textContent=ready?money(quote.totalCents):'Escolha as cenas';
  root.querySelector('.shop-error')?.remove();if(error){const p=document.createElement('p');p.className='shop-error';p.setAttribute('role','alert');p.textContent=error;purchase?.prepend(p);}
 
- markShopHistory(shopView);root.setAttribute('aria-busy','false');select.focus({preventScroll:true});
+ markShopHistory(shopView);root.setAttribute('aria-busy','false');radios.find(r=>r.checked)?.focus({preventScroll:true});
  });
 }
 function shopNavigate(view){shopError='';shopView=view;renderShop();window.scrollTo(0,0);}
 async function openShopDetail(code,requestedScenes=0){
+ if(code==='cinematic'&&shopFamily==='invitation'){if(!shopCinematicOptions().length)return;shopCode=code;shopError='';state.creation='invitation';state.intent='story';state.productCode='';state.variantCode='';state.addonCodes=[];quote=null;liveQuoteKey='';directCatalogSelection=true;shopView='detail';save();renderShop();window.scrollTo(0,0);return;}
  const item=shopItems().find(x=>x.code===code);if(!item)return;
  shopCode=code;shopError='';
  if(shopFamily==='invitation'){
@@ -1064,7 +1076,7 @@ async function handleShopAction(action,value){
  if(action==='shop-filter'){if(value&&!shopEventDef(value))return true;shopBrowseFilter=value;state.shopBrowseFilter=value;save();renderShop();return true;}
  if(action==='shop-contact'){const contact=document.getElementById('shop-whatsapp');if(contact?.href&&!contact.hidden)window.open(contact.href,'_blank','noopener,noreferrer');else window.open('https://www.instagram.com/libriconvites/','_blank','noopener,noreferrer');return true;}
  if(action==='shop-hero'){shopReturnView='catalog';shopFamily='invitation';shopEntry='';if(state.eventType)shopNavigate('catalog');else shopNavigate('events');return true;}
- if(action==='shop-feature'){shopReturnView=shopView==='browse'?'browse':'catalog';if(!PRODUCTS[value]||!getProduct(value)?.variants.length)return true;shopFamily='invitation';shopEntry=value;if(shopView==='browse'&&shopBrowseFilter&&shopEventAllowed(value,shopBrowseFilter)){await shopChooseCategory(shopBrowseFilter);return true;}if(shopView!=='browse'&&state.eventType&&shopEventAllowed(value,activeShopEvent())){shopEntry='';await openShopDetail(value);}else shopNavigate('events');return true;}
+ if(action==='shop-feature'){shopReturnView=shopView==='browse'?'browse':'catalog';if(value!=='cinematic'&&(!PRODUCTS[value]||!getProduct(value)?.variants.length))return true;shopFamily='invitation';shopEntry=value;if(shopView==='browse'&&shopBrowseFilter&&shopEventAllowed(value,shopBrowseFilter)){await shopChooseCategory(shopBrowseFilter);return true;}if(shopView!=='browse'&&state.eventType&&shopEventAllowed(value,activeShopEvent())){shopEntry='';await openShopDetail(value);}else shopNavigate('events');return true;}
  if(action==='shop-family'){shopReturnView='catalog';if(value==='invitation'){restoreCartCelebration();shopFamily='invitation';shopEntry='';state.entryProductCode='';state.entryViewExamples=false;shopBrowseFilter='';shopNavigate('events');return true;}if(!['identity','retrospective'].includes(value))return true;shopFamily=value;shopEntry='';if(state.eventType)shopNavigate('catalog');else shopNavigate('events');return true;}
  if(action==='shop-events'){shopNavigate('events');return true;}
  if(action==='shop-event'){if(value==='other'&&(!shopEntry||shopEventAllowed(shopEntry,value)))await shopEventChosen('other','','other');else if(shopEventDef(value)&&(!shopEntry||shopEventAllowed(shopEntry,value)))await shopChooseCategory(value);return true;}
@@ -1074,6 +1086,7 @@ async function handleShopAction(action,value){
  else if((EVENT_SUBTYPES[state.eventType]||[]).some(x=>x[0]===value))await shopEventChosen(state.eventType,value);return true;
  }
  if(action==='shop-catalog'){shopNavigate(shopReturnView);return true;}
+ if(action==='shop-cinematic-format'){if(shopCode==='cinematic'&&shopCinematicOptions().some(x=>x.code===value))await openShopDetail(value);return true;}
  if(action==='shop-detail'){shopReturnView='catalog';await openShopDetail(value);return true;}
  if(action==='shop-addon'){if(!currentVariant()||!availableGroups().some(g=>g[0]===value))return true;const options=catalog.addons.filter(a=>a.group===value);if(options.length===1)await advanceGuided(value,hasGroup(value)?null:options[0].code);else openAddonGroup(value,true);return true;}
  if(action==='shop-addons-back'){if(!cartAddonBusy){cartError='';if(shopHistoryEntries.get(shopHistoryCurrent)?.prior!=null)shopBack();else renderCart();}return true;}

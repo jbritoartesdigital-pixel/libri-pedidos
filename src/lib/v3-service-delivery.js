@@ -15,7 +15,10 @@ function check(s,version){
  if(!['in_production','approved'].includes(s.production_status))fail('Inicie a produção ou conclua a prévia já publicada antes de entregar.');
  if(!Number.isSafeInteger(version)||version!==s.production_version)fail('Atualize a ficha antes de continuar.');
 }
-function interactive(s){return s.family==='convite'&&/^interactive_/.test(s.product_code);}
+function interactive(s){return s.family==='convite'&&(/^interactive_/.test(s.product_code)||s.product_code==='cinematic_interactive');}
+function cinematic(s){return s.family==='convite'&&['cinematic_video','cinematic_interactive'].includes(s.product_code);}
+// Direct file download, preserving the optional Drive resource key. Google may still require confirmation or sign-in.
+export function driveFileDownload(value){try{const u=new URL(value);if(u.protocol!=='https:'||u.hostname!=='drive.google.com'||u.username||u.password||u.port)return null;const parts=u.pathname.split('/').filter(Boolean);const id=parts[0]==='file'&&parts[1]==='d'?parts[2]:u.pathname==='/open'?u.searchParams.get('id'):'';if(!id||!(/^[A-Za-z0-9_-]+$/).test(id))return null;const result=new URL('https://drive.google.com/uc');result.searchParams.set('export','download');result.searchParams.set('id',id);if(u.searchParams.get('resourcekey'))result.searchParams.set('resourcekey',u.searchParams.get('resourcekey'));return result.href;}catch{return null;}}
 function link(value){
  try{const u=new URL(value);if(u.protocol==='https:'&&!u.username&&!u.password&&u.port===''&&(u.hostname==='libriconvites.com.br'||u.hostname.endsWith('.libriconvites.com.br')))return u.href;}catch{}
  fail('Informe o link HTTPS publicado no domínio da Libri.',422);
@@ -25,7 +28,8 @@ export async function getV3Delivery(db,s,{admin=false}={}){
  const available=delivered&&Date.now()<Date.parse(s.download_until);
  const rows=(await db.prepare('SELECT id,filename,mime_type,size_bytes,purged_at FROM v3_service_final_files WHERE service_id=? ORDER BY id').bind(s.id).all()).results||[];
  return {delivered,deliveredAt:s.delivered_at,downloadUntil:s.download_until,originalsUntil:s.originals_until,downloadAvailable:available,
- interactiveRequired:interactive(s),interactiveUrl:delivered?s.interactive_url:null,
+ interactiveRequired:interactive(s),videoRequired:cinematic(s),interactiveUrl:delivered?s.interactive_url:null,
+ externalDownloadUrl:available&&cinematic(s)&&s.external_delivery_channel==='drive'?driveFileDownload(s.external_delivery_url):null,
  externalChannel:delivered?s.external_delivery_channel:null,externalUrl:available?s.external_delivery_url:null,
  files:(admin||delivered?rows:[]).map(r=>({id:r.id,filename:r.filename,mimeType:r.mime_type,sizeBytes:r.size_bytes,available:!r.purged_at&&(available||admin&&!delivered)})),
  warning:available&&Date.parse(s.download_until)-Date.now()<=7*DAY?'Baixe seus arquivos antes do vencimento.':null};
@@ -77,6 +81,7 @@ export async function deliverV3Service(env,token,family,input={}){
  const files=(await env.DB.prepare('SELECT r2_key FROM v3_service_final_files WHERE service_id=? AND purged_at IS NULL').bind(s.id).all()).results||[];
  const url=interactive(s)&&(!externalDone||input.interactiveUrl)?link(input.interactiveUrl):null;
  const external=externalDone?{channel:'whatsapp',url:null}:family==='retrospectiva'?externalV3RetroMedia({channel:input.externalChannel,url:input.externalUrl}):(input.externalUrl?externalV3RetroMedia({channel:'drive',url:input.externalUrl}):null);
+ if(!externalDone&&cinematic(s)&&(!external?.url||!driveFileDownload(external.url)))fail('Informe o link do arquivo de vídeo no Google Drive (não uma pasta).',422);
  if(!external&&!url&&!files.length)fail('Informe o link do Google Drive para entregar os arquivos finais.',422);
  if(!externalDone&&files.length&&!env.FILES)fail('Armazenamento indisponível.',503);
  for(const f of externalDone?[]:files){if(!await env.FILES.head(f.r2_key))fail('Um arquivo final está indisponível. Confira antes de entregar.');}

@@ -1412,7 +1412,7 @@ test('cinematic interactive delivery requires both public invitation and Drive v
  await assert.rejects(deliverV3Service(env,token,family,{version:0,confirmed:true,interactiveUrl:invite}),/arquivo de vídeo/);
  await assert.rejects(deliverV3Service(env,token,family,{version:0,confirmed:true,interactiveUrl:invite,externalUrl:'https://drive.google.com/drive/folders/test'}),/não uma pasta/);
  const done=await deliverV3Service(env,token,family,{version:0,confirmed:true,interactiveUrl:invite,externalUrl:video});
- assert.equal(done.interactiveUrl,invite);assert.equal(done.externalUrl,video);assert.equal(done.externalDownloadUrl,'https://drive.google.com/uc?export=download&id=VideoTest&resourcekey=test');
+ assert.equal(done.interactiveUrl,invite);assert.equal(done.externalUrl,video);assert.equal(done.externalDownloadUrl,'https://drive.usercontent.google.com/download?export=download&id=VideoTest&resourcekey=test');
  db.sqlite.prepare("UPDATE v3_order_services SET download_until='2000-01-01T00:00:00Z' WHERE id=?").run(s.id);
  const expired=(await getV3ModularBriefing(db,token)).services.find(x=>x.family===family).delivery;
  assert.equal(expired.interactiveUrl,invite);assert.equal(expired.externalDownloadUrl,null);assert.equal(expired.externalUrl,null);

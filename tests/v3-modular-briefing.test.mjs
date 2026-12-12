@@ -1090,16 +1090,19 @@ test('V120 admin ZIP includes modular questions and authorized originals, not th
  db.sqlite.prepare("UPDATE v3_order_briefing_drafts SET data_json=json_set(data_json,'$.private_photo_authorization','sim') WHERE order_id=? AND module='convite'").run(order.orderId);
  db.sqlite.prepare("INSERT INTO v3_service_uploads(order_id,family,field_key,original_filename,mime_type,size_bytes,r2_key) VALUES(?,'convite','person_photos','foto.jpg','image/jpeg',4,'test-authorized')").run(order.orderId);
  db.sqlite.prepare("INSERT INTO v3_service_uploads(order_id,family,field_key,original_filename,mime_type,size_bytes,r2_key) VALUES(?,'convite','outfit_photos','roupa.jpg','image/jpeg',4,'test-not-authorized')").run(order.orderId);
+ for(const [field,key] of [['person_full_body','body-photo'],['reference_files','reference-photo'],['decoration_photos','decoration-photo']]){
+   db.sqlite.prepare("INSERT INTO v3_service_uploads(order_id,family,field_key,original_filename,mime_type,size_bytes,r2_key) VALUES(?,'convite',?,'foto.jpg','image/jpeg',4,?)").run(order.orderId,field,key);
+ }
  const requested=[];const response=await downloadV2OrderFolder({DB:db,FILES:{get:async key=>{requested.push(key);return {body:new Response(new Uint8Array([255,216,255,217])).body};}}},order.orderCode||'LIBRI-9000');
  assert.equal(response.status,200);assert.match(response.headers.get('content-type'),/application\/zip/);
  assert.match(response.headers.get('content-disposition'),/ - 4 ANOS \(JARDIM V120\)\.zip/);
  const bytes=new Uint8Array(await response.arrayBuffer()),raw=new TextDecoder().decode(bytes);
- assertZipRoot(bytes,['00_INICIO_DE_NOVO_PROJETO.txt','DADOS_DO_CONVITE/resumo_pedido.txt','DADOS_DO_CONVITE/dados_do_convite.txt','FOTOS/aniversariante_01.jpg','IDENTIDADE_VISUAL/briefing_identidade.txt']);
+ assertZipRoot(bytes,['00_INICIO_DE_NOVO_PROJETO.txt','DADOS_DO_CONVITE/resumo_pedido.txt','DADOS_DO_CONVITE/dados_do_convite.txt','FOTOS/aniversariante_01.jpg','FOTOS/corpo_inteiro_01.jpg','FOTOS/referencia_01.jpg','FOTOS/decoracao_01.jpg','IDENTIDADE_VISUAL/briefing_identidade.txt']);
  const starter=zipTextEntry(bytes,'00_INICIO_DE_NOVO_PROJETO.txt'),summary=zipTextEntry(bytes,'DADOS_DO_CONVITE/resumo_pedido.txt');
  assert.match(starter,/SERVIÇOS CONTRATADOS/);assert.match(starter,/BRIEFING \/ PEDIDO:[\s\S]*Jardim V120[\s\S]*Musica V120/);
  assert.doesNotMatch(starter,/^Cliente:|^WhatsApp:|^Total original:/m);assert.match(summary,/^Cliente:/m);
  assert.equal((starter.match(/Jardim V120/g)||[]).length,1);
- assert.match(raw,/00_INICIO_DE_NOVO_PROJETO\.txt/);assert.match(raw,/Mapa de Fontes V29/);assert.match(raw,/Correções Ativas V2\.9 CUMULATIVA/);assert.match(raw,/BRIEFING \/ PEDIDO:[\s\S]*Jardim V120[\s\S]*Musica V120/);assert.match(raw,/Jardim V120/);assert.match(raw,/Musica V120/);assert.match(raw,/FOTOS\/aniversariante_01\.jpg/);assert.match(raw,/IDENTIDADE_VISUAL\/briefing_identidade.txt/);assert.deepEqual(requested,['test-authorized']);assert.ok(!raw.includes(order.publicToken));
+ assert.match(raw,/00_INICIO_DE_NOVO_PROJETO\.txt/);assert.match(raw,/Mapa de Fontes V29/);assert.match(raw,/Correções Ativas V2\.9 CUMULATIVA/);assert.match(raw,/BRIEFING \/ PEDIDO:[\s\S]*Jardim V120[\s\S]*Musica V120/);assert.match(raw,/Jardim V120/);assert.match(raw,/Musica V120/);assert.match(raw,/FOTOS\/aniversariante_01\.jpg/);assert.match(raw,/IDENTIDADE_VISUAL\/briefing_identidade.txt/);assert.deepEqual(requested,['test-authorized','body-photo','reference-photo','decoration-photo']);assert.doesNotMatch(raw,/FOTOS\/(?:CORPO_INTEIRO|ANIVERSARIANTES_ADICIONAIS)\/|REFERENCIAS\/referencia_|DECORACAO\/decoracao_/);assert.ok(!raw.includes(order.publicToken));
 });
 
 import {startV3ServiceFromBriefing} from '../src/lib/v3-service-agenda.js';

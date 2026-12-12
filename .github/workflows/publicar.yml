@@ -1,5 +1,5 @@
 name: Publicar Portal de Pedidos
-# Release checkout, briefing e Pix: publicacao autorizada em 2026-12-11; PRs 253 e 254 consolidados.
+# Release Central e Agenda: correção visual dos temas, PR 255.
 on:
   workflow_dispatch:
     inputs:

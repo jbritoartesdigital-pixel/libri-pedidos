@@ -1,5 +1,5 @@
 name: Publicar Portal de Pedidos
-# Release Loja analytics: publicacao autorizada em 2026-12-11.
+# Release checkout, briefing e Pix: publicacao autorizada em 2026-12-11; PRs 253 e 254 consolidados.
 on:
   workflow_dispatch:
     inputs:

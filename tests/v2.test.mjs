@@ -3147,7 +3147,7 @@ test('ZIP export keeps real JPEG PNG TXT and PDF file extensions for ChatGPT and
   assert.doesNotMatch(starter,/^CLIENTE$|^COMERCIAL$|^E-mail:|^Taxas registradas:/m);
   assert.match(summary,/^CLIENTE$|^COMERCIAL$/m);
   assert.match(raw, /00_INICIO_DE_NOVO_PROJETO\.txt/);
-  assert.match(raw, /Mapa de Fontes V29/);
+  assert.match(raw, /Mapa de Fontes V31/);
   assert.match(raw, /BRIEFING \/ PEDIDO:[\s\S]*Pacote de mídias/);
   assert.match(raw, /DADOS_DO_CONVITE\/dados_do_convite\.txt/);
   assert.match(raw, /DADOS_DO_CONVITE\/resumo_pedido\.txt/);

@@ -54,10 +54,6 @@ export async function uploadV3ServiceImage(request,env,token,family){
    await env.FILES.put(key,file.stream(),{httpMetadata:{contentType:mime,cacheControl:'private, no-store'}});
    try{
      const statements=[old?env.DB.prepare('UPDATE v3_service_uploads SET original_filename=?,mime_type=?,size_bytes=?,r2_key=? WHERE id=? AND order_id=? AND family=?').bind(String(file.name||'imagem').slice(0,200),mime,file.size,key,old.id,ctx.order.id,family):env.DB.prepare('INSERT INTO v3_service_uploads(order_id,family,field_key,original_filename,mime_type,size_bytes,r2_key) VALUES(?,?,?,?,?,?,?)').bind(ctx.order.id,family,fieldKey,String(file.name||'imagem').slice(0,200),mime,file.size,key)];
-     if(rule.requiresUploadAuthorization){
-       statements.push(env.DB.prepare("UPDATE v3_order_briefing_drafts SET data_json=json_set(data_json,'$.private_photo_authorization','sim'),revision=revision+1,updated_at=datetime('now') WHERE order_id=? AND module=?").bind(ctx.order.id,family));
-       statements.push(env.DB.prepare("INSERT INTO v2_order_history(order_id,action_code,description,metadata_json,created_at) VALUES(?,'v3_photo_upload_authorized','Declaração de autorização registrada no envio das imagens.',?,datetime('now'))").bind(ctx.order.id,JSON.stringify({family,fieldKey,source:'customer_upload'})));
-     }
      const [r]=await env.DB.batch(statements);
      if(old)await env.FILES.delete(old.r2_key).catch(()=>{});
      return {id:old?Number(old.id):Number(r.meta.last_row_id)};

@@ -3140,7 +3140,7 @@ test('ZIP export keeps real JPEG PNG TXT and PDF file extensions for ChatGPT and
   const raw = new TextDecoder().decode(bytes);
   const filename=decodeURIComponent(response.headers.get('content-disposition').split("filename*=UTF-8''")[1]);
   assert.equal(filename,'PACOTE DE MÍDIAS.zip');
-  assertZipRoot(bytes,['00_INICIO_DE_NOVO_PROJETO.txt','DADOS_DO_CONVITE/dados_do_convite.txt','DADOS_DO_CONVITE/resumo_pedido.txt','FOTOS/aniversariante_01.jpeg','REFERENCIAS/referencia_01.png','DOCUMENTOS/termos_aceitos.txt']);
+  assertZipRoot(bytes,['00_INICIO_DE_NOVO_PROJETO.txt','DADOS_DO_CONVITE/dados_do_convite.txt','DADOS_DO_CONVITE/resumo_pedido.txt','FOTOS/aniversariante_01.jpeg','FOTOS/referencia_01.png','DOCUMENTOS/termos_aceitos.txt']);
   const starter=zipTextEntry(bytes,'00_INICIO_DE_NOVO_PROJETO.txt');
   const summary=zipTextEntry(bytes,'DADOS_DO_CONVITE/resumo_pedido.txt');
   assert.match(starter,/BRIEFING \/ PEDIDO:[\s\S]*Pacote de mídias/);
@@ -3152,7 +3152,7 @@ test('ZIP export keeps real JPEG PNG TXT and PDF file extensions for ChatGPT and
   assert.match(raw, /DADOS_DO_CONVITE\/dados_do_convite\.txt/);
   assert.match(raw, /DADOS_DO_CONVITE\/resumo_pedido\.txt/);
   assert.match(raw, /FOTOS\/aniversariante_01\.jpeg/);
-  assert.match(raw, /REFERENCIAS\/referencia_01\.png/);
+  assert.match(raw, /FOTOS\/referencia_01\.png/);
   assert.match(raw, /DOCUMENTOS\/termos_aceitos\.txt/);
   assert.match(raw, /JPEGIMAGE/);
   assert.match(raw, /PNGIMAGE/);

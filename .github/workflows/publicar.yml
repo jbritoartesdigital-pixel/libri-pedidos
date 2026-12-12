@@ -1,5 +1,5 @@
 name: Publicar Portal de Pedidos
-# Release Central e Agenda: correção visual dos temas, PR 255.
+# Release ZIP de produção: pasta única FOTOS, PR 256.
 on:
   workflow_dispatch:
     inputs:

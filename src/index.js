@@ -335,7 +335,11 @@ async function handleAdminV2Api(
   if(sensitive){
     // A confirmed incoming Pix is a bookkeeping entry, not a transfer/refund.
     // Keep authenticated session, confirmation, idempotency and sensitive audit.
-    const receipt=request.method==='POST'&&(/^\/api\/admin\/v2\/orders\/LIBRI-\d+\/v3\/finance\/(pix|balance)$/.test(url.pathname)||url.pathname==='/api/admin/v2/finance/payments');
+    let receipt=request.method==='POST'&&/^\/api\/admin\/v2\/orders\/LIBRI-\d+\/v3\/finance\/(pix|balance)$/.test(url.pathname);
+    if(request.method==='POST'&&url.pathname==='/api/admin/v2/finance/payments'){
+      // The legacy endpoint also accepts refunds; those still require recent authentication.
+      try{const input=await request.clone().json();receipt=['deposit','balance','full_payment'].includes(input?.paymentType);}catch{receipt=false;}
+    }
     if(!receipt){const fresh=await requireRecentAdminSession(request,env);if(fresh)return fresh;}
     const actor=await adminSessionActor(request,env);
     const audit=await env.DB.prepare('INSERT INTO v2_admin_sensitive_audit(route,method,session_id,device_label,occurred_at) VALUES(?,?,?,?,?)').bind(url.pathname,request.method,actor?.sessionId??null,actor?.deviceLabel??null,new Date().toISOString()).run();auditId=audit.meta?.last_row_id||null;

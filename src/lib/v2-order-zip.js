@@ -1336,32 +1336,28 @@ function uploadEntries(
     },
 
     outfit: {
-      folder:
-        'ROUPA',
+      folder: 'FOTOS',
 
       base:
         'roupa',
     },
 
     reference: {
-      folder:
-        'REFERENCIAS',
+      folder: 'FOTOS',
 
       base:
         'referencia',
     },
 
     addon: {
-      folder:
-        'ADICIONAIS',
+      folder: 'FOTOS',
 
       base:
         'adicional',
     },
 
     other: {
-      folder:
-        'ADICIONAIS/OUTROS',
+      folder: 'FOTOS',
 
       base:
         'outro',
@@ -1377,22 +1373,16 @@ function uploadEntries(
           ]
           || definitions.other;
 
-        counters[
-          upload.category
-        ] =
+        counters[definition.base] =
           (
-            counters[
-              upload.category
-            ]
+            counters[definition.base]
             || 0
           )
           + 1;
 
         const number =
           String(
-            counters[
-              upload.category
-            ],
+            counters[definition.base],
           )
             .padStart(
               2,
@@ -1901,10 +1891,18 @@ async function buildV3ZipEntries(db,bundle,ctx){
   for(const u of uploads){
     const service=services.find(s=>s.family===u.family),rule=schemas.get(u.family)?.uploadRules.find(r=>r.fieldKey===u.field_key);
     if(!service||!rule?.authorized||service.originals_until&&Date.now()>=Date.parse(service.originals_until))continue;
-    const category=/^extra_honoree_face_\d+$/.test(u.field_key)?'FOTOS/ANIVERSARIANTES_ADICIONAIS':{person_photos:'FOTOS',person_full_body:'FOTOS/CORPO_INTEIRO',outfit_photos:'ROUPA',clothing_reference_photos:'ROUPA',decoration_photos:'DECORACAO',gallery_photos:'GALERIA',wedding_identity_files:'IDENTIDADE_VISUAL',gift_list_photos:'LISTA_DE_PRESENTES',reference_files:'REFERENCIAS',childPhotos:'IDENTIDADE_VISUAL/FOTOS',referenceFiles:'IDENTIDADE_VISUAL/REFERENCIAS'}[u.field_key]||(folders[u.family]+'/IMAGENS');
-    const count=(counts.get(category)||0)+1;counts.set(category,count);
-    const base=/^extra_honoree_face_\d+$/.test(u.field_key)?u.field_key:u.field_key==='person_photos'?personBaseName(order.event_type):u.field_key==='person_full_body'?'corpo_inteiro':u.field_key==='decoration_photos'?'decoracao':['outfit_photos','clothing_reference_photos'].includes(u.field_key)?'roupa':u.field_key==='childPhotos'?'crianca':'referencia';
-    entries.push({path:category+'/'+base+'-'+String(count).padStart(2,'0')+(extensionFromMime(u.mime_type)||'.bin'),kind:'r2',r2Key:u.r2_key,expectedSize:Number(u.size_bytes||0)});
+    const prefix={
+      person_photos:personBaseName(order.event_type),person_full_body:'corpo_inteiro',
+      outfit_photos:'roupa',clothing_reference_photos:'roupa',decoration_photos:'decoracao',
+      gallery_photos:'galeria',wedding_identity_files:'identidade_visual',
+      gift_list_photos:'lista_de_presentes',reference_files:'referencia',
+      childPhotos:'atelie_crianca',referenceFiles:'atelie_referencia',
+    };
+    const base=/^extra_honoree_face_\d+$/.test(u.field_key)
+      ? 'aniversariante_adicional_'+u.field_key.split('_').pop()
+      : (Object.hasOwn(prefix,u.field_key)?prefix[u.field_key]:safeNamePart(u.family+'_'+u.field_key));
+    const count=(counts.get(base)||0)+1;counts.set(base,count);
+    entries.push({path:'FOTOS/'+base+'-'+String(count).padStart(2,'0')+(extensionFromMime(u.mime_type)||'.bin'),kind:'r2',r2Key:u.r2_key,expectedSize:Number(u.size_bytes||0)});
   }
   entries.push(...contractEntries(bundle));
   const terms=termsText(bundle);if(terms)entries.push({path:'DOCUMENTOS/termos-aceitos.txt',kind:'text',text:terms});

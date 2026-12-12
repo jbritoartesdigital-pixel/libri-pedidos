@@ -217,7 +217,7 @@ export async function renderCentral(openOrder,{ordersOnly=false}={}) {
   const followupAction=item=>{const f=followupByCode.get(item.code);if(!ordersOnly&&!f?.nextContactDay&&!['briefing_pending','awaiting_payment','balance_pending'].includes(item.status)&&!recoverableCodes.has(item.code))return '';return '<div class="followup-line"><small>'+(f?.lastContactAt?'Último contato: '+esc(dateBr(f.lastContactAt.slice(0,10))):'Sem contato registrado')+(f?.nextContactDay?' · Retorno '+esc(dateBr(f.nextContactDay)):'')+'</small><button type="button" class="btn btn-ghost btn-small" data-followup="'+esc(item.code)+'">Registrar contato / retorno</button></div>';};
   const todayItems=[...todayMap.values()].sort((a,b)=>a.priority===0&&b.priority!==0?-1:b.priority===0&&a.priority!==0?1:(a.due||'9999').localeCompare(b.due||'9999')||a.priority-b.priority||a.code.localeCompare(b.code)).map(x=>({...x,attentionReason:[...x.reasons,...(x.due?['Prazo '+dateBr(x.due)]:[])].join(' · '),statusLabel:!ordersOnly&&['adjustments','waiting_customer'].includes(x.status)?'Em acompanhamento':x.statusLabel||'Entrega a conferir'}));
   const filters=[['all','Todas',null],['due','Entregas até hoje',dueCodes],['ready','Prontos para produzir',readyCodes],['returns','Retornos devidos',returnCodes],['payment','Pagamentos pendentes',paymentCodes],['recovery','Recuperar vendas',recoverableCodes]];
-  const filterButtons=filters.map(([key,label,codes])=>'<button type="button" class="central-focus-filter" data-central-filter="'+key+'" aria-pressed="'+(key==='all')+'"><strong>'+todayItems.filter(x=>!codes||codes.has(x.code)).length+'</strong><span>'+label+'</span></button>').join('');
+  const filterButtons=filters.map(([key,label,codes])=>{const count=todayItems.filter(x=>!codes||codes.has(x.code)).length;return '<button type="button" class="central-focus-filter" data-central-filter="'+key+'" data-empty="'+(count===0)+'" aria-pressed="'+(key==='all')+'"><strong>'+count+'</strong><span>'+label+'</span></button>';}).join('');
   viewRoot.innerHTML = `
     ${!ordersOnly?`<section class="central-greeting" aria-label="Resumo do dia"><div><h2>Seu dia, em ordem.</h2><p>${esc(dateBr(c.today))}</p></div></section>`:''}
     ${ordersOnly?`<div class="recovery-quick"><a href="#central-recovery" class="central-recovery-link"><span><strong>Recuperar vendas</strong><small>${(c.modularQueues?.recoverable||[]).length} oportunidades para conferir</small></span><span aria-hidden="true">›</span></a></div>`:''}
@@ -227,7 +227,7 @@ export async function renderCentral(openOrder,{ordersOnly=false}={}) {
         <div>
           <h2>Precisa da sua atenção</h2>
         </div>
-        <span class="status" id="central-visible-count">${todayItems.length} pedidos</span>
+        <span class="status" id="central-visible-count">${todayItems.length} ${todayItems.length===1?'pedido':'pedidos'}</span>
       </div>
 
       ${!ordersOnly?'<div class="central-focus-filters" aria-label="Filtrar prioridades">'+filterButtons+'</div>':''}

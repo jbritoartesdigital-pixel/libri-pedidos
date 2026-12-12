@@ -2461,3 +2461,36 @@ html:has(body.libri-v3-area-body){background:#fcfaf7}
 
 /* Compact invite sharing, without increasing the delivered card height. */
 .v3-invite-actions{display:flex;align-items:stretch;gap:6px;flex-wrap:wrap}.v3-invite-actions>.btn{margin:0;min-height:42px;padding:9px 10px;font-size:13px;line-height:1.25;min-width:0;text-align:center}.v3-invite-actions>.btn.primary{flex:1 1 174px}.v3-invite-actions>[data-copy-invite]{flex:0 0 auto;white-space:nowrap}
+
+/* Manual checkout: normal document scrolling, readable theme-aware cards and a compact payment summary. */
+html:has(body.libri-manual-body){min-height:100%;overflow-x:clip;background:#fbf5f3}
+body.libri-manual-body{height:auto;max-height:none;min-height:100dvh;overflow:visible;display:flow-root;overscroll-behavior:auto;--bg:var(--private-bg);--surface:var(--private-surface);--surface-solid:var(--private-surface);--ink:var(--private-ink);--muted:var(--private-muted);--line:var(--private-line);--rose:var(--private-rose)}
+body.libri-manual-body .site-header{width:min(940px,calc(100% - 32px));max-width:940px}
+#app.libri-manual-checkout{display:block;width:min(940px,100%);max-width:940px;max-height:none;min-height:0;height:auto;overflow:visible}
+.libri-manual-checkout .manual-shell{height:auto;min-height:0;overflow:visible;gap:14px;padding:16px 16px 0}
+.libri-manual-checkout .manual-heading h1{font-size:clamp(28px,5.8vw,36px);margin:4px 0}
+.libri-manual-checkout .manual-heading p{font-size:14px}
+.libri-manual-checkout .manual-scroll{flex:none;overflow:visible;min-height:0;gap:12px;padding:0;overscroll-behavior:auto}
+.libri-manual-checkout .manual-event,.libri-manual-checkout .manual-cart-item{padding:12px;gap:6px 12px}
+.libri-manual-checkout .studio-manual-section-title{font:400 22px/1.2 var(--private-serif);letter-spacing:0;color:var(--private-ink)}
+.libri-manual-checkout .studio-manual-addons-toggle{min-height:52px;padding:10px 12px}
+.libri-manual-checkout .studio-manual-addons-toggle strong{font:400 21px/1.2 var(--private-serif)}
+.libri-manual-checkout #manualOptionalAddons:not([hidden]){padding-top:9px}
+.libri-manual-checkout .manual-extras-list{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;border:0;border-radius:0;background:transparent;overflow:visible}
+.libri-manual-checkout .manual-extras-list>.studio-manual-row,.libri-manual-checkout .manual-extras-list>.studio-manual-quantity-row{background:var(--private-surface);color:var(--private-ink);border:1px solid var(--private-line);border-radius:12px;min-height:80px;padding:9px 10px;gap:9px;box-sizing:border-box}
+.libri-manual-checkout .manual-extras-list>.studio-manual-row:is([aria-pressed=true],:has(input:checked)),.libri-manual-checkout .manual-extras-list>.studio-manual-quantity-row:has(input[type=checkbox]:checked){background:color-mix(in srgb,var(--private-rose) 11%,var(--private-surface));border-color:var(--private-rose)}
+.libri-manual-checkout .private-addon-art{width:60px;height:60px;object-fit:cover;border-radius:8px;background:var(--private-bg)}
+.libri-manual-checkout .studio-manual-copy strong{display:block;font-size:14px;line-height:1.3;color:var(--private-ink)}
+.libri-manual-checkout .studio-manual-copy small,.libri-manual-checkout .studio-manual-price small,.libri-manual-checkout .studio-manual-quantity-choice small{font-size:11px;line-height:1.35;color:var(--private-muted)}
+.libri-manual-checkout .studio-manual-price{max-width:40%}
+.libri-manual-checkout .studio-manual-row b{font-size:12px;white-space:normal;color:var(--private-rose)}
+.libri-manual-checkout .manual-terms-fixed{gap:9px}
+.libri-manual-checkout .manual-terms{padding:12px}
+.libri-manual-checkout .manual-terms[open]{max-height:none;overflow:visible}
+.libri-manual-checkout .manual-terms-check{min-height:30px;gap:8px;font-size:13px;color:var(--private-ink)}
+.libri-manual-checkout .manual-footer{position:sticky;bottom:0;z-index:3;background:var(--private-bg);padding:10px 0 max(12px,env(safe-area-inset-bottom,0px));gap:7px;border-top:1px solid var(--private-line)}
+.libri-manual-checkout .manual-footer .manual-total{background:transparent;padding:0 0 2px}
+.libri-manual-checkout .manual-primary{min-height:48px;border-radius:12px;background:var(--private-rose);color:#fff}
+@media(min-width:820px){.libri-manual-checkout .manual-extras-list{grid-template-columns:repeat(2,minmax(0,1fr))}.libri-manual-checkout .manual-footer{display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,1fr);align-items:center;gap:12px}.libri-manual-checkout .manual-payment-split,.libri-manual-checkout .manual-quote-status{grid-column:1/-1}}
+@media(max-width:380px){.libri-manual-checkout .manual-shell{padding-inline:12px}.libri-manual-checkout .private-addon-art{width:48px;height:48px}.libri-manual-checkout .manual-extras-list>.studio-manual-row,.libri-manual-checkout .manual-extras-list>.studio-manual-quantity-row{gap:7px;padding:8px;min-height:70px}.libri-manual-checkout .studio-manual-copy strong{font-size:13px}}
+@media(prefers-color-scheme:dark){html:has(body.libri-manual-body){background:#211b20;color-scheme:dark}body.libri-manual-body{--private-rose:#e2b3bd}.libri-manual-checkout .manual-primary,.libri-manual-checkout .private-coupon-row button{background:#b77f8d;color:#21161b}.libri-manual-checkout .studio-manual-checkbox[data-checked=true]::after{border-color:#21161b}}

@@ -39,8 +39,7 @@ export async function uploadV3ServiceImage(request,env,token,family){
    const ctx=await access(env.DB,token,family,true);
    const schema=buildV3ModuleSchema(ctx.order,ctx.services,family,ctx.drafts);
    const rule=schema.uploadRules.find(r=>r.fieldKey===fieldKey);
-   if(!rule||(!rule.authorized&&!rule.requiresUploadAuthorization))error('Salve as respostas e autorizações necessárias antes do envio.',403);
-   if(rule.requiresUploadAuthorization&&form.get('authorizationAccepted')!=='true')error('Confirme a declaração de uso das imagens ao enviar.',403);
+   if(!rule||!rule.authorized)error('Esta categoria de imagens não está disponível para o pedido.',403);
    const replaceId=String(form.get('replaceId')||'');
    let old=null;
    if(replaceId){

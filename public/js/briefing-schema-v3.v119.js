@@ -99,7 +99,7 @@ export function buildV3ModuleSchema(order,services,module,drafts={}){
     // Keep event-wide answers together; avoid empty sections.
     for(const sec of sections)if(sec.id==='visual')sec.title='Direção criativa';
     if(addedInvite){const extras=inviteSchema.sections.filter(s=>s.id==='event').flatMap(s=>s.fields).filter(f=>!sharedKeys.has(f.key)||['event_time','venue_name','venue_address'].includes(f.key));if(extras.length)sections.unshift(section('added_event','Dados adicionais do convite',extras));}
-    // Permission is declared at upload, not a separate briefing question.
+    // The service terms cover private production use; never request a second declaration here.
     const gift=service.snapshot.blackLibri?.gift;
     if(gift?.config?.giftOnly){
       const prize=gift.config.blackLibriPrizeCode;
@@ -111,7 +111,7 @@ export function buildV3ModuleSchema(order,services,module,drafts={}){
       sections.push(section('black_gift','Seu presente Black Libri',fields));
     }
     const original=inviteSchema.uploadRules,person=original.find(r=>r.fieldKey==='person_photos'),outfit=original.find(r=>r.fieldKey==='outfit_photos'),refs=original.find(r=>r.fieldKey==='reference_files');
-    const personal=r=>({...r,authorized:data.private_photo_authorization==='sim',requiresUploadAuthorization:true});
+    const personal=r=>({...r,authorized:data.private_photo_authorization!=='não'});
     const uploadRules=[
       ...(person?[personal({...person,label:wedding?'Fotos do casal':debut?'Foto do rosto da debutante':'Foto do rosto',help:wedding?'Fotos juntos ou separados, como preferirem.':'Uma foto nítida da pessoa.',min:data.appearance_choice==='yes'?1:0}),...(!wedding?[personal({...person,fieldKey:'person_full_body',label:'Foto de corpo inteiro',help:'Opcional: uma foto em pé.',min:0,max:3})]:[]),personal({...outfit||person,fieldKey:outfit?'outfit_photos':'clothing_reference_photos',label:wedding?'Referências dos trajes':debut?'Referências do vestido':'Foto da roupa',help:'Opcional: envie a roupa desejada.',min:0,max:2})]:[]),
       ...(wedding&&data.wedding_identity==='yes'?[{...refs,fieldKey:'wedding_identity_files',label:'Identidade visual ou monograma',min:0,max:5}]:[]),
@@ -121,7 +121,7 @@ export function buildV3ModuleSchema(order,services,module,drafts={}){
       {...refs,fieldKey:'decoration_photos',label:'Foto da decoração',help:'Opcional: cores, mesa ou decoração da festa.',min:0,max:4},
       {...refs,label:'Outras referências',help:'Opcional: inspirações que ajudem na criação.',min:0}
     ];
-    return {...inviteSchema,sections:sections.filter(s=>s.fields.length),uploadRules};
+    return {...inviteSchema,sections:sections.filter(s=>s.fields.length),uploadRules:uploadRules.map(r=>({...r,authorized:r.authorized!==false}))};
   }
   if(module==='identidade_visual'){
     const config=service.snapshot.variant?.config?.atelie||{};

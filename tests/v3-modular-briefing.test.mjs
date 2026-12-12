@@ -1202,9 +1202,9 @@ test('V126 invitation photo requirements follow explicit appearance and no separ
   const s=buildV3ModuleSchema(order,services,'convite',{convite:{appearance_choice:choice,outfit_choice:'send_photo'}});
   assert.ok(!s.sections.flatMap(s=>s.fields).some(f=>f.key==='private_photo_authorization'));
   const rule=s.uploadRules.find(r=>r.fieldKey==='person_photos');
-  if(choice==='no')assert.equal(rule,undefined);else{assert.equal(rule.min,choice==='yes'?1:0);assert.equal(rule.requiresUploadAuthorization,true);}
+  if(choice==='no')assert.equal(rule,undefined);else{assert.equal(rule.min,choice==='yes'?1:0);assert.equal(rule.authorized,true);assert.ok(!rule.requiresUploadAuthorization);}
   if(choice!=='yes')assert.ok(s.uploadRules.every(r=>r.min===0));
-  if(choice==='yes'){assert.deepEqual(s.uploadRules.filter(r=>r.min>0).map(r=>r.fieldKey),['person_photos']);assert.ok(s.uploadRules.some(r=>r.fieldKey==='person_full_body'&&r.min===0&&r.requiresUploadAuthorization));assert.ok(s.uploadRules.some(r=>r.fieldKey==='decoration_photos'&&r.min===0));assert.ok(s.uploadRules.some(r=>r.fieldKey==='outfit_photos'&&r.min===0));}
+  if(choice==='yes'){assert.deepEqual(s.uploadRules.filter(r=>r.min>0).map(r=>r.fieldKey),['person_photos']);assert.ok(s.uploadRules.some(r=>r.fieldKey==='person_full_body'&&r.min===0&&r.authorized));assert.ok(s.uploadRules.some(r=>r.fieldKey==='decoration_photos'&&r.min===0));assert.ok(s.uploadRules.some(r=>r.fieldKey==='outfit_photos'&&r.min===0));}
  }
 });
 test('V126 submission exposes module and field keys for missing information',async t=>{
@@ -1216,20 +1216,21 @@ test('V126 submission exposes module and field keys for missing information',asy
  assert.ok(data.details.fields.some(f=>f.module==='convite'&&f.key==='location_url'));
  assert.ok(!data.details.fields.some(f=>f.key==='person_photos'||f.key==='private_photo_authorization'));
 });
-test('V126 private invitation upload requires declaration at upload, not a separate answer',async t=>{
+test('Private invitation uploads use existing service terms without redundant declaration',async t=>{
  const {db,order}=await paid(t),token=order.publicToken,objects=new Map();
  await saveV3ModuleDraft(db,token,'convite',{revision:0,data:{appearance_choice:'yes',private_photo_authorization:'sim'}});
  assert.equal((await getV3ModularBriefing(db,token)).modules.find(m=>m.module==='convite').data.private_photo_authorization,undefined);
  const env={DB:db,FILES:{put:async(k,v)=>objects.set(k,v),delete:async k=>objects.delete(k)}};
  const url=new URL('https://test/api/v2/customer-area/'+token+'/v3/briefing/convite/uploads');
- const call=async (accepted,replaceId)=>{const form=new FormData();if(replaceId)form.set('replaceId',String(replaceId));form.set('fieldKey','person_photos');form.set('file',new Blob([new Uint8Array([255,216,255,224,0,0,0,0,0,0,0,0,0,0,0,0])],{type:'image/jpeg'}),'foto.jpg');if(accepted)form.set('authorizationAccepted','true');return handleCustomerBriefingV3Api(new Request(url,{method:'POST',body:form}),env,url);};
- assert.equal((await call(false)).status,403);assert.equal(objects.size,0);
- assert.equal((await call(true)).status,201);assert.equal(objects.size,1);
- const m=(await getV3ModularBriefing(db,token)).modules.find(m=>m.module==='convite');assert.equal(m.data.private_photo_authorization,'sim');assert.equal(m.revision,2);
+ const call=async (fieldKey='person_photos',replaceId)=>{const form=new FormData();if(replaceId)form.set('replaceId',String(replaceId));form.set('fieldKey',fieldKey);form.set('file',new Blob([new Uint8Array([255,216,255,224,0,0,0,0,0,0,0,0,0,0,0,0])],{type:'image/jpeg'}),'foto.jpg');return handleCustomerBriefingV3Api(new Request(url,{method:'POST',body:form}),env,url);};
+ assert.equal((await call('invalid_field')).status,403);assert.equal(objects.size,0);
+ assert.equal((await call()).status,201);assert.equal(objects.size,1);
+ const m=(await getV3ModularBriefing(db,token)).modules.find(m=>m.module==='convite');assert.equal(m.data.private_photo_authorization,undefined);assert.equal(m.revision,1);
  const oldKey=[...objects.keys()][0],id=m.uploads[0].id;
- assert.equal((await call(true,id)).status,201);assert.equal(objects.size,1);assert.ok(!objects.has(oldKey));
- const updated=(await getV3ModularBriefing(db,token)).modules.find(m=>m.module==='convite');assert.equal(updated.uploads[0].id,id);assert.equal(updated.revision,3);
- await saveV3ModuleDraft(db,token,'convite',{revision:3,data:{appearance_choice:'no'}});
+ assert.equal((await call('person_photos',id)).status,201);assert.equal(objects.size,1);assert.ok(!objects.has(oldKey));
+ const updated=(await getV3ModularBriefing(db,token)).modules.find(m=>m.module==='convite');assert.equal(updated.uploads[0].id,id);assert.equal(updated.revision,1);
+ assert.equal((await call('reference_files')).status,201);assert.equal((await call('decoration_photos')).status,201);assert.equal(objects.size,3);
+ await saveV3ModuleDraft(db,token,'convite',{revision:1,data:{appearance_choice:'no'}});
  assert.ok(!(await getV3ModularBriefing(db,token)).modules.find(m=>m.module==='convite').schema.uploadRules.some(r=>r.fieldKey==='person_photos'));
 });
 

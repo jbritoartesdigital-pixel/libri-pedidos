@@ -1,6 +1,6 @@
 // Browser-only simulation. No requests to order, payment, upload or WhatsApp APIs.
-import {buildV3ModuleSchema} from './briefing-schema-v3.v119.js?v=129';
-import {startV3CustomerArea} from './client-v2-area-v3.js?v=151';
+import {buildV3ModuleSchema} from './briefing-schema-v3.v119.js?v=158';
+import {startV3CustomerArea} from './client-v2-area-v3.js?v=158';
 export const SIM_TOKEN='ord_'+'0'.repeat(36);
 export const SIM_KEY='libriCustomerSimulationV1';
 export function beginCustomerSimulation({quote,eventType,eventSubtype,form,window}){
@@ -40,7 +40,6 @@ export async function startCustomerSimulation(root){
   const rule=m.schema.uploadRules.find(x=>x.fieldKey===fieldKey);
   const replaceId=body.get('replaceId'),old=replaceId?m.uploads.find(x=>String(x.id)===String(replaceId)&&x.fieldKey===fieldKey):null;
   if(!rule||replaceId&&!old||!old&&m.uploads.filter(x=>x.fieldKey===fieldKey).length>=rule.max)throw Error('Limite de arquivos atingido.');
-  if(rule.requiresUploadAuthorization)m.data.private_photo_authorization='sim';
   const id=String(Date.now())+String(Math.random()).slice(2,8);
   // Retain only filename/count, not image bytes. No network transfer.
   const previewId=String(old?.id||id);if(previewUrls.has(previewId))URL.revokeObjectURL(previewUrls.get(previewId));previewUrls.set(previewId,URL.createObjectURL(file));

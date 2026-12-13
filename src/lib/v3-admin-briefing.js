@@ -52,6 +52,15 @@ export async function getV3AdminBriefing(db,token){
  if(!brief.locked){const ctx=financialCtx;await Promise.all(ctx.services.map(async s=>{const line=brief.services.find(x=>x.family===s.family);[line.delivery,line.capacityRelease,line.supplementCatalog,line.changeCatalog]=await Promise.all([getV3Delivery(db,s,{admin:true}),getV3CapacityRelease(db,s,{eligible:!ctx.order.archived_at&&ctx.finance?.fullyPaid===true}),supplementCatalog(db,s),changeCatalog(db,ctx,s)]);line.whatsappActions=ctx.order.archived_at?[]:v3ServiceWhatsappActions({service:line,customer,order:ctx.order});}));}
  brief.referral=referral;
  brief.deliveryReferral=!brief.locked&&brief.services.some(s=>s.delivery?.delivered)?await customerReferral(db,token):null;
+ // The customer token is only included in a ready-to-send WhatsApp action, never as a standalone admin field.
+ if(!brief.locked&&!brief.cancellation&&!order.archived_at&&brief.orderStatus!=='cancelled'&&brief.services.some(s=>['available','in_progress'].includes(s.briefingStatus)&&s.productionStatus==='pending'&&brief.modules.some(m=>m.module===s.family&&m.editable))){
+  const phone=String(brief.customer.whatsapp||'').replace(/\D/g,'');
+  if(/^\d{10,15}$/.test(phone)&&/^ord_[a-f0-9]{36}$/.test(order.public_token||'')){
+   const name=String(brief.customer.name||'').trim().split(/\s+/)[0];
+   const message=(name?'Oi, '+name+'!':'Olá!')+' 💕 Vamos completar os dados do seu pedido?\n\nAcesse o link abaixo e preencha o briefing com as informações necessárias para a produção:\nhttps://pedidos.libriconvites.com.br/meu-pedido/'+order.public_token+'\n\nSe já começou a preencher, basta continuar de onde parou. Qualquer dúvida, estou por aqui! ✨';
+   brief.briefingWhatsappAction={kind:'briefing',label:'Solicitar preenchimento do briefing',url:'https://wa.me/'+phone+'?text='+encodeURIComponent(message)};
+  }
+ }
  brief.customerAccessLinks=await readV3AccessLinks(db,financialCtx,{admin:true});
  return brief;
 }

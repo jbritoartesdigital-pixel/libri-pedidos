@@ -172,7 +172,12 @@ test('Admin reviews or reopens one submitted service without releasing productio
  assert.equal(reopened.services.find(s=>s.family==='convite').briefingStatus,'available');
  assert.equal(reopened.modules.find(m=>m.module==='identidade_visual').revision,2);
  assert.equal((await getV3ModularBriefing(db,order.publicToken)).services.find(s=>s.family==='identidade_visual').complementNote,'Informe as cores das artes.');
- assert.ok(!JSON.stringify(await getV3AdminBriefing(db,order.publicToken)).includes(order.publicToken));
+ const adminBrief=await getV3AdminBriefing(db,order.publicToken);
+ const {briefingWhatsappAction,...restAdmin}=adminBrief;
+ assert.equal(briefingWhatsappAction.kind,'briefing');
+ assert.equal(new URL(briefingWhatsappAction.url).origin,'https://wa.me');
+ assert.ok(new URL(briefingWhatsappAction.url).searchParams.get('text').includes('https://pedidos.libriconvites.com.br/meu-pedido/'+order.publicToken));
+ assert.ok(!JSON.stringify(restAdmin).includes(order.publicToken));
  const resp=await worker.fetch(new Request('https://test/api/admin/v2/orders/'+order.orderCode+'/v3/briefing/identidade_visual/review',{method:'POST',headers:{'content-type':'application/json'},body:'{}'}),{DB:db},{waitUntil(){}});
  assert.equal(resp.status,401);
 });

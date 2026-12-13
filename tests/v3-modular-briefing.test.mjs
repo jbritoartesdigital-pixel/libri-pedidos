@@ -172,7 +172,12 @@ test('Admin reviews or reopens one submitted service without releasing productio
  assert.equal(reopened.services.find(s=>s.family==='convite').briefingStatus,'available');
  assert.equal(reopened.modules.find(m=>m.module==='identidade_visual').revision,2);
  assert.equal((await getV3ModularBriefing(db,order.publicToken)).services.find(s=>s.family==='identidade_visual').complementNote,'Informe as cores das artes.');
- assert.ok(!JSON.stringify(await getV3AdminBriefing(db,order.publicToken)).includes(order.publicToken));
+ const adminBrief=await getV3AdminBriefing(db,order.publicToken);
+ const {briefingWhatsappAction,...restAdmin}=adminBrief;
+ assert.equal(briefingWhatsappAction.kind,'briefing');
+ assert.equal(new URL(briefingWhatsappAction.url).origin,'https://wa.me');
+ assert.ok(new URL(briefingWhatsappAction.url).searchParams.get('text').includes('https://pedidos.libriconvites.com.br/meu-pedido/'+order.publicToken));
+ assert.ok(!JSON.stringify(restAdmin).includes(order.publicToken));
  const resp=await worker.fetch(new Request('https://test/api/admin/v2/orders/'+order.orderCode+'/v3/briefing/identidade_visual/review',{method:'POST',headers:{'content-type':'application/json'},body:'{}'}),{DB:db},{waitUntil(){}});
  assert.equal(resp.status,401);
 });
@@ -1152,7 +1157,10 @@ test('V125 admin editor saves, submits and audits the modular briefing without c
  const admin=await getV3AdminBriefing(db,token),s=admin.services.find(s=>s.family==='identidade_visual');
  assert.equal(s.briefingStatus,'completed');assert.equal(s.productionStatus,'pending');assert.equal(admin.payment.fullyPaid,true);
  assert.ok(admin.history.some(h=>h.action==='v3_admin_briefing_submitted'));
- assert.ok(!JSON.stringify(admin).includes(token));
+ const {briefingWhatsappAction,...adminWithoutWhatsapp}=admin;
+ assert.ok(!JSON.stringify(adminWithoutWhatsapp).includes(token));
+ assert.equal(briefingWhatsappAction.kind,'briefing');
+ assert.ok(new URL(briefingWhatsappAction.url).searchParams.get('text').includes('https://pedidos.libriconvites.com.br/meu-pedido/'+token));
  const redirect=await call('customer-area');assert.equal(redirect.status,302);assert.equal(redirect.headers.get('location'),'/meu-pedido/'+token);
  const noAuth=await worker.fetch(new Request('https://test'+base+'customer-area',{redirect:'manual'}),env,{waitUntil(){}});assert.equal(noAuth.status,401);
  const invalid=await call('lifecycle','POST',{confirmed:true,action:'delete',orderCode:order.orderCode});assert.equal(invalid.status,409);

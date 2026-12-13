@@ -1,5 +1,5 @@
 import {buildDeliveryMessage} from './admin-v3-delivery-message.js?v=20261211-portal-4';
-import {customerMessageSuggestions} from './admin-v3-customer-messages.js';
+import {customerMessageSuggestions} from './admin-v3-customer-messages.js?v=20261213-briefing-link';
 import {v3FieldHtml} from './client-v2-area-v3.js?v=151';
 import {buildV3ModuleSchema} from './briefing-schema-v3.v119.js?v=129';
 import {orderGalleryHtml,bindOrderGallery} from './admin-order-gallery.v124.js';
@@ -52,7 +52,7 @@ export async function openV3AdminOrder(code,initial,onChanged,initialView={}){
  }
  function customerSuggestionsHtml(){
  const suggestions=customerMessageSuggestions(brief);
- return suggestions.length?'<details class="card"><summary>Respostas sugeridas e pós-venda</summary>'+suggestions.map(m=>'<p>'+esc(m.message)+'</p><a class="btn btn-secondary" href="'+esc(m.url)+'" target="_blank" rel="noopener noreferrer">'+esc(m.label)+'</a>').join('')+'<small>Revise no WhatsApp antes de enviar. Nenhum envio automático.</small></details>':'';
+ return suggestions.length?'<details class="card"><summary>Respostas sugeridas e pós-venda</summary>'+suggestions.map(m=>'<p>'+esc(m.message).replace(/\n/g,'<br>')+'</p><a class="btn btn-secondary" href="'+esc(m.url)+'" target="_blank" rel="noopener noreferrer">'+esc(m.label)+'</a>').join('')+'<small>Revise no WhatsApp antes de enviar. Nenhum envio automático.</small></details>':'';
  }
  function customerAccessHtml(){
  const links=brief.customerAccessLinks||[];if(!links.length||brief.lifecycle?.archived||brief.cancellation)return '';

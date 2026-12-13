@@ -16,7 +16,15 @@ export function customerMessageSuggestions(brief){
  }
  if(allDone){add('feedback','Pedir avaliação','Queria saber como foi sua experiência com a Libri. Se puder me contar o que achou ou deixar um depoimento, vou adorar receber seu feedback!');return out;}
  if(paid.remainingCents>0)add('balance','Responder sobre saldo','Seu pedido ainda tem um saldo pendente. Se precisar de ajuda com o pagamento, estou por aqui.');
- if(services.some(s=>s.briefingStatus!=='completed'&&s.productionStatus==='pending'))add('briefing','Responder sobre os dados','Podemos conferir os dados que faltam para o seu pedido por aqui. Se já me enviou tudo, vou revisar antes de pedir novamente.');
+ if(services.some(s=>['available','in_progress'].includes(s.briefingStatus)&&s.productionStatus==='pending')){
+  const action=brief.briefingWhatsappAction;
+  try{
+   const url=new URL(action?.url||''),message=url.searchParams.get('text')||'';
+   if(url.origin==='https://wa.me'&&url.pathname==='/'+phone&&!url.username&&!url.password&&/https:\/\/pedidos\.libriconvites\.com\.br\/meu-pedido\/ord_[a-f0-9]{36}(?:\s|$)/.test(message)){
+    out.push({kind:'briefing',label:'Solicitar preenchimento do briefing',message,url:url.href});
+   }
+  }catch{/* No valid private link: never invent one. */}
+ }
  if(services.some(s=>['in_production','waiting_customer','adjustments','approved'].includes(s.productionStatus)))add('production','Responder sobre produção','Seu pedido está em andamento. Se tiver alguma dúvida sobre os detalhes, pode me chamar por aqui.');
  if(!out.length)add('general','Responder à cliente','Estou acompanhando seu pedido e fico à disposição para te ajudar.');
  return out;

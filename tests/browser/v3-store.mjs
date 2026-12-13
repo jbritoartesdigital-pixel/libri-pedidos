@@ -501,6 +501,18 @@ try{
  assert.equal(await recipient.locator('input[name="shop-inline-scene"]:checked').getAttribute('value'),'cinematic_interactive_3');
  await recipient.locator('input[name="shop-inline-scene"][value="cinematic_interactive_4"]').check();await recipient.locator('[data-shop-purchase]:enabled').waitFor();
  assert.equal(new URL(recipient.url()).searchParams.get('cenas'),'4');await recipientContext.close();
+ const purchaseContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
+ await purchaseContext.addInitScript(()=>localStorage.setItem('libriPrivacyV1','deny'));
+ await purchaseContext.route('**/*',route=>route.request().url().startsWith(origin+'/')?route.continue():route.abort());
+ const purchasePage=await purchaseContext.newPage();purchasePage.on('pageerror',e=>errors.push(e.message));
+ await purchasePage.goto(origin+'/loja?modelo=cinematic_interactive&ocasiao=birthday&cenas=3&direto=sacola');
+ await purchasePage.locator('[data-shop-view="cart"]').waitFor();await purchasePage.locator('[data-action="cart-unified-checkout"]').waitFor();
+ const readPurchase=()=>purchasePage.evaluate(()=>JSON.parse(localStorage.getItem('libriV3Draft')));
+ const directDraft=await readPurchase();assert.equal(directDraft.eventType,'birthday');assert.equal(directDraft.eventSubtype,'Aniversário infantil');assert.equal(directDraft.cartItems.length,1);assert.equal(directDraft.cartItems[0].variantCode,'cinematic_interactive_3');
+ assert.equal(new URL(purchasePage.url()).searchParams.has('direto'),false);
+ await purchasePage.reload();await purchasePage.locator('[data-action="cart-unified-checkout"]').waitFor();assert.equal((await readPurchase()).cartItems.length,1);
+ await click(purchasePage,'cart-unified-checkout');await purchasePage.locator('[data-shop-view="addons"]').waitFor();await click(purchasePage,'shop-addons-continue');
+ await purchasePage.locator('.shop-upsell').waitFor();await click(purchasePage,'shop-suggestions-skip');await purchasePage.locator('#v3-unified-checkout').waitFor();await purchaseContext.close();
  const loadContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
  await loadContext.addInitScript(()=>localStorage.setItem('libriPrivacyV1','deny'));
  const loadPage=await loadContext.newPage();

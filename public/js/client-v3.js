@@ -1578,6 +1578,14 @@ async function init({skipRecovery=false}={}) {
   const entryUrl=new URL(location.href);
   const requested=commercialEntryCode(entryUrl.searchParams.get('modelo'),catalog.products);
   const linkedOccasion=entryUrl.searchParams.get('ocasiao')||'';
+  const directCart=!legacyCommercial&&entryUrl.searchParams.get('direto')==='sacola';
+  const directEvent=shopEventDef(linkedOccasion);
+  const sceneParam=entryUrl.searchParams.get('cenas')||'';
+  const directVariant=directCart&&requested&&SCENE_PRODUCTS.has(requested)&&/^[1-9][0-9]?$/.test(sceneParam)?getProduct(requested)?.variants.find(v=>Number(v.sceneCount)===Number(sceneParam)):null;
+  if(directCart){
+    entryUrl.searchParams.delete('direto');
+    history.replaceState(history.state,'',entryUrl.pathname+entryUrl.search+entryUrl.hash);
+  }
   const linkedMarker=!legacyCommercial?readShopMarker(history.state?.libriStoreHistory):null;
   const linkedVariant=getProduct(requested)?.variants.find(v=>v.code===linkedMarker?.selection?.variantCode);
   const restoreLinkedDetail=Boolean(requested&&linkedMarker?.view==='detail'&&linkedMarker.code===requested&&linkedMarker.selection.productCode===requested&&linkedMarker.routeKey===['detail','invitation',requested,linkedOccasion].join('|')&&String(linkedVariant?.sceneCount||'')===(entryUrl.searchParams.get('cenas')||''));
@@ -1613,6 +1621,21 @@ async function init({skipRecovery=false}={}) {
   if(!legacyCommercial&&acceptedEntry&&shopEventDef(linkedOccasion)&&shopEventAllowed(requested,linkedOccasion)){
     shopFamily='invitation';shopEntry=state.entryProductCode;shopView='events';
     const def=shopEventDef(linkedOccasion);
+    // A complete checkout link may prepare a cart, but must never replace existing services silently.
+    if(directVariant&&directEvent&&(!EVENT_SUBTYPES[def[2]]||def[3])){
+      const subtype=normalizedEventSubtype(def[2],def[3]||'');
+      const same=!state.cartItems.length||sameCelebration(state.eventType,state.eventSubtype,def[2],subtype);
+      const old=state.cartItems.find(x=>cartFamily(x.productCode)==='invitation');
+      if(same&&(!old||(old.productCode===requested&&old.variantCode===directVariant.code))){
+        if(!state.cartItems.length){state.eventType=def[2];state.eventSubtype=subtype;cartExtrasCatalog=Object.create(null);}
+        state.productCode=requested;state.variantCode=directVariant.code;state.creation='invitation';state.intent='story';
+        state.entryProductCode='';state.entrySceneCount=0;state.entryViewExamples=false;shopEntry='';shopCode=requested;
+        if(!old)putCart({productCode:requested,variantCode:directVariant.code,addonCodes:[],comboCode:''});
+        else save();
+        // Preserve the ordinary extras and upsell journey; no order or payment is created here.
+        await openCart();return;
+      }
+    }
     if(state.cartItems.length&&!sameCelebration(state.eventType,state.eventSubtype,def[2],def[3]||state.eventSubtype))renderShop();
     await shopChooseCategory(linkedOccasion);return;
   }

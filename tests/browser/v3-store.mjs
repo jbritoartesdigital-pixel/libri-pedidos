@@ -480,6 +480,27 @@ try{
  await directContext.addInitScript(()=>localStorage.setItem('libriPrivacyV1','deny'));
  await directContext.route('**/*',route=>route.request().url().startsWith(origin+'/')?route.continue():route.abort());
  const directPage=await directContext.newPage();directPage.on('pageerror',e=>errors.push(e.message));await directPage.goto(origin+'/loja?modelo=book&ver=exemplos');await directPage.locator('[data-shop-view="events"]').waitFor();assert.deepEqual(await directPage.locator('[data-action="shop-event"]').evaluateAll(els=>els.map(el=>el.dataset.value)),['wedding','other'],'Link direto do Livro oferece as categorias agrupadas compatíveis');await click(directPage,'shop-event','wedding');await directPage.locator('[data-shop-view="detail"]').waitFor();assert.match(await directPage.locator('.shop-heading h1').innerText(),/Livro/);assert.equal(new URL(directPage.url()).searchParams.has('modelo'),false);await directContext.close();
+ // Shared cinematic links must retain the quantity after choosing the event and be reusable in a clean browser.
+ const sharedContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
+ await sharedContext.addInitScript(()=>localStorage.setItem('libriPrivacyV1','deny'));
+ await sharedContext.route('**/*',route=>route.request().url().startsWith(origin+'/')?route.continue():route.abort());
+ const sharedPage=await sharedContext.newPage();sharedPage.on('pageerror',e=>errors.push(e.message));
+ await sharedPage.goto(origin+'/loja?modelo=cinematic_interactive&cenas=3');
+ await sharedPage.locator('[data-shop-view="events"]').waitFor();await click(sharedPage,'shop-event','birthday');
+ await sharedPage.locator('[data-shop-view="detail"]').waitFor();await sharedPage.locator('[data-shop-purchase]:enabled').waitFor();
+ assert.equal(await sharedPage.locator('input[name="shop-inline-scene"]:checked').getAttribute('value'),'cinematic_interactive_3');
+ const sharedUrl=new URL(sharedPage.url());assert.equal(sharedUrl.searchParams.get('modelo'),'cinematic_interactive');assert.equal(sharedUrl.searchParams.get('ocasiao'),'birthday');assert.equal(sharedUrl.searchParams.get('cenas'),'3');
+ await sharedContext.close();
+ const recipientContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
+ await recipientContext.addInitScript(()=>localStorage.setItem('libriPrivacyV1','deny'));
+ await recipientContext.route('**/*',route=>route.request().url().startsWith(origin+'/')?route.continue():route.abort());
+ const recipient=await recipientContext.newPage();recipient.on('pageerror',e=>errors.push(e.message));await recipient.goto(sharedUrl.href);
+ await recipient.locator('[data-shop-view="detail"]').waitFor();await recipient.locator('[data-shop-purchase]:enabled').waitFor();
+ assert.equal(await recipient.locator('input[name="shop-inline-scene"]:checked').getAttribute('value'),'cinematic_interactive_3');
+ await recipient.reload();await recipient.locator('[data-shop-view="detail"]').waitFor();await recipient.locator('[data-shop-purchase]:enabled').waitFor();
+ assert.equal(await recipient.locator('input[name="shop-inline-scene"]:checked').getAttribute('value'),'cinematic_interactive_3');
+ await recipient.locator('input[name="shop-inline-scene"][value="cinematic_interactive_4"]').check();await recipient.locator('[data-shop-purchase]:enabled').waitFor();
+ assert.equal(new URL(recipient.url()).searchParams.get('cenas'),'4');await recipientContext.close();
  const loadContext=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
  await loadContext.addInitScript(()=>localStorage.setItem('libriPrivacyV1','deny'));
  const loadPage=await loadContext.newPage();

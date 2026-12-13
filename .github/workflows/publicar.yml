@@ -1,5 +1,5 @@
 name: Publicar Portal de Pedidos
-# Release links cinematográficos compartilháveis: PR 257.
+# Release contratação cinematográfica direta: PR 258.
 on:
   workflow_dispatch:
     inputs:

@@ -1,5 +1,5 @@
 name: Publicar Portal de Pedidos
-# Release contratação cinematográfica direta: PR 258.
+# Release mensagem de briefing com link individual: PR 259.
 on:
   workflow_dispatch:
     inputs:

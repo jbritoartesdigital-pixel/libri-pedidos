@@ -1,5 +1,5 @@
 name: Publicar Portal de Pedidos
-# Release ZIP de produção: pasta única FOTOS, PR 256.
+# Release links cinematográficos compartilháveis: PR 257.
 on:
   workflow_dispatch:
     inputs:

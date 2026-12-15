@@ -1384,16 +1384,19 @@ test('customer access links are scoped to purchased add-ons and unavailable befo
  const {db,input}=await setup(['confirmation_libri']);
  const order=await createV3OrderRecords(db,input);
  const ctx=await contextV3Briefing(db,order.publicToken);
- assert.deepEqual((await readV3AccessLinks(db,ctx,{admin:true})).map(x=>x.key),['rsvpPublic','rsvpManager']);
+ assert.deepEqual((await readV3AccessLinks(db,ctx,{admin:true})).map(x=>x.key),['rsvpManager']);
  const saved=await saveV3AccessLinks(db,ctx,{confirmed:true,links:{rsvpPublic:'https://rsvp.libriconvites.com.br/evento',rsvpManager:'https://rsvp.libriconvites.com.br/gerenciar'}});
- assert.equal(saved[0].url,'https://rsvp.libriconvites.com.br/evento');
+ assert.equal(saved[0].url,'https://rsvp.libriconvites.com.br/gerenciar');
+ assert.equal(saved.some(x=>x.key==='rsvpPublic'),false);
  assert.deepEqual(await readV3AccessLinks(db,ctx),[]);
  await assert.rejects(saveV3AccessLinks(db,ctx,{confirmed:true,links:{momentsPublic:'https://moments.libriconvites.com.br/evento'}}),/não contratado/);
  await assert.rejects(saveV3AccessLinks(db,ctx,{confirmed:true,links:{rsvpPublic:'https://libriconvites.com.br.evil.example/test'}}),/HTTPS/);
  const released={...ctx,locked:false};
- assert.equal((await readV3AccessLinks(db,released)).length,2);
- await saveV3AccessLinks(db,ctx,{confirmed:true,links:{rsvpManager:''}});
  assert.equal((await readV3AccessLinks(db,released)).length,1);
+ assert.equal((await readV3AccessLinks(db,released))[0].key,'rsvpManager');
+ await saveV3AccessLinks(db,ctx,{confirmed:true,links:{rsvpManager:''}});
+ assert.equal((await readV3AccessLinks(db,released)).length,0);
+ assert.equal(JSON.parse(db.sqlite.prepare('SELECT links_json FROM v3_customer_access_links WHERE order_id=?').get(ctx.order.id).links_json).rsvpPublic,'https://rsvp.libriconvites.com.br/evento');
  assert.deepEqual(await readV3AccessLinks(db,{...released,cancellation:{status:'completed'}}),[]);
 });
 

@@ -40,3 +40,16 @@ export function buildDeliveryMessage(brief){
  }else lines.push('','Assim que os outros serviços estiverem prontos, te aviso por aqui.');
  return lines.join('\n');
 }
+
+// Copy the exact editable message, not a regenerated or hidden duplicate.
+export async function copyDeliveryMessage(field,clipboard=globalThis.navigator?.clipboard,doc=globalThis.document){
+ const message=field?.value||'';
+ if(!message.trim())return 'empty';
+ if(clipboard?.writeText){
+  try{await clipboard.writeText(message);return 'copied';}catch{}
+ }
+ // Use the visible field inside the drawer, so the mobile selection remains available.
+ try{field.focus();field.select();field.setSelectionRange(0,message.length);}catch{}
+ try{if(doc?.execCommand?.('copy'))return 'copied';}catch{}
+ return 'selected';
+}

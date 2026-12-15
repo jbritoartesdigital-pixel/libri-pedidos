@@ -1,4 +1,4 @@
-import {buildDeliveryMessage} from './admin-v3-delivery-message.js?v=20261215-rsvp';
+import {buildDeliveryMessage,copyDeliveryMessage} from './admin-v3-delivery-message.js?v=20261215-copy';
 import {customerMessageSuggestions} from './admin-v3-customer-messages.js?v=20261213-briefing-link';
 import {v3FieldHtml} from './client-v2-area-v3.js?v=151';
 import {buildV3ModuleSchema} from './briefing-schema-v3.v119.js?v=129';
@@ -51,9 +51,7 @@ export async function openV3AdminOrder(code,initial,onChanged,initialView={}){
  return '<details class="card"><summary>Criar cupom de indicação</summary><p>Defina o benefício para novas clientes. Nenhuma recompensa automática será gerada.</p><label>Tipo <select data-referral-type><option value="percent">Percentual (%)</option><option value="fixed">Valor fixo em centavos</option></select></label><label>Desconto <input type="number" min="1" step="1" data-referral-value></label><label>Limite total de usos <input type="number" min="1" step="1" data-referral-uses></label><button class="btn btn-secondary" data-v3-admin="create-referral">Criar cupom</button></details>';
  }
  function customerSuggestionsHtml(){
- const suggestions=customerMessageSuggestions(brief);
- const feedback=suggestions.find(m=>m.kind==='feedback');
- if(feedback)return '<section class="card"><h3>Mensagem de pós-venda</h3><div class="libri-message-actions"><button type="button" class="btn btn-secondary" data-v3-admin="copy-feedback">Copiar mensagem</button><a class="btn btn-secondary" href="'+esc(feedback.url)+'" target="_blank" rel="noopener noreferrer">Enviar pós-venda</a></div><details><summary>Ver mensagem</summary><p>'+esc(feedback.message)+'</p></details></section>';
+ const suggestions=customerMessageSuggestions(brief).filter(m=>m.kind!=='feedback');
  return suggestions.length?'<details class="card"><summary>Respostas sugeridas</summary>'+suggestions.map(m=>'<p>'+esc(m.message).replace(/\n/g,'<br>')+'</p><a class="btn btn-secondary" href="'+esc(m.url)+'" target="_blank" rel="noopener noreferrer">'+esc(m.label)+'</a>').join('')+'</details>':'';
  }
  function customerAccessHtml(){
@@ -77,7 +75,7 @@ export async function openV3AdminOrder(code,initial,onChanged,initialView={}){
  function unifiedDeliveryHtml(){
  const message=buildDeliveryMessage(brief);if(!message)return '';
  const phone=String(brief.customer?.whatsapp||'').replace(/\D/g,'');
- return '<details class="libri-message-panel" open><summary><strong>Mensagem de entrega</strong><small> · pronta para personalizar</small></summary><textarea class="input" aria-label="Mensagem de entrega" data-delivery-message rows="10">'+esc(message)+'</textarea><div class="libri-message-actions"><button type="button" class="btn btn-secondary" data-v3-admin="copy-delivery-message">Copiar</button>'+(/^\d{10,15}$/.test(phone)?'<button type="button" class="btn btn-primary" data-v3-admin="send-delivery-message">Enviar mensagem de entrega</button>':'')+'</div><small>Revise o texto e os arquivos antes de enviar.</small></details>';
+ return '<details class="libri-message-panel" open><summary><strong>Mensagem de entrega</strong><small> · pronta para personalizar</small></summary><textarea class="input" aria-label="Mensagem de entrega" data-delivery-message rows="10">'+esc(message)+'</textarea><div class="libri-message-actions"><button type="button" class="btn btn-secondary" data-v3-admin="copy-delivery-message">Copiar mensagem</button>'+(/^\d{10,15}$/.test(phone)?'<button type="button" class="btn btn-primary" data-v3-admin="send-delivery-message">Enviar mensagem de entrega</button>':'')+'</div><small data-delivery-copy-status role="status" aria-live="polite" hidden></small><small>Revise o texto e os arquivos antes de enviar.</small></details>';
  }
  function deliveryHtml(s){
  const d=s.delivery;if(!d||!['in_production','approved','delivered'].includes(s.productionStatus))return '';
@@ -295,10 +293,17 @@ export async function openV3AdminOrder(code,initial,onChanged,initialView={}){
  }finally{busy=false;b.disabled=false;inputs.forEach(el=>el.disabled=false);}
  return;
  }
- if(action==='copy-feedback'){const feedback=customerMessageSuggestions(brief).find(m=>m.kind==='feedback');if(feedback){try{await copyText(feedback.message);showToast('Mensagem copiada.');}catch(err){showToast(err.message);}}return;}
+
  if(action==='copy-delivery-message'||action==='send-delivery-message'){
- const message=host.querySelector('[data-delivery-message]')?.value.trim()||'';if(!message){showToast('Escreva a mensagem antes de continuar.');return;}
- if(action==='copy-delivery-message'){try{await copyText(message);showToast('Mensagem copiada.');}catch(err){showToast(err.message);}return;}
+ const field=host.querySelector('[data-delivery-message]'),message=field?.value||'';if(!message.trim()){showToast('Escreva a mensagem antes de continuar.');return;}
+ if(action==='copy-delivery-message'){
+ const status=host.querySelector('[data-delivery-copy-status]');
+ const result=await copyDeliveryMessage(field);
+ const copied=result==='copied',notice=copied?'Mensagem copiada!':'Texto selecionado. Toque em Copiar no menu do celular (ou Ctrl+C).';
+ if(status){status.hidden=false;status.textContent=notice;}
+ b.textContent=copied?'Copiado ✓':'Copiar mensagem';showToast(notice);
+ return;
+ }
  const phone=String(brief.customer?.whatsapp||'').replace(/\D/g,'');if(/^\d{10,15}$/.test(phone))window.open('https://wa.me/'+phone+'?text='+encodeURIComponent(message),'_blank','noopener,noreferrer');return;
  }
 

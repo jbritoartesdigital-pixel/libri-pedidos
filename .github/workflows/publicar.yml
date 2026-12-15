@@ -1,5 +1,5 @@
 name: Publicar Portal de Pedidos
-# Release mensagem de briefing com link individual: PR 259.
+# Release TXT de início de projeto: Mapa V32 e RSVP Livre V2 (autorizado).
 on:
   workflow_dispatch:
     inputs:

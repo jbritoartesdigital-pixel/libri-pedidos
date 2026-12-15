@@ -78,3 +78,12 @@ test('copy invite copies the exact public link and offers a manual fallback',asy
  assert.equal(await copyV3InviteLink(button,{writeText:async v=>{copied=v;}},()=>assert.fail('unexpected fallback')),true);assert.equal(copied,url);assert.equal(button.textContent,'Link copiado!');
  assert.equal(await copyV3InviteLink(button,{writeText:async()=>{throw Error('clipboard blocked');}},(_,v)=>{manual=v;}),false);assert.equal(manual,url);assert.equal(button.textContent,'Copiar link');
 });
+
+test('RSVP private panel has open and copy actions without exposing public link',async()=>{
+ const {renderV3RsvpActions,copyV3RsvpLink}=await import('../public/js/client-v2-area-v3.js');
+ const manager='https://confirmacao.libriconvites.com.br/gerenciar/teste',pub='https://confirmacao.libriconvites.com.br/e/teste';
+ const area={customerAccessLinks:[{key:'rsvpManager',url:manager},{key:'rsvpPublic',url:pub}]};
+ const html=renderV3RsvpActions(area);assert.match(html,/Abrir painel de confirmações/);assert.match(html,/data-copy-rsvp/);assert.ok(!html.includes(pub));
+ assert.equal(renderV3RsvpActions({...area,locked:true}),'');assert.equal(renderV3RsvpActions({customerAccessLinks:[{key:'rsvpPublic',url:pub}]}),'');
+ let copied;const button={closest:()=>({querySelector:()=>({getAttribute:()=>manager})})};assert.equal(await copyV3RsvpLink(button,{writeText:async value=>{copied=value;}}),true);assert.equal(copied,manager);
+});

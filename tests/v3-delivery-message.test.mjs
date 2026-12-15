@@ -55,3 +55,16 @@ test('mensagem orienta painel privado somente com acesso disponível, nunca envi
  assert.match(message,/Abrir painel de confirmações/);assert.ok(message.includes(area));assert.ok(!message.includes(manager));
  assert.doesNotMatch(buildDeliveryMessage({...brief,customerAccessLinks:[{key:'rsvpManager',url:''}]}),/Abrir painel de confirmações/);
 });
+
+test('copy delivery uses exact edited text and selects visible textarea if clipboard denied',async()=>{
+ const {copyDeliveryMessage}=await import('../public/js/admin-v3-delivery-message.js');
+ let copied,selected=false,range,focused=false;
+ const field={value:' Mensagem editada 💛\n',focus(){focused=true;},select(){selected=true;},setSelectionRange(a,b){range=[a,b];}};
+ assert.equal(await copyDeliveryMessage(field,{writeText:async v=>{copied=v;}},{}),'copied');
+ assert.equal(copied,field.value);
+ const denied={writeText:async()=>{throw Error('denied');}};
+ assert.equal(await copyDeliveryMessage(field,denied,{execCommand:()=>true}),'copied');
+ assert.ok(focused&&selected);assert.deepEqual(range,[0,field.value.length]);
+ assert.equal(await copyDeliveryMessage(field,denied,{execCommand:()=>false}),'selected');
+ assert.equal(await copyDeliveryMessage({value:'   '},denied,{}),'empty');
+});

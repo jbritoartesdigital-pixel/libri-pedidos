@@ -62,6 +62,18 @@ export async function openV3AdminOrder(code,initial,onChanged,initialView={}){
  const field=x=>'<label>'+esc(x.key==='rsvpManager'?'Link do painel de confirmações (privado)':x.label)+'<input type="url" maxlength="2048" data-customer-access="'+esc(x.key)+'" value="'+esc(x.url||'')+'" placeholder="https://…"></label>';
  return '<div data-customer-access-panel>'+ (rsvp?field(rsvp):'')+(others.length?'<details><summary>Outros acessos contratados</summary>'+others.map(field).join('')+'</details>':'')+'<button class="btn btn-secondary" type="button" data-v3-admin="save-customer-access">Salvar acessos</button></div>';
  }
+ function deliveredLinksHtml(s){
+ const d=s.delivery;if(!d?.delivered||brief.lifecycle?.archived||brief.cancellation)return '';
+ const family=esc(s.family);
+ const links=s.family==='convite'?(brief.customerAccessLinks||[]).filter(x=>x.key!=='rsvpPublic'):[];
+ const field=(key,label,url)=>'<label>'+esc(label)+'<input type="url" maxlength="2048" data-delivered-link="'+esc(key)+'" value="'+esc(url||'')+'" placeholder="https://…"></label>';
+ const video=d.downloadAvailable?field('externalUrl',d.videoRequired?'Vídeo no Google Drive':'Arquivo no Google Drive',d.externalUrl):'';
+ const invite=d.interactiveRequired?field('interactiveUrl','Link do convite interativo',d.interactiveUrl):'';
+ const rsvp=links.find(x=>x.key==='rsvpManager'),others=links.filter(x=>x.key!=='rsvpManager');
+ const access=(rsvp?field(rsvp.key,'Link do painel privado de confirmações',rsvp.url):'')+(others.length?'<details><summary>Outros acessos contratados</summary>'+others.map(x=>field(x.key,x.label,x.url)).join('')+'</details>':'');
+ if(!video&&!invite&&!access)return '';
+ return '<section class="card" data-delivered-editor="'+family+'"><h3>Links de entrega'+(brief.services.length>1?' · '+esc(s.productName):'')+'</h3>'+invite+video+access+'<button type="button" class="btn btn-primary" data-v3-admin="save-delivered-links" data-family="'+family+'">Salvar links</button><p role="status" aria-live="polite" data-delivered-status hidden></p></section>';
+ }
  function unifiedDeliveryHtml(){
  const message=buildDeliveryMessage(brief);if(!message)return '';
  const phone=String(brief.customer?.whatsapp||'').replace(/\D/g,'');
@@ -73,9 +85,9 @@ export async function openV3AdminOrder(code,initial,onChanged,initialView={}){
  const files=d.files.map(f=>'<p>'+esc(f.filename)+' · '+esc(Math.ceil(f.sizeBytes/1024))+' KB '+(f.available?'<a href="'+esc(base+'/files/'+f.id)+'">Baixar</a>':'Expirado')+
  (!d.delivered?'<button class="btn btn-secondary" data-v3-admin="remove-final" data-family="'+family+'" data-file-id="'+esc(f.id)+'">Remover</button>':'')+'</p>').join('');
  const checks=[['Pagamento integral',brief.payment.fullyPaid],['Entrega por arquivo, convite ou WhatsApp',d.delivered||d.files.length>0||Boolean(d.externalUrl||d.interactiveUrl)],['Entrega registrada',d.delivered]];
- const editLinks=d.delivered&&(d.downloadAvailable||d.interactiveRequired)?'<details><summary>Editar endereços de entrega</summary><p>Altere ou acrescente os endereços sem mudar a data da entrega ou os prazos.</p>'+(d.downloadAvailable?'<label>'+(d.videoRequired?'Arquivo do vídeo no Google Drive':'Google Drive')+' (opcional)<input type="url" data-edit-external-url="'+family+'" value="'+esc(d.externalUrl||'')+'"></label>':'')+(d.interactiveRequired?'<label>Endereço do convite interativo (opcional)<input type="url" data-edit-interactive-url="'+family+'" value="'+esc(d.interactiveUrl||'')+'"></label>':'')+'<button type="button" class="btn btn-primary" data-v3-admin="edit-delivery-links" data-family="'+family+'">Salvar endereços</button></details>':'';
+ const editLinks=d.delivered&&(d.downloadAvailable||d.interactiveRequired||s.family==='convite'&&(brief.customerAccessLinks||[]).some(x=>x.key!=='rsvpPublic'))?'<button type="button" class="btn btn-secondary" data-v3-admin-tab="summary">Editar links no resumo</button>':'';
  const checklist='<div class="delivery-readiness" aria-label="Conferência da entrega">'+checks.map(([label,ok])=>'<p><span aria-hidden="true">'+(ok?'✓':'○')+'</span> '+esc(label)+' <small>'+ (ok?'Registrado':'A conferir')+'</small></p>').join('')+'<small>Para entrega direta pelo WhatsApp, confirme o envio na ação correspondente. Não é exigido upload nem briefing artificial.</small></div>';
- return '<div class="notice"><h4>Entrega final</h4>'+(s.family==='convite'?customerAccessHtml():'')+checklist+files+(d.delivered?
+ return '<div class="notice"><h4>Entrega final</h4>'+(s.family==='convite'&&!d.delivered?customerAccessHtml():'')+checklist+files+(d.delivered?
  '<p>Entregue em '+esc(d.deliveredAt.slice(0,10))+' · Download até '+esc(d.downloadUntil.slice(0,10))+'</p><p>Originais disponíveis até '+esc(d.originalsUntil.slice(0,10))+'</p>'+(d.warning?'<p>'+esc(d.warning)+'</p>':'')+'<div class="v3-delivery-message-shortcut"><button type="button" class="btn btn-primary" data-v3-admin-tab="summary">Mensagem de entrega</button></div>'+((s.whatsappActions||[]).some(a=>a.kind==='download')?'<details><summary>Lembrete de prazo de download</summary>'+whatsappActions(s,['download'])+'</details>':'')+(s.capacityRelease?.releasedUnits?'<p>Capacidade já liberada: '+(s.capacityRelease.releasedUnits/100).toFixed(2)+' pt</p>':'')+(s.capacityRelease?.availableUnits?'<p>Há '+(s.capacityRelease.availableUnits/100).toFixed(2)+' pt reservados em dias futuros.</p><button type="button" class="btn btn-secondary" data-v3-admin="capacity-release" data-family="'+family+'">Liberar pontos futuros deste serviço</button>':'')+(d.externalChannel==='whatsapp'?'<p>Entrega registrada pelo WhatsApp.</p>':d.externalChannel==='drive'?'<p>Entrega pelo Google Drive.</p>'+(d.externalUrl?'<a href="'+esc(d.externalUrl)+'" target="_blank" rel="noopener noreferrer">Abrir arquivo no Drive</a>':'<p>Link expirado no aplicativo.</p>'):'')+(d.interactiveUrl?'<a href="'+esc(d.interactiveUrl)+'" target="_blank" rel="noopener noreferrer">Abrir convite interativo</a>':'')+editLinks:
  (s.family==='retrospectiva'?externalFields(family,'final'):'<label>'+(d.videoRequired?'Arquivo do vídeo no Google Drive (opcional)':d.interactiveRequired?'Google Drive (opcional)':'Link do Google Drive')+'<input type="url" data-external-url="final-'+family+'" placeholder="https://drive.google.com/file/d/.../view"></label>')+
  (d.interactiveRequired?'<label>Endereço do convite interativo (opcional)<input type="url" data-interactive-url="'+family+'" placeholder="https://...libriconvites.com.br/..."></label>'+(d.videoRequired?'<p>Cada endereço preenchido cria um botão na área da cliente. Se não preencher, confirme que o restante foi entregue pelo WhatsApp.</p>':''):'')+
@@ -208,7 +220,7 @@ export async function openV3AdminOrder(code,initial,onChanged,initialView={}){
   summary.after(nav);
   for(const t of tabs){const page=document.createElement('section');page.dataset.v3AdminPage=t[0];page.className='v3-admin-tab-page';page.setAttribute('aria-label',t[1]);host.append(page);pages.set(t[0],page);}
   const statuses={pending:'Aguardando programação',ready:'Pronto para produzir',in_production:'Em produção',waiting_customer:'Aguardando aprovação',adjustments:'Ajustes solicitados',approved:'Aprovado',delivered:'Entregue'};
-  pages.get('summary').innerHTML=(brief.adminPayment?.canRecoverPix?'<button class="btn btn-primary" data-v3-admin="finance-recover-pix">Liberar briefing do Pix já registrado</button>':brief.adminPayment?.canRecordPix||brief.adminPayment?.canRecordBalance?'<button class="btn btn-primary" data-v3-admin-tab="finance">Registrar Pix recebido</button>':'')+(brief.adminPayment?.canEditManual?'<button class="btn btn-primary" data-v3-admin="revision-editor">Editar pedido</button>':'')+folderButton()+customerLink()+unifiedDeliveryHtml()+customerSuggestionsHtml()+referralHtml()+'<h3>Serviços contratados</h3>'+brief.services.map(purchasedHtml).join('')+'<div class="order-support-actions"><button class="btn btn-secondary" data-v3-admin-tab="production">Produção e entrega</button><button class="btn btn-secondary" data-v3-admin-tab="changes">Editar contratação</button></div>';
+  pages.get('summary').innerHTML=(brief.adminPayment?.canRecoverPix?'<button class="btn btn-primary" data-v3-admin="finance-recover-pix">Liberar briefing do Pix já registrado</button>':brief.adminPayment?.canRecordPix||brief.adminPayment?.canRecordBalance?'<button class="btn btn-primary" data-v3-admin-tab="finance">Registrar Pix recebido</button>':'')+(brief.adminPayment?.canEditManual?'<button class="btn btn-primary" data-v3-admin="revision-editor">Editar pedido</button>':'')+folderButton()+customerLink()+brief.services.map(deliveredLinksHtml).join('')+unifiedDeliveryHtml()+customerSuggestionsHtml()+referralHtml()+'<h3>Serviços contratados</h3>'+brief.services.map(purchasedHtml).join('')+'<div class="order-support-actions"><button class="btn btn-secondary" data-v3-admin-tab="production">Produção e entrega</button><button class="btn btn-secondary" data-v3-admin-tab="changes">Editar contratação</button></div>';
   pages.get('finance').innerHTML='<details class="card" data-v3-finance-readout><summary>Composição, pagamentos e termos</summary>'+financeReadout()+'</details>';
   if(!brief.locked)pages.get('briefing').innerHTML=briefingActions()+orderGalleryHtml(galleryFiles(),file=>file.contentPath);
   pages.get('history').innerHTML='<button class="btn btn-secondary" data-v3-admin-tab="contracts">Contratos do pedido</button>'+notesHtml()+lifecycleHtml();
@@ -244,6 +256,45 @@ export async function openV3AdminOrder(code,initial,onChanged,initialView={}){
  host.addEventListener('click',async e=>{
  const tab=e.target.closest('[data-v3-admin-tab]');if(tab&&!busy){selectTab(tab.dataset.v3AdminTab);return;}const b=e.target.closest('[data-v3-admin]');if(!b||busy)return;
  const action=b.dataset.v3Admin,family=b.dataset.family;
+ if(action==='save-delivered-links'){
+ const panel=b.closest('[data-delivered-editor]'),status=panel?.querySelector('[data-delivered-status]'),s=brief.services.find(x=>x.family===family);
+ if(!panel||!status||!s?.delivery?.delivered)return;
+ const inputs=[...panel.querySelectorAll('[data-delivered-link]')];
+ const values=Object.fromEntries(inputs.map(el=>[el.dataset.deliveredLink,el.value.trim()]));
+ const delivery={},access={};
+ for(const [key,value] of Object.entries(values)){
+  const old=key==='externalUrl'||key==='interactiveUrl'?s.delivery[key]:(brief.customerAccessLinks||[]).find(x=>x.key===key)?.url;
+  if(value===String(old||''))continue;
+  if(key==='externalUrl'||key==='interactiveUrl')delivery[key]=value;else access[key]=value;
+ }
+ status.hidden=false;status.textContent='Salvando…';status.style.color='';
+ if(!Object.keys(delivery).length&&!Object.keys(access).length){status.textContent='Os links já estão salvos.';return;}
+ for(const input of inputs){if(input.value.trim()&&!input.checkValidity()){status.textContent='Confira se o endereço começa com https:// e está completo.';input.focus();return;}}
+ const previousMessage=buildDeliveryMessage(brief),draft=host.querySelector('[data-delivery-message]')?.value;
+ let savedDelivery=false;
+ busy=true;b.disabled=true;inputs.forEach(el=>el.disabled=true);
+ try{
+  if(Object.keys(delivery).length){
+   if(!Number.isSafeInteger(s.progress?.version))throw new Error('Atualize a ficha antes de editar os links.');
+   const res=await api('/api/admin/v2/orders/'+encodeURIComponent(code)+'/v3/delivery/'+family+'/links',{method:'POST',body:JSON.stringify({version:s.progress.version,confirmed:true,...delivery})});
+   if(!res.briefing)throw new Error('Não foi possível confirmar o salvamento dos endereços.');
+   brief=res.briefing;savedDelivery=true;
+  }
+  if(Object.keys(access).length){
+   const res=await api(base.replace('/briefing','/customer-access-links'),{method:'PATCH',body:JSON.stringify({confirmed:true,links:access})});
+   if(!res.briefing)throw new Error('Não foi possível confirmar o salvamento dos acessos.');
+   brief=res.briefing;
+  }
+  render();
+  const field=host.querySelector('[data-delivered-editor="'+family+'"] [data-delivered-status]');if(field){field.hidden=false;field.textContent='Links salvos ✓';}
+  const message=host.querySelector('[data-delivery-message]');if(message&&draft!==undefined&&draft!==previousMessage)message.value=draft;
+  showToast('Links salvos ✓');
+ }catch(err){
+  status.textContent=(savedDelivery?'Endereços de entrega salvos. Acesso não salvo: ':'Não foi possível salvar: ')+err.message;status.style.color='var(--danger, #a52727)';
+  const message=host.querySelector('[data-delivery-message]');if(message&&draft===previousMessage)message.value=buildDeliveryMessage(brief);
+ }finally{busy=false;b.disabled=false;inputs.forEach(el=>el.disabled=false);}
+ return;
+ }
  if(action==='copy-feedback'){const feedback=customerMessageSuggestions(brief).find(m=>m.kind==='feedback');if(feedback){try{await copyText(feedback.message);showToast('Mensagem copiada.');}catch(err){showToast(err.message);}}return;}
  if(action==='copy-delivery-message'||action==='send-delivery-message'){
  const message=host.querySelector('[data-delivery-message]')?.value.trim()||'';if(!message){showToast('Escreva a mensagem antes de continuar.');return;}

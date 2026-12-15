@@ -11,7 +11,9 @@ export function buildDeliveryMessage(brief){
  const lines=[(first?'Oi, '+first+'! ':'Olá! ')+(all?greeting+' 💛✨':'Já temos uma parte do seu pedido prontinha! 💛'),'','Cada detalhe foi criado especialmente para '+(honoree?'a comemoração de '+honoree:'essa comemoração')+'. Espero que você ame!'];
  const deliveries=done.map(s=>({s,d:s.delivery,invite:!!safeLink(s.delivery.interactiveUrl),interactive:s.family==='convite'&&(s.delivery.interactiveRequired===true||!!safeLink(s.delivery.interactiveUrl)),download:!!s.delivery.downloadAvailable&&(!!safeLink(s.delivery.externalUrl)||(s.delivery.files||[]).some(f=>f.available))}));
  const portalDelivery=deliveries.some(x=>x.invite||x.download||x.d.externalChannel!=='whatsapp');
- const needsArea=portalDelivery||!all;
+ const rsvpManager=(brief.customerAccessLinks||[]).find(x=>x.key==='rsvpManager'&&safeLink(x.url));
+ const hasRsvp=!!rsvpManager&&done.some(s=>s.family==='convite');
+ const needsArea=portalDelivery||!all||hasRsvp;
  if(needsArea&&area){
   lines.push('','*Acesse a área do seu pedido:*',area+(all?'?entrega=2':''));
   if(deliveries.some(x=>x.invite)){
@@ -21,6 +23,7 @@ export function buildDeliveryMessage(brief){
    lines.push('','🎬 *Seu vídeo:*',deliveries.some(x=>x.download&&x.interactive&&x.d.videoRequired)?'Toque em “Baixar meu vídeo” para salvar o vídeo do Google Drive como recordação. Para convidar, compartilhe somente o link do convite interativo, não o vídeo.':'Toque em “Baixar meu vídeo” para salvar o vídeo no celular.');
   }
   if(deliveries.some(x=>x.download&&!(x.s.family==='convite'&&x.d.videoRequired)))lines.push('Baixe seus arquivos pelo portal.');
+  if(hasRsvp)lines.push('','💌 *Confirmação de presença:*','Na área do pedido, toque em “Abrir painel de confirmações” para acompanhar as respostas dos seus convidados. Esse acesso é particular; compartilhe apenas o convite.');
  }else if(needsArea){lines.push('','Acesse a área do seu pedido para conferir a entrega.');}
  for(const {s,d,invite,interactive,download} of deliveries){
   if(d.externalChannel==='whatsapp'&&!download&&!invite)lines.push('','Confira o material enviado por aqui no WhatsApp.');

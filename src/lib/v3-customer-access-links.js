@@ -1,7 +1,7 @@
 // Customer portal links are separate from delivery status and financial records.
 const defs=[
  {key:'rsvpPublic',label:'RSVP · confirmação dos convidados',group:'rsvp',description:'Compartilhe com os convidados'},
- {key:'rsvpManager',label:'RSVP · gerenciar convidados',group:'rsvp',description:'Acompanhe as confirmações'},
+ {key:'rsvpManager',label:'Painel de confirmações',group:'rsvp',description:'Acompanhe as respostas dos seus convidados'},
  {key:'momentsPublic',label:'Libri Moments · álbum da festa',group:'moments',description:'Compartilhe os registros da celebração'},
  {key:'momentsManager',label:'Libri Moments · gerenciamento',group:'moments',description:'Gerencie seu álbum'},
  {key:'giftList',label:'Lista de presentes personalizada',group:'gifts',description:'Abra e compartilhe sua lista de presentes'},
@@ -31,7 +31,7 @@ export async function readV3AccessLinks(db,ctx,{admin=false}={}){
  if(!definitions.length)return [];
  const row=await db.prepare('SELECT links_json FROM v3_customer_access_links WHERE order_id=?').bind(ctx.order.id).first();
  const stored=JSON.parse(row?.links_json||'{}');
- return definitions.flatMap(d=>{
+ return definitions.filter(d=>d.key!=='rsvpPublic').flatMap(d=>{
   let url='';try{url=normalizeV3AccessUrl(stored[d.key],d.key);}catch{}
   return admin||url?[{...d,url}]:[];
  });
@@ -44,6 +44,10 @@ export async function saveV3AccessLinks(db,ctx,input){
  if(Object.keys(input.links).some(k=>!keys.has(k)))fail('Acesso não contratado.');
  const current=await readV3AccessLinks(db,ctx,{admin:true});
  const links=Object.fromEntries(current.map(d=>[d.key,d.url]));
+ // Legacy public RSVP data is preserved but not exposed or required in the portal.
+ const previous=await db.prepare('SELECT links_json FROM v3_customer_access_links WHERE order_id=?').bind(ctx.order.id).first();
+ const prior=JSON.parse(previous?.links_json||'{}');
+ if(keys.has('rsvpPublic')&&prior.rsvpPublic)links.rsvpPublic=prior.rsvpPublic;
  for(const [key,value] of Object.entries(input.links))links[key]=normalizeV3AccessUrl(value,key);
  const at=new Date().toISOString();
  await db.batch([

@@ -46,3 +46,12 @@ test('vídeo sem interatividade mantém instruções em HD; interativo sem URL n
  const m=buildDeliveryMessage({services:[service]});assert.match(m,/WhatsApp em HD/);assert.doesNotMatch(m,/Copiar link|até um dia após a festa|recordação/);
  const interactive=buildDeliveryMessage({services:[{...service,delivery:{...service.delivery,interactiveRequired:true}}]});assert.match(interactive,/recordação/);assert.doesNotMatch(interactive,/WhatsApp em HD|Copiar link/);
 });
+
+test('mensagem orienta painel privado somente com acesso disponível, nunca envia URL de gerenciamento',()=>{
+ const area='https://pedidos.libriconvites.com.br/meu-pedido/ord_'+'a'.repeat(36);
+ const brief={services:[{family:'convite',delivery:{delivered:true,externalChannel:'whatsapp'},whatsappActions:[{kind:'delivery',url:'https://wa.me/5561999999999?text='+encodeURIComponent(area)}]}]};
+ const manager='https://confirmacao.libriconvites.com.br/gerenciar/teste';
+ const message=buildDeliveryMessage({...brief,customerAccessLinks:[{key:'rsvpManager',url:manager}]});
+ assert.match(message,/Abrir painel de confirmações/);assert.ok(message.includes(area));assert.ok(!message.includes(manager));
+ assert.doesNotMatch(buildDeliveryMessage({...brief,customerAccessLinks:[{key:'rsvpManager',url:''}]}),/Abrir painel de confirmações/);
+});

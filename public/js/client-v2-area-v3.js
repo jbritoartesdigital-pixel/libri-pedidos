@@ -19,6 +19,16 @@ export async function copyV3InviteLink(button,clipboard=globalThis.navigator?.cl
  try{await clipboard.writeText(url);button.textContent='Link copiado!';return true;}
  catch{button.textContent='Copiar link';if(typeof manual==='function')manual('Copie o link do convite para compartilhar:',url);return false;}
 }
+export function renderV3RsvpActions(area){
+ if(area.locked||area.cancellation)return '';
+ const x=(area.customerAccessLinks||[]).find(x=>x.key==='rsvpManager');
+ let url;try{const u=new URL(x?.url);if(u.protocol!=='https:'||u.username||u.password||u.port||!(u.hostname==='libriconvites.com.br'||u.hostname.endsWith('.libriconvites.com.br')))return '';url=u.href;}catch{return '';}
+ return '<section class="card v3-client-service" data-rsvp-manager><h3>Confirmação de presença</h3><p>Acompanhe as respostas dos seus convidados.</p><div class="v3-invite-actions"><a class="btn primary" data-rsvp-manager-link href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">Abrir painel de confirmações</a><button class="btn secondary" type="button" data-copy-rsvp aria-live="polite">Copiar link do painel</button></div><small>Este acesso é privado. Compartilhe somente o convite com seus convidados.</small></section>';
+}
+export async function copyV3RsvpLink(button,clipboard=globalThis.navigator?.clipboard,manual=globalThis.prompt){
+ const url=button.closest('[data-rsvp-manager]')?.querySelector('[data-rsvp-manager-link]')?.getAttribute('href');if(!url)return false;
+ try{await clipboard.writeText(url);button.textContent='Link copiado!';return true;}catch{if(typeof manual==='function')manual('Copie seu link privado do painel:',url);return false;}
+}
 export function renderReferralCard(area){
  const r=area.referral;if(!r||area.locked||area.cancellation||!/^(?:IND-[A-Z0-9]+|[A-Z]{1,8}[0-9]{3})$/.test(r.code||''))return '';
  const benefit=r.discountType==='percent'?r.discountValue+'%':money(r.discountValue);
@@ -208,7 +218,7 @@ export async function startV3CustomerArea(root,{token,initial,api,upload=uploadV
   }
   function customerAccessHtml(){
     if(area.locked||area.cancellation)return '';
-    const links=(area.customerAccessLinks||[]).filter(x=>{try{const u=new URL(x.url);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&(u.hostname==='libriconvites.com.br'||u.hostname.endsWith('.libriconvites.com.br')||x.key==='filter'&&['instagram.com','www.instagram.com'].includes(u.hostname));}catch{return false;}});
+    const links=(area.customerAccessLinks||[]).filter(x=>!['rsvpPublic','rsvpManager'].includes(x.key)).filter(x=>{try{const u=new URL(x.url);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&(u.hostname==='libriconvites.com.br'||u.hostname.endsWith('.libriconvites.com.br')||x.key==='filter'&&['instagram.com','www.instagram.com'].includes(u.hostname));}catch{return false;}});
     return links.length?'<section class="card private-disclosure"><h2 class="private-section-heading">Seus acessos</h2><nav class="private-section-list" aria-label="Serviços disponíveis">'+links.map(x=>'<a class="private-section-link" href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer"><span>'+esc(x.label)+'<small class="private-access-description">'+esc(x.description)+'</small></span><span aria-hidden="true">›</span></a>').join('')+'</nav></section>':'';
   }
   function deliveredArtwork(s){
@@ -231,7 +241,7 @@ export async function startV3CustomerArea(root,{token,initial,api,upload=uploadV
   }
   function deliveredSummary(){
     return '<header class="v3-client-header"><span class="v3-client-kicker">'+esc(area.orderCode)+'</span><h1>Sua criação está pronta! ♡</h1><p>'+esc(area.event.honoreeName)+' · '+day(area.event.date)+'</p></header>'+
-    '<div class="private-desktop-layout private-delivered-layout"><div class="private-desktop-main">'+area.services.map(s=>'<section class="card v3-client-service private-delivered-service"><div class="private-service-intro">'+deliveredArtwork(s)+'<div><h3>'+esc(s.productName)+'</h3><span class="v3-client-service-status">Entregue</span></div></div>'+deliveryHtml(s)+'<details class="private-disclosure" style="margin-top:16px"><summary>O que você contratou</summary><p>'+esc(s.variantName||'')+'</p>'+(s.extras||[]).map(x=>'<p>'+esc(x.quantity)+' × '+esc(x.name)+'</p>').join('')+'<p>Valor: '+money(s.totalCents)+'</p><p>Entregue em '+day(s.delivery.deliveredAt.slice(0,10))+'</p></details></section>').join('')+'</div>'+
+    '<div class="private-desktop-layout private-delivered-layout"><div class="private-desktop-main">'+area.services.map(s=>'<section class="card v3-client-service private-delivered-service"><div class="private-service-intro">'+deliveredArtwork(s)+'<div><h3>'+esc(s.productName)+'</h3><span class="v3-client-service-status">Entregue</span></div></div>'+deliveryHtml(s)+'<details class="private-disclosure" style="margin-top:16px"><summary>O que você contratou</summary><p>'+esc(s.variantName||'')+'</p>'+(s.extras||[]).map(x=>'<p>'+esc(x.quantity)+' × '+esc(x.name)+'</p>').join('')+'<p>Valor: '+money(s.totalCents)+'</p><p>Entregue em '+day(s.delivery.deliveredAt.slice(0,10))+'</p></details></section>').join('')+renderV3RsvpActions(area)+'</div>'+
     '<aside class="private-desktop-side">'+renderReferralCard(area)+customerAccessHtml()+optionalCard('Amplie seu álbum',renderMomentsUpgrades(area))+'<section class="card private-disclosure"><h2 class="private-section-heading">Mais opções</h2><nav class="private-section-list" aria-label="Opções do pedido"><button class="private-section-link" type="button" data-v3-tab="contracts"><span>Meus documentos</span><span aria-hidden="true">›</span></button><a class="private-section-link" href="/loja"><span>Contratar novo serviço</span><span aria-hidden="true">›</span></a></nav></section>'+supportLink()+'</aside></div>';
   }
   function productionHtml(s){
@@ -313,7 +323,7 @@ export async function startV3CustomerArea(root,{token,initial,api,upload=uploadV
       '<p>Previsão inicial: '+day(area.deliveryWindow.start)+' a '+day(area.deliveryWindow.end)+'. '+(area.deliveryWindow.provisional?'O prazo será confirmado após o briefing e materiais necessários.':'')+'</p></details>';return '<div class="private-desktop-layout"><div class="private-desktop-main"><h2 class="private-section-heading">Seu pedido</h2>'+
       area.services.map(s=>'<section class="card v3-client-service"><div class="private-service-intro"><img class="private-service-cover" alt="" src="'+esc(approvedCover(area.event.type||'birthday',s.productCode||'',({convite:'invitation',identidade_visual:'identity',retrospectiva:'retrospective'})[s.family]||'invitation')||'/images/libri-colecao-'+({convite:'convites',identidade_visual:'identidade',retrospectiva:'retrospectiva'}[s.family]||'convites')+'.webp')+'"><div><h3>'+esc(s.productName)+'</h3><p>'+esc(s.variantName)+'</p><span class="v3-client-service-status">'+esc(serviceStatus(s))+'</span></div></div>'+
         (s.deliveryWindow?'<p><strong>Entrega prevista:</strong> '+day(s.deliveryWindow.start)+' a '+day(s.deliveryWindow.end)+'</p>':area.deliveryWindow?.start&&area.deliveryWindow?.end?'<p><strong>Previsão inicial:</strong> '+day(area.deliveryWindow.start)+' a '+day(area.deliveryWindow.end)+'</p>':'<p>Prazo de entrega a confirmar.</p>')+(s.complementNote?'<p><strong>Complemento solicitado:</strong> '+esc(s.complementNote)+'</p>':'')+'<details style="margin-top:10px"><summary>Minha contratação · '+money(s.totalCents)+'</summary>'+(s.blackLibri?'<p><strong>Black Libri:</strong> '+esc(s.blackLibri.label)+(s.blackLibri.gift?' · Brinde incluído':s.blackLibri.applied?' · Desconto aplicado':' · Melhor condição mantida')+'</p>':'')+(s.extras||[]).map(x=>'<p>'+esc(x.quantity)+' × '+esc(x.name)+'</p>').join('')+'</details>'+
-        (s.delivery?.delivered?'':productionHtml(s))+deliveryHtml(s)+supplementHtml(s)+'</section>').join('')+financial+'</div><aside class="private-desktop-side">'+customerAccessHtml()+'<section class="card private-disclosure"><h2 class="private-section-heading">Dados e documentos</h2>'+sectionLinks()+'</section></aside></div>';
+        (s.delivery?.delivered?'':productionHtml(s))+deliveryHtml(s)+supplementHtml(s)+'</section>').join('')+renderV3RsvpActions(area)+financial+'</div><aside class="private-desktop-side">'+customerAccessHtml()+'<section class="card private-disclosure"><h2 class="private-section-heading">Dados e documentos</h2>'+sectionLinks()+'</section></aside></div>';
   }
   function paymentHtml(){
     if(!area.locked)return '';
@@ -484,6 +494,7 @@ export async function startV3CustomerArea(root,{token,initial,api,upload=uploadV
   root.addEventListener('submit',e=>{if(e.target.id==='v3-module-form'){e.preventDefault();save();}});
   root.addEventListener('click',async e=>{
     if(advancing){e.preventDefault();return;}
+    const copyRsvp=e.target.closest('[data-copy-rsvp]');if(copyRsvp){await copyV3RsvpLink(copyRsvp);return;}
     const copyInvite=e.target.closest('[data-copy-invite]');if(copyInvite){await copyV3InviteLink(copyInvite);return;}
     if(e.target.closest('[data-copy-referral]')){const b=e.target.closest('[data-copy-referral]');try{await navigator.clipboard.writeText(area.referral.code);b.textContent='Código copiado!';}catch{b.textContent='Selecione e copie o código acima';}return;}
     const tab=e.target.closest('[data-v3-tab]')?.dataset.v3Tab||e.target.closest('[data-v3-start]')?.dataset.v3Start;

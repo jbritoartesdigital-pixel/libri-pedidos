@@ -445,3 +445,4 @@ jobs:
 # Release 2026-12-15: campos RSVP contratados na entrega e TXT mestre (PR 260).
 # Release 2026-12-15: entrega limpa, painel RSVP privado e pós-venda (PR 261).
 # Release 2026-12-15: correção do editor persistente de links (PR 262).
+# Release 2026-12-15: mensagem de entrega única e cópia no celular (PR 263).

@@ -171,14 +171,11 @@ export async function getAdminPushState() {
     permission:
       Notification.permission,
 
-    subscribed:
-      Boolean(
-        subscription,
-      ),
+    subscribed: subscription&&Notification.permission==='granted' ? Boolean((await api('/api/admin/v2/notifications/push/status',{method:'POST',body:JSON.stringify({endpoint:subscription.endpoint})})).result?.subscribed) : false,
   };
 }
 
-export async function enableAdminPush() {
+export async function enableAdminPush({renew=false}={}) {
   if (
     !isAdminPushSupported()
   ) {
@@ -191,39 +188,10 @@ export async function enableAdminPush() {
     };
   }
 
-  const config =
-    await api(
-      '/api/admin/v2/notifications/push/config',
-    );
-
-  if (
-    !config.push
-      ?.configured
-    || !config.push
-      ?.publicKey
-  ) {
-    throw new Error(
-      'Web Push ainda não foi configurado no servidor.',
-    );
-  }
-
-  const permission =
-    await Notification
-      .requestPermission();
-
-  if (
-    permission
-    !== 'granted'
-  ) {
-    return {
-      supported:
-        true,
-
-      status:
-        permission,
-    };
-  }
-
+  const permission=await Notification.requestPermission();
+  if(permission!=='granted')return {supported:true,status:permission};
+  const config=await api('/api/admin/v2/notifications/push/config');
+  if(!config.push?.configured||!config.push?.publicKey)throw Error('Web Push ainda não foi configurado no servidor.');
   const registration =
     await navigator.serviceWorker
       .register(
@@ -236,16 +204,17 @@ export async function enableAdminPush() {
         },
       );
 
-  let subscription =
-    await registration
-      .pushManager
-      .getSubscription();
+  const ready=await navigator.serviceWorker.ready;
+  let subscription=await ready.pushManager.getSubscription();
+  const key=base64UrlToUint8Array(config.push.publicKey);
+  const mismatch=subscription?.options?.applicationServerKey&&String(new Uint8Array(subscription.options.applicationServerKey))!==String(key);
+  if(subscription&&(renew||mismatch)){const endpoint=subscription.endpoint;await subscription.unsubscribe();await api('/api/admin/v2/notifications/push/unsubscribe',{method:'POST',body:JSON.stringify({endpoint})});subscription=null;}
 
   if (
     !subscription
   ) {
     subscription =
-      await registration
+      await ready
         .pushManager
         .subscribe({
           userVisibleOnly:
@@ -420,12 +389,8 @@ export async function markAllAdminNotificationsRead() {
   );
 }
 
-export async function sendAdminTestPush() {
-  return api(
-    '/api/admin/v2/notifications/push/test',
-    {
-      method:
-        'POST',
-    },
-  );
+export async function sendAdminTestPush(){
+ if(!isAdminPushSupported()||Notification.permission!=='granted')throw Error('Permita notificações neste aparelho primeiro.');
+ const reg=await navigator.serviceWorker.getRegistration('/admin-sw-v2.js');const sub=await reg?.pushManager.getSubscription();if(!sub)throw Error('Ative as notificações neste aparelho antes do teste.');
+ return api('/api/admin/v2/notifications/push/test',{method:'POST',body:JSON.stringify({endpoint:sub.endpoint})});
 }

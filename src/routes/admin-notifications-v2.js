@@ -8,6 +8,7 @@ import {
   dispatchPendingV2Push,
   getV2NotificationPreferences,
   getV2PushConfig,
+  getV2PushDeviceStatus,
   listV2AdminNotifications,
   markAllV2NotificationsRead,
   markV2NotificationRead,
@@ -289,6 +290,10 @@ export async function handleAdminNotificationsV2Api(
     }
   }
 
+  if(path==='/api/admin/v2/notifications/push/status'&&method==='POST'){
+    try{const body=await readJson(request);return json({ok:true,result:await getV2PushDeviceStatus(env,body.endpoint)})}catch(error){return notificationError(error)}
+  }
+
   if (
     path
     === '/api/admin/v2/notifications/push/test'
@@ -301,9 +306,7 @@ export async function handleAdminNotificationsV2Api(
           true,
 
         result:
-          await sendV2TestPush(
-            env,
-          ),
+          await sendV2TestPush(env,(await readJson(request)).endpoint),
       });
     } catch (
       error

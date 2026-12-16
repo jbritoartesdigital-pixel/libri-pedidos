@@ -1665,46 +1665,18 @@ export async function runV2NotificationScheduler(
   };
 }
 
-export async function sendV2TestPush(
-  env,
-) {
-  const stamp =
-    Date.now();
-
-  await createV2AdminNotification(
-    env,
-    {
-      eventCode:
-        'TEST_PUSH',
-
-      title:
-        'Libri funcionando ✨',
-
-      body:
-        'As notificações deste aparelho estão ativas.',
-
-      actionUrl:
-        '/admin-v2',
-
-      priority:
-        'normal',
-
-      pushEligible:
-        true,
-
-      dedupeKey:
-        `test_push:${
-          stamp
-        }`,
-    },
-  );
-
-  return dispatchPendingV2Push(
-    env,
-    {
-      limit:
-        5,
-    },
-  );
+// Device-local test: do not enqueue a global notification or drain pending orders.
+export async function getV2PushDeviceStatus(env,endpoint){
+ const value=cleanText(endpoint,3000);if(!value)return {subscribed:false};
+ const row=await env.DB.prepare('SELECT id FROM v2_push_subscriptions WHERE endpoint=? AND revoked_at IS NULL').bind(value).first();return {subscribed:!!row};
 }
-
+export async function sendV2TestPush(env,endpoint,send=pushOneNotification){
+ if(!pushConfigured(env))throw Error('Notificações ainda não configuradas no servidor.');
+ const value=cleanText(endpoint,3000);if(!value)throw Error('Ative as notificações neste aparelho antes do teste.');
+ const sub=await env.DB.prepare('SELECT id,endpoint,p256dh,auth FROM v2_push_subscriptions WHERE endpoint=? AND revoked_at IS NULL').bind(value).first();
+ if(!sub)throw Error('Inscrição deste aparelho não encontrada. Renove as notificações.');
+ const result=await send(env,{title:'Libri funcionando ✨',body:'Notificação de teste deste aparelho.',action_url:'/admin-v2',priority:'high',dedupe_key:'test-device-'+Date.now()},[sub]);
+ if((result.gone||[]).length){await revokeV2PushSubscription(env,value);throw Error('Inscrição expirada. Renove as notificações neste aparelho.')}
+ if(!Number(result.delivered||0))throw Error('O provedor recusou o teste deste aparelho. Renove a inscrição.');
+ return {accepted:true,delivered:1};
+}

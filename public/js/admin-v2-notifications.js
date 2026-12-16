@@ -8,28 +8,9 @@ import {
   showToast,
   viewRoot,
 } from './admin-v2-core.js';
+import {enableAdminPush,getAdminPushState,sendAdminTestPush} from './admin-notifications-v2.js';
 
 const V3_NOTIFICATION_LABELS={V3_APPROVAL_REMINDER:'Lembretes de aprovação da prévia',V3_SERVICE_DELIVERY_DUE:'Prazo de entrega por serviço',V3_DOWNLOAD_EXPIRING:'Prazo de download dos arquivos'};
-function b64urlToUint8(value) {
-  const padded =
-    value
-      .replace(/-/g, '+')
-      .replace(/_/g, '/')
-      .padEnd(
-        Math.ceil(value.length / 4) * 4,
-        '=',
-      );
-
-  const raw =
-    atob(padded);
-
-  return Uint8Array.from(
-    raw,
-    (char) =>
-      char.charCodeAt(0),
-  );
-}
-
 export async function refreshBell() {
   try {
     const data =
@@ -47,66 +28,7 @@ export async function refreshBell() {
   }
 }
 
-async function enablePush() {
-  const config =
-    await api(
-      '/api/admin/v2/notifications/push/config',
-    );
-
-  if (
-    !config.push
-      ?.configured
-  ) {
-    throw new Error(
-      'Web Push ainda não está configurado no Worker.',
-    );
-  }
-
-  const registration =
-    await navigator.serviceWorker.register(
-      config.push.serviceWorkerPath,
-    );
-
-  const permission =
-    await Notification.requestPermission();
-
-  if (
-    permission !== 'granted'
-  ) {
-    throw new Error(
-      'Permissão de notificação não concedida.',
-    );
-  }
-
-  let subscription =
-    await registration
-      .pushManager
-      .getSubscription();
-
-  if (!subscription) {
-    subscription =
-      await registration
-        .pushManager
-        .subscribe({
-          userVisibleOnly: true,
-          applicationServerKey:
-            b64urlToUint8(
-              config.push.publicKey,
-            ),
-        });
-  }
-
-  await api(
-    '/api/admin/v2/notifications/push/subscribe',
-    {
-      method: 'POST',
-      body:
-        JSON.stringify(
-          subscription.toJSON(),
-        ),
-    },
-  );
-}
+async function enablePush(){const result=await enableAdminPush({renew:true});if(result.status!=='subscribed')throw Error('Permissão de notificação não concedida. Confira o Chrome e o Android.');}
 
 export async function renderNotifications() {
   setViewMeta(
@@ -138,6 +60,7 @@ export async function renderNotifications() {
     result.unreadCount,
   );
 
+  const device=await getAdminPushState().catch(()=>({subscribed:false}));
   viewRoot.innerHTML = `
     <div class="toolbar">
       <button id="markAllRead" class="btn btn-ghost" type="button">
@@ -145,12 +68,13 @@ export async function renderNotifications() {
       </button>
 
       <button id="enablePush" class="btn btn-secondary" type="button">
-        Ativar notificações neste aparelho
+        ${device.subscribed?'Renovar inscrição neste aparelho':'Ativar notificações neste aparelho'}
       </button>
 
       <button id="testPush" class="btn btn-ghost" type="button" ${pushData.push?.configured ? '' : 'disabled'}>
-        Testar Push
+        Testar neste aparelho
       </button>
+      <span class="status">${device.subscribed?'Inscrição confirmada neste aparelho':'Inscrição não confirmada neste aparelho'}</span>
     </div>
 
     <div class="section-grid">
@@ -291,7 +215,7 @@ export async function renderNotifications() {
       async () => {
         try {
           await enablePush();
-          showToast('Notificações ativadas ✓');
+          showToast('Notificações ativadas neste aparelho ✓');await renderNotifications();
         } catch (error) {
           showToast(error.message);
         }
@@ -304,15 +228,8 @@ export async function renderNotifications() {
       'click',
       async () => {
         try {
-          await api(
-            '/api/admin/v2/notifications/push/test',
-            {
-              method: 'POST',
-              body: '{}',
-            },
-          );
-
-          showToast('Push de teste enviado.');
+          await sendAdminTestPush();
+          showToast('Teste aceito pelo provedor. Confira a notificação neste aparelho.');
         } catch (error) {
           showToast(error.message);
         }

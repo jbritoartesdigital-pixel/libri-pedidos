@@ -1,0 +1,120 @@
+name: Migrar somente D1 da Agenda (Bianca)
+on:
+  push:
+    branches: [operacao-agenda-d1-bianca]
+permissions:
+  contents: read
+concurrency:
+  group: agenda-d1-bianca
+  cancel-in-progress: false
+jobs:
+  agenda-only:
+    if: >-
+      github.event.head_commit.message == 'operation: migrate agenda 0090'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: /tmp/agenda-only
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Preparar configuração isolada e SQL da Agenda
+        working-directory: /tmp
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/agenda-only
+          cd /tmp/agenda-only
+          cat >wrangler.toml <<'CONFIG'
+          name = "libri-agenda-api"
+          compatibility_date = "2026-09-17"
+          [[d1_databases]]
+          binding = "DB"
+          database_name = "libri-agenda"
+          database_id = "b897896e-bc07-458c-bf49-ff51f46cf19c"
+          CONFIG
+          cat >0090_public_booking.sql <<'SQL'
+          -- Apply only after backup and staging validation. Default: public booking disabled.
+          CREATE TABLE IF NOT EXISTS public_booking_settings (
+           professional_id INTEGER PRIMARY KEY REFERENCES professionals(id),
+           slug TEXT NOT NULL UNIQUE, enabled INTEGER NOT NULL DEFAULT 0 CHECK(enabled IN(0,1)),
+           pix_city TEXT NOT NULL DEFAULT 'BRASILIA'
+          );
+          CREATE TABLE IF NOT EXISTS public_booking_links (
+           token TEXT PRIMARY KEY, professional_id INTEGER NOT NULL REFERENCES professionals(id),
+           slots_json TEXT NOT NULL, expires_at INTEGER NOT NULL
+          );
+          CREATE TABLE IF NOT EXISTS public_booking_holds (
+           code TEXT PRIMARY KEY, professional_id INTEGER NOT NULL REFERENCES professionals(id),
+           patient_id INTEGER REFERENCES patients(id) ON DELETE SET NULL,
+           appointment_type TEXT NOT NULL CHECK(appointment_type IN ('first','followup')),
+           validated_at INTEGER,
+           cpf_digest TEXT NOT NULL, appointment_date TEXT NOT NULL, start_time TEXT NOT NULL,
+           end_time TEXT NOT NULL, modality TEXT NOT NULL CHECK(modality IN('online','in_person')),
+           duration_minutes INTEGER NOT NULL, price REAL NOT NULL,
+           payment_method TEXT NOT NULL CHECK(payment_method IN('pix','card')),
+           status TEXT NOT NULL DEFAULT 'reserved' CHECK(status IN('reserved','expired','cancelled','confirmed')),
+           expires_at INTEGER NOT NULL, created_at INTEGER NOT NULL,
+           appointment_id INTEGER REFERENCES appointments(id) ON DELETE SET NULL
+          );
+          CREATE INDEX IF NOT EXISTS idx_public_holds_date ON public_booking_holds(professional_id,appointment_date,status,expires_at);
+          CREATE INDEX IF NOT EXISTS idx_public_holds_cpf ON public_booking_holds(professional_id,cpf_digest,status,expires_at);
+          CREATE TABLE IF NOT EXISTS public_booking_rate (
+           key TEXT PRIMARY KEY, count INTEGER NOT NULL, expires_at INTEGER NOT NULL
+          );
+          CREATE TRIGGER IF NOT EXISTS public_hold_no_overlap BEFORE INSERT ON public_booking_holds
+          WHEN NEW.status='reserved' AND (
+           EXISTS(SELECT 1 FROM appointments a WHERE a.professional_id=NEW.professional_id AND a.appointment_date=NEW.appointment_date AND a.status<>'cancelled' AND a.start_time<NEW.end_time AND a.end_time>NEW.start_time)
+           OR EXISTS(SELECT 1 FROM public_booking_holds h WHERE h.professional_id=NEW.professional_id AND h.status='reserved' AND h.expires_at>unixepoch() AND (h.cpf_digest=NEW.cpf_digest OR (h.appointment_date=NEW.appointment_date AND h.start_time<NEW.end_time AND h.end_time>NEW.start_time)))
+          ) BEGIN SELECT RAISE(ABORT,'PUBLIC_BOOKING_CONFLICT'); END;
+          CREATE TRIGGER IF NOT EXISTS appointment_public_hold_insert BEFORE INSERT ON appointments
+          WHEN NEW.status<>'cancelled' AND EXISTS(SELECT 1 FROM public_booking_holds h WHERE h.professional_id=NEW.professional_id AND h.appointment_date=NEW.appointment_date AND h.status='reserved' AND h.expires_at>unixepoch() AND h.start_time<NEW.end_time AND h.end_time>NEW.start_time)
+          BEGIN SELECT RAISE(ABORT,'AGENDA_CONFLICT'); END;
+          CREATE TRIGGER IF NOT EXISTS appointment_public_hold_update BEFORE UPDATE OF professional_id,appointment_date,start_time,end_time,status ON appointments
+          WHEN NEW.status<>'cancelled' AND EXISTS(SELECT 1 FROM public_booking_holds h WHERE h.professional_id=NEW.professional_id AND h.appointment_date=NEW.appointment_date AND h.status='reserved' AND h.expires_at>unixepoch() AND h.start_time<NEW.end_time AND h.end_time>NEW.start_time)
+          BEGIN SELECT RAISE(ABORT,'AGENDA_CONFLICT'); END;
+          
+          CREATE TABLE IF NOT EXISTS public_booking_push_events (code TEXT NOT NULL,subscription_id INTEGER NOT NULL,event TEXT NOT NULL,created_at INTEGER NOT NULL DEFAULT(unixepoch()),PRIMARY KEY(code,subscription_id,event));
+          SQL
+          test "$(git hash-object 0090_public_booking.sql)" = "6bbe885ecf600e42f445d9d5f35ef363e0d4feea"
+          npm install --no-audit --no-fund --no-package-lock wrangler@4.168.0
+      - name: Conferir acesso e esquema sem dados de pacientes
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          npx wrangler d1 execute libri-agenda --remote --json --command "SELECT name FROM sqlite_master WHERE name IN ('professionals','patients','appointments','patient_fiscal_data','agenda_no_overlap_insert','agenda_no_overlap_update')" >/tmp/agenda-preflight.json
+          node -e "const j=require('/tmp/agenda-preflight.json');if(!j[0]?.success||j[0]?.results?.length!==6)throw Error('Esquema base não confirmado')"
+      - name: Registrar ponto de recuperação
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          set -euo pipefail
+          npx wrangler d1 time-travel info libri-agenda --json >/tmp/agenda-bookmark.json
+          node -e "const d=require('/tmp/agenda-bookmark.json');const b=d.bookmark??d.result?.bookmark;if(!/^[a-zA-Z0-9_-]{12,120}$/.test(String(b||'')))throw Error('Ponto de recuperação inválido');require('fs').appendFileSync(process.env.GITHUB_STEP_SUMMARY,'Bookmark Agenda: '+b+'\\n')"
+      - name: Aplicar somente 0090
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          set -euo pipefail
+          npx wrangler d1 execute libri-agenda --remote --file 0090_public_booking.sql --yes
+      - name: Verificar objetos e colunas, sem ler pacientes
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          set -euo pipefail
+          npx wrangler d1 execute libri-agenda --remote --json --command "SELECT name FROM sqlite_master WHERE name IN ('public_booking_settings','public_booking_links','public_booking_holds','public_booking_rate','public_booking_push_events','idx_public_holds_date','idx_public_holds_cpf','public_hold_no_overlap','appointment_public_hold_insert','appointment_public_hold_update')" >/tmp/agenda-verify.json
+          node -e "const j=require('/tmp/agenda-verify.json');if(!j[0]?.success||j[0]?.results?.length!==10)throw Error('Migration incompleta');console.log('10 objetos confirmados')"
+          npx wrangler d1 execute libri-agenda --remote --json --command "SELECT name FROM pragma_table_info('public_booking_holds') WHERE name IN ('appointment_type','validated_at','cpf_digest','expires_at')" >/tmp/agenda-cols.json
+          node -e "const j=require('/tmp/agenda-cols.json');if(!j[0]?.success||j[0]?.results?.length!==4)throw Error('Colunas não confirmadas');console.log('Colunas da reserva confirmadas')"

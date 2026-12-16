@@ -11,7 +11,7 @@ self.addEventListener(
     } catch {
       payload = {
         title:
-          'Libri Convites',
+          'Libri Pedidos',
 
         body:
           'Você recebeu uma nova notificação.',
@@ -20,9 +20,11 @@ self.addEventListener(
 
     const title =
       payload.title
-      || 'Libri Convites';
+      || 'Libri Pedidos';
 
     const options = {
+      icon: '/libri-pwa-192.png',
+      badge: '/libri-pwa-192.png',
       body:
         payload.body
         || '',
@@ -68,6 +70,7 @@ self.addEventListener(
       )
         .href;
 
+    if(new URL(target).origin!==self.location.origin)return;
     event.waitUntil(
       self.clients
         .matchAll({

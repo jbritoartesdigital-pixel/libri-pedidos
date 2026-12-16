@@ -332,6 +332,9 @@ async function smoke(galleryOnly=false){
     await click(page,'shop-suggestions-skip');
     await page.locator('#v3-unified-checkout').waitFor();
     assert.equal(await page.locator('.shop-checkout-column').count(),2);
+    // Wait for the asynchronously rendered checkout before asserting its layout.
+    await page.locator('#v3-app[aria-busy="false"]').waitFor();
+    await page.waitForFunction(()=>{const el=document.querySelector('#v3-unified-checkout>fieldset');return !!el?.isConnected&&getComputedStyle(el).overflowY==='visible';});
     assert.equal(await page.locator('#v3-unified-checkout>fieldset').evaluate(el=>getComputedStyle(el).overflowY),'visible');
     assert.equal(await page.locator('#v3-coupon-details summary').innerText(),'Tenho um cupom de desconto');
     await page.locator('#v3c-eventDate').fill(day(65));

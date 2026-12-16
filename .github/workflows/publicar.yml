@@ -236,6 +236,10 @@ jobs:
           set -euo pipefail
           pnpm exec wrangler d1 migrations list libri-pedidos-db --remote | tee /tmp/libri-migrations-list.txt
           python3 scripts/release-plan.py pending
+          # Esta revisão de notificações não inclui alterações de banco.
+          if [[ "$COMMIT_MESSAGE" == *'[push-device-only]'* ]]; then
+            grep -Fq 'No migrations to apply!' /tmp/libri-migrations-list.txt || { echo '::error::Migrações pendentes não fazem parte desta publicação.'; exit 1; }
+          fi
 
       - name: Planejar ativação comercial somente quando solicitada
         id: catalog
@@ -446,3 +450,5 @@ jobs:
 # Release 2026-12-15: entrega limpa, painel RSVP privado e pós-venda (PR 261).
 # Release 2026-12-15: correção do editor persistente de links (PR 262).
 # Release 2026-12-15: mensagem de entrega única e cópia no celular (PR 263).
+
+# Release 2026-12-16: teste push individual e renovação local (PR 264), sem migrations.

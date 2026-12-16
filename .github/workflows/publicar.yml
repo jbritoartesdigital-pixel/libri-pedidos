@@ -452,3 +452,5 @@ jobs:
 # Release 2026-12-15: mensagem de entrega única e cópia no celular (PR 263).
 
 # Release 2026-12-16: teste push individual e renovação local (PR 264), sem migrations.
+
+# Release 2026-12-16: identidade visual push (PR 265), sem migrations.

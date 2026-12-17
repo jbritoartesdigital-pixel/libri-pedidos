@@ -456,3 +456,5 @@ jobs:
 # Release 2026-12-16: identidade visual push (PR 265), sem migrations.
 
 # Release 2026-12-16: repetir publicação do ícone com sincronização do teste de checkout; mesmas proteções, sem migrations.
+
+# Release 2026-12-17: identidade WebAPK e badge Android; sem migrations.

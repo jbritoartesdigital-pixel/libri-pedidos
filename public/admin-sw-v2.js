@@ -24,7 +24,7 @@ self.addEventListener(
 
     const options = {
       icon: '/libri-pwa-192.png',
-      badge: '/libri-pwa-192.png',
+      // Let Android choose the monochrome status icon, as in Libri Agenda.
       body:
         payload.body
         || '',

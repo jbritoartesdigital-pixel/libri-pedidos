@@ -3,7 +3,7 @@
   "name": "Libri Pedidos",
   "short_name": "Pedidos",
   "start_url": "/admin-v2",
-  "scope": "/admin-v2",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#ffffff",
   "theme_color": "#a26e4c",

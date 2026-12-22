@@ -9,7 +9,7 @@ import {v3ServiceWhatsappActions} from './v3-service-reminders.js';
 import {getV3Cancellation} from './v3-paid-cancellation.js';
 // These helpers are reachable only through the authenticated Admin dispatcher.
 import {changeCatalog} from './v3-supplement-changes.js';
-import {supplementCatalog} from './v3-service-supplements.js';
+import {supplementCatalog,listV3Supplements} from './v3-service-supplements.js';
 import {getV3OrderHistory} from './v3-order-overview.js';
 import {getV3Delivery} from './v3-service-delivery.js';
 import {contextV3Briefing,getV3ModularBriefing} from './v3-modular-briefing.js';
@@ -25,6 +25,7 @@ export async function getV3AdminBriefing(db,token){
    for(const u of m.uploads||[])u.contentPath=base+m.module+'/uploads/'+u.id+'/content';
  }
  const order=financialCtx.order;
+ brief.supplements=await listV3Supplements(db,order.id,{admin:true});
  const [contactRow,customer,history,acceptances,contracts,notes,cancellation,referral]=await Promise.all([
  db.prepare('SELECT quote_json FROM v3_order_checkout_snapshots WHERE order_id=?').bind(order.id).first(),
  db.prepare('SELECT name,whatsapp,email FROM v2_customers WHERE id=?').bind(order.customer_id).first(),

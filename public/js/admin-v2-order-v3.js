@@ -218,7 +218,7 @@ export async function openV3AdminOrder(code,initial,onChanged,initialView={}){
   summary.after(nav);
   for(const t of tabs){const page=document.createElement('section');page.dataset.v3AdminPage=t[0];page.className='v3-admin-tab-page';page.setAttribute('aria-label',t[1]);host.append(page);pages.set(t[0],page);}
   const statuses={pending:'Aguardando programação',ready:'Pronto para produzir',in_production:'Em produção',waiting_customer:'Aguardando aprovação',adjustments:'Ajustes solicitados',approved:'Aprovado',delivered:'Entregue'};
-  pages.get('summary').innerHTML=(brief.adminPayment?.canRecoverPix?'<button class="btn btn-primary" data-v3-admin="finance-recover-pix">Liberar briefing do Pix já registrado</button>':brief.adminPayment?.canRecordPix||brief.adminPayment?.canRecordBalance?'<button class="btn btn-primary" data-v3-admin-tab="finance">Registrar Pix recebido</button>':'')+(brief.adminPayment?.canEditManual?'<button class="btn btn-primary" data-v3-admin="revision-editor">Editar pedido</button>':'')+folderButton()+customerLink()+brief.services.map(deliveredLinksHtml).join('')+unifiedDeliveryHtml()+customerSuggestionsHtml()+referralHtml()+'<h3>Serviços contratados</h3>'+brief.services.map(purchasedHtml).join('')+'<div class="order-support-actions"><button class="btn btn-secondary" data-v3-admin-tab="production">Produção e entrega</button><button class="btn btn-secondary" data-v3-admin-tab="changes">Editar contratação</button></div>';
+  pages.get('summary').innerHTML=(brief.adminPayment?.canRecoverPix?'<button class="btn btn-primary" data-v3-admin="finance-recover-pix">Liberar briefing do Pix já registrado</button>':brief.adminPayment?.canRecordPix||brief.adminPayment?.canRecordBalance?'<button class="btn btn-primary" data-v3-admin-tab="finance">Registrar Pix recebido</button>':'')+(brief.adminPayment?.canEditManual?'<button class="btn btn-primary" data-v3-admin="revision-editor">Editar pedido</button>':'')+folderButton()+customerLink()+brief.services.map(deliveredLinksHtml).join('')+unifiedDeliveryHtml()+customerSuggestionsHtml()+referralHtml()+'<h3>Serviços contratados</h3>'+brief.services.map(purchasedHtml).join('')+'<div class="order-support-actions"><button class="btn btn-secondary" data-v3-admin-tab="production">Produção e entrega</button><button class="btn btn-secondary" data-v3-admin-tab="changes">Editar contratação / Adicionar serviço</button></div>';
   pages.get('finance').innerHTML='<details class="card" data-v3-finance-readout><summary>Composição, pagamentos e termos</summary>'+financeReadout()+'</details>';
   if(!brief.locked)pages.get('briefing').innerHTML=briefingActions()+orderGalleryHtml(galleryFiles(),file=>file.contentPath);
   pages.get('history').innerHTML='<button class="btn btn-secondary" data-v3-admin-tab="contracts">Contratos do pedido</button>'+notesHtml()+lifecycleHtml();
@@ -226,6 +226,16 @@ export async function openV3AdminOrder(code,initial,onChanged,initialView={}){
   pages.get('production').innerHTML='<button class="btn btn-ghost" data-v3-admin-tab="summary">Voltar ao resumo</button>';
   pages.get('changes').innerHTML='<button class="btn btn-ghost" data-v3-admin-tab="summary">Voltar ao resumo</button>';
   for(const el of sections){if(el===summary)continue;const k=el.dataset.v3Panel||'';if(el.matches('[role="alert"]'))pages.get(activeTab).prepend(el);else if(k.startsWith('briefing-'))pages.get('briefing').append(el);else if(k==='finance'||k==='cancel')pages.get('finance').append(el);else if(k==='revision')pages.get('changes').append(el);else if(el.classList.contains('v3-admin-service'))pages.get('production').append(el);else if(el.tagName==='DETAILS'&&!k)pages.get('history').append(el);else if(el.matches('p.muted'))pages.get('production').append(el);else if(el.querySelector('[data-v3-admin^="paid-capacity-"],[data-v3-admin^="urgency-"]'))pages.get('production').prepend(el);}
+  // Keep complementary service actions accessible from the contracting tab.
+  for(const panel of host.querySelectorAll('details[data-v3-panel^="supplement-"]')){
+    const family=panel.dataset.v3Panel.slice('supplement-'.length);
+    const wrapper=document.createElement('section');
+    wrapper.className='card';
+    const heading=document.createElement('h3');
+    heading.textContent=names[family]||family;
+    wrapper.append(heading,panel);
+    pages.get('changes').append(wrapper);
+  }
   const financePanel=pages.get('finance').querySelector('[data-v3-panel="finance"]');if(financePanel){pages.get('finance').prepend(financePanel);if(brief.adminPayment?.canRecordPix||brief.adminPayment?.canRecordBalance||brief.adminPayment?.canRecoverPix)financePanel.open=true;}
   for(const [key,page] of pages)if(!page.childElementCount)page.innerHTML='<p class="muted">Nenhuma informação nesta seção.</p>';
   selectTab(activeTab);

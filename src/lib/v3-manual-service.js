@@ -10,7 +10,7 @@ import {externalV3RetroMedia} from './v3-retro-external-media.js';
 
 const fail=(message,status=422)=>{throw Object.assign(new Error(message),{status});};
 const day=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-const validDate=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&new Date(x+'T12:00:00Z').toISOString().slice(0,10)===x;
+const validDate=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x+'T12:00:00Z'))&&new Date(x+'T12:00:00Z').toISOString().slice(0,10)===x;
 const timestamp=x=>x+'T12:00:00.000Z';
 const after=(iso,days)=>new Date(Date.parse(iso)+days*86400000).toISOString();
 const familyFor=code=>code.startsWith('retrospectiva_')?'retrospectiva':code.startsWith('atelie_')?'identidade_visual':'convite';
@@ -34,12 +34,12 @@ export async function registerV3ManualService(db,token,input={}){
   const delivered=input.deliveryStatus==='delivered';
   if(delivered&&(input.paymentStatus!=='paid'||ctx.finance?.fullyPaid!==true))fail('A entrega já realizada exige o serviço pago e o saldo original integralmente confirmado.',409);
   const family=familyFor(input.productCode);
-  if(ctx.services.some(s=>s.family===family))fail('Essa linha de serviço já está no pedido. Não é permitido duplicar.',409);
-  if(family==='retrospectiva'&&ctx.services.some(s=>(s.snapshot.addons||[]).some(a=>/^retro_(050|070|100|150|200|250)$/.test(a.code))))fail('A retrospectiva já foi incluída como adicional neste pedido.',409);
-  if(await db.prepare("SELECT 1 FROM v3_service_supplements a JOIN v3_order_services s ON s.id=a.service_id WHERE s.order_id=? AND a.status IN ('offered','accepted','payment_pending','review') AND json_extract(a.offer_json,'$.kind')='new_service' AND json_extract(a.offer_json,'$.targetFamily')=?").bind(ctx.order.id,family).first())fail('Já existe uma contratação ou proposta aberta para esse serviço.',409);
   const prior=await db.prepare('SELECT a.* FROM v3_service_supplements a JOIN v3_order_services s ON s.id=a.service_id WHERE a.request_key=? AND s.order_id=?').bind(input.requestKey,ctx.order.id).first();
   const canonical=selection({...input,note});
   if(prior){if(prior.selection_json!==canonical)fail('Essa tentativa já foi utilizada com dados diferentes.',409);return {id:prior.id,status:prior.status,recovered:true};}
+  if(ctx.services.some(s=>s.family===family))fail('Essa linha de serviço já está no pedido. Não é permitido duplicar.',409);
+  if(family==='retrospectiva'&&ctx.services.some(s=>(s.snapshot.addons||[]).some(a=>/^retro_(050|070|100|150|200|250)$/.test(a.code))))fail('A retrospectiva já foi incluída como adicional neste pedido.',409);
+  if(await db.prepare("SELECT 1 FROM v3_service_supplements a JOIN v3_order_services s ON s.id=a.service_id WHERE s.order_id=? AND a.status IN ('offered','accepted','payment_pending','review') AND json_extract(a.offer_json,'$.kind')='new_service' AND json_extract(a.offer_json,'$.targetFamily')=?").bind(ctx.order.id,family).first())fail('Já existe uma contratação ou proposta aberta para esse serviço.',409);
   const quote=await quoteV3Cart(db,{items:[{productCode:input.productCode,variantCode:input.variantCode,addonCodes:[]}],eventType:ctx.order.event_type,eventSubtype:ctx.order.event_subtype,paymentMethod:'pix'},{includeSnapshots:true,requireSale:true});
   const line=quote.items[0];
   if(line.family!==family||!line.commercialSnapshot)fail('O pacote escolhido não está disponível.',409);
@@ -69,7 +69,7 @@ export async function registerV3ManualService(db,token,input={}){
   if(await db.prepare("SELECT 1 FROM v3_service_supplements WHERE service_id=? AND status IN ('offered','accepted','payment_pending','review')").bind(anchor.id).first())fail('Há uma proposta complementar aberta. Resolva-a antes de registrar o serviço manual.',409);
   const now=new Date().toISOString(),paid=input.paymentStatus==='paid',stamp=delivered?now:null;
   const paidAt=paid?timestamp(input.paidDate):null;
-  const offer={kind:'new_service',manualService:true,targetFamily:family,productCode:line.productCode,variantCode:line.variantCode,targetSnapshot:snapshot,deliveryWindow:window,productionDays:line.productionDays,items:[{code:line.productCode,name:'Novo serviço negociado: '+line.productName+' · '+line.variantName,quantity:1,totalCents:amount,totalPointsUnits:line.pointsUnits}],manualPaidAt:paidAt,manualPaymentNote:paid?note:null,manualDeliveryStatus:input.deliveryStatus};
+  const offer={kind:'new_service',manualService:true,targetFamily:family,productCode:line.productCode,variantCode:line.variantCode,targetSnapshot:snapshot,deliveryWindow:window,productionDays:line.productionDays,items:[{code:line.productCode,name:'Novo serviço negociado: '+line.productName+' · '+line.variantName,quantity:1,totalCents:amount,totalPointsUnits:line.pointsUnits}],manualPaidAt:paidAt,manualPaymentNote:paid?note:null,manualDeliveryStatus:input.deliveryStatus,manualExternalUrl:external?.url||null};
   const statements=[
    db.prepare("INSERT INTO v3_service_supplements(service_id,request_key,selection_json,offer_json,base_production_version,base_snapshot_json,subtotal_cents,card_fee_cents,total_cents,points_units,payment_method,status,note,created_at,decided_at,applied_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(anchor.id,input.requestKey,canonical,JSON.stringify(offer),anchor.production_version,anchor.effective_snapshot_json||anchor.commercial_snapshot_json,amount,0,amount,line.pointsUnits,input.paymentMethod,paid?'paid':'accepted',note,now,now,paid?now:null,now),
    db.prepare("INSERT INTO v3_order_services(order_id,family,product_code,variant_code,gross_cents,discount_cents,total_cents,points_units,production_days,commercial_snapshot_json,briefing_status,production_status,origin_supplement_id,delivery_start,delivery_end,scheduled_at,delivered_at,download_until,originals_until,external_delivery_channel,external_delivery_url,released_points_units,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,(SELECT id FROM v3_service_supplements WHERE request_key=?),?,?,?,?,?,?,?,?,?,?,?)").bind(ctx.order.id,family,line.productCode,line.variantCode,gross,gross-amount,amount,line.pointsUnits,line.productionDays,JSON.stringify(snapshot),delivered?'completed':'available',delivered?'delivered':'ready',input.requestKey,window?.start||null,window?.end||null,delivered?null:now,stamp,delivered?after(now,90):null,delivered?after(now,30):null,external?.channel||null,external?.url||null,delivered?line.pointsUnits:0,now,now),

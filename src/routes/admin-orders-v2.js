@@ -8,6 +8,7 @@ import { setV2LegacyNegotiatedTotal } from '../lib/v2-legacy-negotiated-pricing.
 import { reconcileV2LegacyPixStatus } from '../lib/v2-legacy-payment-reconcile.js';
 import { getV2OrderEditOptions, previewV2AdminOrderEdit, saveV2AdminOrderEdit } from '../lib/v2-admin-order-edit.js';
 import { releaseV2PendingCheckoutForAdminDeposit } from '../lib/v2-admin-deposit-checkout.js';
+import {getV2ManualServiceOptions,addV2ManualService} from '../lib/v2-admin-manual-services.js';
 
 import {
   createV2ManualOrder,
@@ -74,6 +75,17 @@ export async function handleAdminOrdersV2Api(
     } catch (error) {
       return routeError(error,Number(error?.status)||422);
     }
+  }
+
+  const manualServiceMatch=path.match(/^\/api\/admin\/v2\/orders\/(LIBRI-\d+)\/manual-services$/);
+  if(manualServiceMatch && ['GET','POST'].includes(method)){
+    try {
+      const code=manualServiceMatch[1];
+      const result=method==='GET'
+        ? await getV2ManualServiceOptions(env.DB,code)
+        : await addV2ManualService(env.DB,code,await readJson(request));
+      return json({ok:true,result},method==='POST'?201:200);
+    }catch(error){return routeError(error,Number(error?.status)||422);}
   }
 
   const releaseDepositMatch = path.match(

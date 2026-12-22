@@ -74,10 +74,13 @@ export async function addV2ManualService(db,code,input={}){
       SELECT ?, 'admin_manual_service_added', 'Serviço complementar registrado pela administração.',
       json_object('requestKey',?,'kind',?,'catalogCode',?,'variantCode',?,
         'title',?,'agreedCents',?,'note',?),?
-      WHERE EXISTS(SELECT 1 FROM v2_order_manual_services WHERE request_key=?)`)
+      WHERE changes()=1 AND EXISTS(SELECT 1 FROM v2_order_manual_services WHERE request_key=?)`)
       .bind(order.id,requestKey,kind,catalogCode,variantCode||null,title,agreedCents,note,now,requestKey)
   ]);
   const created=await db.prepare('SELECT * FROM v2_order_manual_services WHERE request_key=?').bind(requestKey).first();
-  if(!created)reject('O pedido mudou. Atualize e tente novamente.',409);
+  if(!created||created.order_id!==order.id||created.kind!==kind
+    ||created.catalog_code!==catalogCode||String(created.variant_code||'')!==variantCode
+    ||created.agreed_cents!==agreedCents||created.note!==note)
+    reject('O pedido mudou. Atualize e tente novamente.',409);
   return {id:created.id,title:created.title,agreedCents:created.agreed_cents,recovered:false};
 }

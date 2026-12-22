@@ -44,6 +44,7 @@ export async function changeV3Production(db,token,family,input={},actor='admin')
  if(await db.prepare("SELECT 1 FROM v3_service_supplements WHERE service_id=? AND status IN ('payment_pending','review')").bind(s.id).first())fail('Concilie o adicional pendente antes de alterar a produção.');
  const action=input.action;let statements=[];
  if(actor==='admin'&&action==='start'){
+   if(s.origin_supplement_id&&await db.prepare("SELECT 1 FROM v3_service_supplements WHERE id=? AND status='accepted' AND json_extract(offer_json,'$.manualService')=1").bind(s.origin_supplement_id).first())fail('Registre o pagamento do serviço manual antes de iniciar.',409);
    if(s.production_status!=='ready'||!s.scheduled_at||!s.reviewed_at||s.briefing_status!=='completed')fail('Confirme o briefing e a agenda antes de iniciar.');
    statements=[change(db,s,'in_production'),event(db,s,actor,'started')];
  }else if(actor==='admin'&&action==='continue_whatsapp'){

@@ -110,8 +110,31 @@ export async function openV3AdminOrder(code,initial,onChanged,initialView={}){
   if(!brief.momentsLinkEnabled||brief.locked||brief.cancellation||!brief.payment?.fullyPaid||s.family!=='convite'||!albums.some(a=>/^moments_(festa|premium|exclusive)$/.test(a.code)))return '';
   return '<details class="notice"><summary>Vincular álbum da festa</summary><p>Confira o evento no Moments e copie o ID exato. O pedido, a data e o plano devem corresponder.</p><label>ID do evento <input data-moments-event-id maxlength="36" placeholder="ID do evento"></label><button type="button" class="btn btn-secondary" data-v3-admin="moments-link">Vincular álbum</button></details>';
  }
+ function manualServiceCatalog(){
+  return [...new Map(brief.services.flatMap(s=>s.changeCatalog||[]).filter(x=>x.kind==='new_service').map(x=>[x.productCode+'|'+x.variantCode,x])).values()];
+ }
+ function manualServiceHtml(){
+  const rows=(brief.supplements||[]).filter(x=>x.manualService),catalog=manualServiceCatalog();
+  const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+  const records=rows.map(x=>'<div class="notice"><p><strong>'+esc(names[x.targetFamily]||x.targetFamily)+'</strong> · '+money(x.totalCents)+' · '+(x.status==='paid'?'Pago (registro manual)':'A receber')+'</p>'+(x.manualPaidAt?'<p>Recebido em '+esc(dateBr(x.manualPaidAt.slice(0,10)))+'</p>':'')+(x.note?'<p>Acordo: '+esc(x.note)+'</p>':'')+
+    (x.canRecordManual?'<label>Data do recebimento <input type="date" data-manual-pay-date="'+x.id+'" value="'+today+'"></label><label>Comprovante ou referência <input class="input" data-manual-pay-note="'+x.id+'" maxlength="500"></label><button class="btn btn-primary" data-v3-admin="manual-service-paid" data-supplement-id="'+x.id+'">Registrar pagamento recebido</button>':'')+'</div>').join('');
+  if(brief.locked||brief.cancellation||brief.lifecycle?.archived)return records?'<section class="card"><h3>Serviços registrados manualmente</h3>'+records+'</section>':'';
+  const form=catalog.length?'<details class="notice"><summary><strong>Adicionar serviço já negociado</strong></summary><p>Não gera checkout nem altera o pagamento original. Confira valor, acordo e agenda.</p>'+
+    '<label>Serviço e pacote <select class="select" data-manual-service-package>'+catalog.map((x,i)=>'<option value="'+i+'">'+esc(names[x.family]||x.family)+' · '+esc(x.name)+' · '+esc(x.variantName)+'</option>').join('')+'</select></label>'+
+    '<label>Valor negociado (R$) <input class="input" type="number" min="0.01" step="0.01" inputmode="decimal" data-manual-service-amount placeholder="Ex.: 120.00"></label>'+
+    '<label>Forma <select class="select" data-manual-service-method><option value="pix">Pix</option><option value="card">Cartão</option></select></label>'+
+    '<label>Pagamento <select class="select" data-manual-service-payment><option value="paid">Já recebido</option><option value="pending">Ainda a receber</option></select></label>'+
+    '<label>Data do pagamento recebido <input type="date" data-manual-service-paid-date value="'+today+'"></label>'+
+    '<label>Produção <select class="select" data-manual-service-delivery><option value="pending">A produzir (reservar agenda)</option><option value="delivered">Retrospectiva já entregue</option></select></label>'+
+    '<div class="form-grid"><label>Início da entrega acordada <input type="date" data-manual-service-start></label><label>Fim da entrega acordada <input type="date" data-manual-service-end></label></div>'+
+    '<label>Link da retrospectiva no Google Drive <input class="input" type="url" data-manual-service-url placeholder="https://drive.google.com/file/d/.../view"></label>'+
+    '<label>Referência do acordo e pagamento <textarea class="input" data-manual-service-note maxlength="500" placeholder="Quando e como a cliente contratou, referência do comprovante..."></textarea></label>'+
+    '<p><small>Para serviço ainda em produção, informe datas futuras com capacidade disponível. Para retrospectiva já entregue, confirme pagamento e link.</small></p>'+
+    '<button class="btn btn-primary" data-v3-admin="manual-service-add">Registrar no mesmo pedido</button></details>':'<p>Não há outra linha de serviço disponível para inclusão.</p>';
+  return '<section class="card"><h3>Contratação complementar manual</h3>'+records+form+'</section>';
+ }
  function supplementHtml(s){
- const family=esc(s.family),offers=(brief.supplements||[]).filter(x=>x.family===s.family),draft=supplementDrafts[s.family];
+ const family=esc(s.family),offers=(brief.supplements||[]).filter(x=>x.family===s.family&&!x.manualService),draft=supplementDrafts[s.family];
  const status={offered:'Aguardando cliente',accepted:'Aceita · aguardando pagamento',declined:'Recusada',cancelled:'Cancelada',payment_pending:'Pagamento pendente',paid:'Pago',review:'Em revisão'};
  const open=offers.some(x=>['offered','accepted','payment_pending','review'].includes(x.status));
  return '<details class="notice" data-v3-panel="supplement-'+family+'"'+((draft||offers.some(x=>x.status==='review'))?' open':'')+'><summary>Adicionais, upgrades e novos serviços'+(offers.length?' ('+offers.length+')':'')+'</summary>'+offers.map(x=>'<p><strong>'+money(x.totalCents)+'</strong> · '+esc(status[x.status])+'</p>'+x.items.map(i=>'<p>'+esc(i.quantity)+' × '+esc(i.name)+'</p>').join('')+(x.note?'<p>'+esc(x.note)+'</p>':'')+(x.payment?.paidAt?'<p>Confirmação registrada: '+esc(x.payment.paidAt.slice(0,10))+'</p>':'')+
@@ -236,6 +259,7 @@ export async function openV3AdminOrder(code,initial,onChanged,initialView={}){
     wrapper.append(heading,panel);
     pages.get('changes').append(wrapper);
   }
+  pages.get('changes').insertAdjacentHTML('beforeend',manualServiceHtml());
   const financePanel=pages.get('finance').querySelector('[data-v3-panel="finance"]');if(financePanel){pages.get('finance').prepend(financePanel);if(brief.adminPayment?.canRecordPix||brief.adminPayment?.canRecordBalance||brief.adminPayment?.canRecoverPix)financePanel.open=true;}
   for(const [key,page] of pages)if(!page.childElementCount)page.innerHTML='<p class="muted">Nenhuma informação nesta seção.</p>';
   selectTab(activeTab);
@@ -317,6 +341,35 @@ export async function openV3AdminOrder(code,initial,onChanged,initialView={}){
  const phone=String(brief.customer?.whatsapp||'').replace(/\D/g,'');if(/^\d{10,15}$/.test(phone))window.open('https://wa.me/'+phone+'?text='+encodeURIComponent(message),'_blank','noopener,noreferrer');return;
  }
 
+ if(action==='manual-service-add'){
+  const choice=manualServiceCatalog()[Number(host.querySelector('[data-manual-service-package]')?.value)];
+  const raw=host.querySelector('[data-manual-service-amount]')?.value||'',amountCents=Math.round(Number(raw)*100);
+  const paymentMethod=host.querySelector('[data-manual-service-method]')?.value,paymentStatus=host.querySelector('[data-manual-service-payment]')?.value,deliveryStatus=host.querySelector('[data-manual-service-delivery]')?.value;
+  const paidDate=host.querySelector('[data-manual-service-paid-date]')?.value||'',start=host.querySelector('[data-manual-service-start]')?.value||'',end=host.querySelector('[data-manual-service-end]')?.value||'';
+  const externalUrl=host.querySelector('[data-manual-service-url]')?.value.trim()||'',note=host.querySelector('[data-manual-service-note]')?.value.trim()||'';
+  if(!choice||!raw||!Number.isSafeInteger(amountCents)||amountCents<1||note.length<5){showToast('Confira pacote, valor e referência do acordo.');return;}
+  if(deliveryStatus==='pending'&&(!start||!end)){showToast('Informe as datas da entrega acordada.');return;}
+  if(deliveryStatus==='delivered'&&(paymentStatus!=='paid'||choice.family!=='retrospectiva'||!externalUrl)){showToast('A entrega exige retrospectiva, link do Drive e pagamento recebido.');return;}
+  if(!confirm('Adicionar '+choice.name+' por '+money(amountCents)+' ao pedido '+code+'? '+(paymentStatus==='paid'?'Você confirma que esse valor já foi recebido.':'Esse valor ficará a receber.')+' Nenhuma cobrança será gerada.'))return;
+  const requestKey=Array.from(crypto.getRandomValues(new Uint8Array(18)),x=>x.toString(16).padStart(2,'0')).join('');
+  const payload={confirmed:true,requestKey,productCode:choice.productCode,variantCode:choice.variantCode,amountCents,paymentMethod,paymentStatus,paidDate,note,deliveryStatus,deliveryWindow:deliveryStatus==='pending'?{start,end}:null,externalUrl};
+  busy=true;b.disabled=true;
+  try{const res=await api('/api/admin/v2/orders/'+encodeURIComponent(code)+'/v3/manual-service/create',{method:'POST',body:JSON.stringify(payload)});brief=res.briefing;activeTab='changes';showToast('Serviço vinculado ao pedido ✓');if(onChanged)await onChanged();}
+  catch(err){showToast(err.message);}
+  finally{busy=false;render();}
+  return;
+ }
+ if(action==='manual-service-paid'){
+  const id=Number(b.dataset.supplementId),paidDate=host.querySelector('[data-manual-pay-date="'+id+'"]')?.value,note=host.querySelector('[data-manual-pay-note="'+id+'"]')?.value.trim()||'';
+  const item=(brief.supplements||[]).find(x=>x.manualService&&x.id===id);
+  if(!item||!paidDate||note.length<5){showToast('Informe data e referência do pagamento recebido.');return;}
+  if(!confirm('Confirma recebimento de '+money(item.totalCents)+' desse serviço? Nenhuma cobrança será criada.'))return;
+  busy=true;b.disabled=true;
+  try{const res=await api('/api/admin/v2/orders/'+encodeURIComponent(code)+'/v3/manual-service/'+id+'/paid',{method:'POST',body:JSON.stringify({confirmed:true,paidDate,note})});brief=res.briefing;activeTab='changes';showToast('Pagamento registrado ✓');if(onChanged)await onChanged();}
+  catch(err){showToast(err.message);}
+  finally{busy=false;render();}
+  return;
+ }
  if(action==='create-referral'){
  const discountType=host.querySelector('[data-referral-type]')?.value,discountValue=Number(host.querySelector('[data-referral-value]')?.value),maxUses=Number(host.querySelector('[data-referral-uses]')?.value);
  if(!Number.isSafeInteger(discountValue)||discountValue<1||!Number.isSafeInteger(maxUses)||maxUses<1){showToast('Informe o desconto e o limite de usos.');return;}

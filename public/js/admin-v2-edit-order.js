@@ -143,33 +143,26 @@ function cardHtml(options){
 }
 function manualServiceSectionHtml(data){
   const serviceOptions=[
-    ...(data.products||[]).flatMap(p=>(p.variants||[]).map(v=>({
-      value:'product|'+p.code+'|'+v.code,name:p.name+' · '+v.label,cents:v.priceCents,
-    }))),
-    ...(data.retrospectives||[]).map(r=>({
-      value:'retrospective|'+r.code+'|',name:r.name,cents:r.priceCents,
-    })),
+    ...(data.products||[]).flatMap(p=>(p.variants||[]).map(v=>({value:'product|'+p.code+'|'+v.code,name:p.name+' · '+v.label,cents:v.priceCents}))),
+    ...(data.retrospectives||[]).map(r=>({value:'retrospective|'+r.code+'|',name:r.name,cents:r.priceCents})),
   ];
-  const records=(data.services||[]).map(s=>
-    '<div class="notice"><strong>'+esc(s.title)+'</strong> · '+money(s.agreedCents)
-    +'<p>'+esc(s.note)+'</p><small>Registrado em '+esc(s.createdAt||'')+'</small></div>').join('');
-  const options=serviceOptions.map(x=>'<option value="'+esc(x.value)
-    +'" data-cents="'+Number(x.cents||0)+'">'+esc(x.name)+'</option>').join('');
-  return '<section class="card admin-manual-service" style="margin-top:16px">'
-    +'<h3>Adicionar outro serviço ao mesmo pedido</h3>'
-    +'<p><small>Registro manual independente, inclusive para pedidos finalizados. '
-    +'Não altera o valor original, pagamentos, briefing ou agenda. '
-    +'Cobrança e entrega serão tratadas separadamente.</small></p>'
-    +(records||'<p><small>Nenhum serviço complementar registrado.</small></p>')
-    +(options?'<div class="field"><label for="adminManualServiceCatalog">Novo serviço / pacote</label>'
-      +'<select id="adminManualServiceCatalog" class="select">'+options+'</select></div>'
-      +'<div class="field"><label for="adminManualServiceAmount">Valor combinado (R$)</label>'
-      +'<input type="number" min="0.01" step="0.01" id="adminManualServiceAmount" class="input"></div>'
-      +'<div class="field"><label for="adminManualServiceNote">Referência do acordo</label>'
-      +'<textarea id="adminManualServiceNote" maxlength="800" rows="2" class="textarea" '
-      +'placeholder="Ex.: retrospectiva contratada depois da entrega do convite"></textarea></div>'
-      +'<button type="button" class="btn btn-secondary" id="adminManualServiceAdd">Registrar novo serviço</button>'
-      :'<p>Não há serviços ativos no catálogo para inclusão.</p>')+'</section>';
+  const records=(data.services||[]).map(s=>'<details class="notice admin-manual-service-record" data-manual-service="'+s.id+'"><summary><strong>'+esc(s.title)+'</strong> · '+money(s.agreedCents)+'</summary>'
+    +'<div class="field"><label>Valor (R$)</label><input class="input" data-manual-amount type="number" step="0.01" min="0.01" value="'+reais(s.agreedCents)+'"></div>'
+    +'<div class="field"><label>Pagamento</label><select class="select" data-manual-payment><option value="pending" '+(s.paymentStatus!=='paid'?'selected':'')+'>Pendente</option><option value="paid" '+(s.paymentStatus==='paid'?'selected':'')+'>Pago</option></select></div>'
+    +'<div class="field"><label>Entrega</label><select class="select" data-manual-delivery><option value="pending" '+(s.deliveryStatus!=='delivered'?'selected':'')+'>Pendente</option><option value="delivered" '+(s.deliveryStatus==='delivered'?'selected':'')+'>Entregue</option></select></div>'
+    +'<div class="field"><label>Link de entrega</label><input class="input" data-manual-url type="url" value="'+esc(s.deliveryUrl||'')+'" placeholder="https://..."></div>'
+    +'<div class="field"><label>Observação</label><textarea class="textarea" data-manual-note rows="2">'+esc(s.note||'')+'</textarea></div>'
+    +'<button type="button" class="btn btn-secondary" data-manual-save>Salvar serviço</button></details>').join('');
+  const options=serviceOptions.map(x=>'<option value="'+esc(x.value)+'" data-cents="'+Number(x.cents||0)+'">'+esc(x.name)+'</option>').join('');
+  return '<section class="card admin-manual-service" style="margin-top:16px"><h3>Serviços adicionais</h3>'
+    +'<p><small>Contratações posteriores ficam no mesmo pedido sem alterar o convite, briefing ou produção original.</small></p>'+records
+    +(options?'<details><summary>Adicionar novo serviço</summary><div class="field"><label>Novo serviço / pacote</label><select id="adminManualServiceCatalog" class="select">'+options+'</select></div>'
+      +'<div class="field"><label>Valor combinado (R$)</label><input type="number" min="0.01" step="0.01" id="adminManualServiceAmount" class="input"></div>'
+      +'<div class="field"><label>Pagamento</label><select id="adminManualServicePayment" class="select"><option value="pending">Pendente</option><option value="paid">Pago</option></select></div>'
+      +'<div class="field"><label>Entrega</label><select id="adminManualServiceDelivery" class="select"><option value="pending">Pendente</option><option value="delivered">Entregue</option></select></div>'
+      +'<div class="field"><label>Link de entrega</label><input id="adminManualServiceUrl" class="input" type="url" placeholder="https://..."></div>'
+      +'<div class="field"><label>Referência do acordo</label><textarea id="adminManualServiceNote" maxlength="800" rows="2" class="textarea"></textarea></div>'
+      +'<button type="button" class="btn btn-secondary" id="adminManualServiceAdd">Registrar novo serviço</button></details>':'')+'</section>';
 }
 export function bindAdminOrderEditing(detail,onChanged,close,reopen){
   const toggle=document.getElementById('editAdminOrder');
@@ -221,6 +214,9 @@ export function bindAdminOrderEditing(detail,onChanged,close,reopen){
           const [kind,catalogCode,variantCode]=manualSelect.value.split('|');
           const agreedCents=cents(manualAmount.value);
           const note=form.querySelector('#adminManualServiceNote').value.trim();
+          const paymentStatus=form.querySelector('#adminManualServicePayment').value;
+          const deliveryStatus=form.querySelector('#adminManualServiceDelivery').value;
+          const deliveryUrl=form.querySelector('#adminManualServiceUrl').value.trim();
           if(!Number.isSafeInteger(agreedCents)||agreedCents<=0||note.length<5){
             showToast('Informe o valor e descreva o acordo (mínimo 5 caracteres).');return;
           }
@@ -230,7 +226,7 @@ export function bindAdminOrderEditing(detail,onChanged,close,reopen){
           try{
             await api(`/api/admin/v2/orders/${detail.order.code}/manual-services`,{
               method:'POST',body:JSON.stringify({
-                kind,catalogCode,variantCode,agreedCents,note,requestKey:manualRequestKey,confirmed:true,
+                kind,catalogCode,variantCode,agreedCents,note,paymentStatus,deliveryStatus,deliveryUrl,requestKey:manualRequestKey,confirmed:true,
               }),
             });
             showToast('Serviço complementar registrado no pedido.');
@@ -240,6 +236,18 @@ export function bindAdminOrderEditing(detail,onChanged,close,reopen){
           }catch(error){showToast(error.message||'Erro ao registrar serviço.');manualAdd.disabled=false;}
         });
       }
+      form.querySelectorAll('[data-manual-save]').forEach(button=>button.addEventListener('click',async()=>{
+        const record=button.closest('[data-manual-service]'); const id=record.dataset.manualService;
+        const body={agreedCents:cents(record.querySelector('[data-manual-amount]').value),
+          paymentStatus:record.querySelector('[data-manual-payment]').value,
+          deliveryStatus:record.querySelector('[data-manual-delivery]').value,
+          deliveryUrl:record.querySelector('[data-manual-url]').value.trim(),
+          note:record.querySelector('[data-manual-note]').value.trim()};
+        button.disabled=true;
+        try{await api(`/api/admin/v2/orders/${detail.order.code}/manual-services/${id}`,{method:'PATCH',body:JSON.stringify(body)});
+          showToast('Serviço atualizado.'); await begin();
+        }catch(error){showToast(error.message);button.disabled=false;}
+      }));
       form.querySelector('#adminEditReleaseCheckout')?.addEventListener('click', async event => {
         if (!confirm(
           'O checkout do Mercado Pago de 100% será cancelado após conferir se não houve pagamento.\n\n'

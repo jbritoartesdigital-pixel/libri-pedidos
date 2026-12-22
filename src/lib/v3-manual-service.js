@@ -3,7 +3,7 @@
 import {contextV3Briefing} from './v3-modular-briefing.js';
 import {quoteV3Cart} from './v3-cart-quote.js';
 import {withV2PaymentLock} from './v2-payment-lock.js';
-import {partitionV3Allocations} from './v3-service-agenda.js';
+import {partitionV3Allocations,reconcileManualV3Allocations} from './v3-service-agenda.js';
 import {planV2AllocationForWindow,validateV3ManualDeliveryWindow} from './v2-agenda.js';
 import {loadV2Settings,v2IntSetting} from './v2-catalog.js';
 import {externalV3RetroMedia} from './v3-retro-external-media.js';
@@ -60,7 +60,7 @@ export async function registerV3ManualService(db,token,input={}){
    if(!window||!validDate(window.start)||!validDate(window.end))fail('Informe as datas acordadas de entrega.',422);
    validateV3ManualDeliveryWindow({start:window.start,end:window.end,eventDate:ctx.order.event_date,productionDays:line.productionDays});
    const rows=(await db.prepare('SELECT * FROM v2_agenda_allocations WHERE order_id=? ORDER BY day,id').bind(ctx.order.id).all()).results||[];
-   original=partitionV3Allocations(ctx.services,rows);
+   original=ctx.order.source==='manual_whatsapp'&&!ctx.order.urgency_enabled?reconcileManualV3Allocations(ctx.services,rows,{start:ctx.order.delivery_start,end:ctx.order.delivery_end}):partitionV3Allocations(ctx.services,rows);
    const plan=await planV2AllocationForWindow(db,{start:window.start,end:window.end,pointsUnits:line.pointsUnits,productionDays:line.productionDays});
    if(!plan.fits||plan.allocation.reduce((n,r)=>n+r.pointsUnits,0)!==line.pointsUnits)fail('Não há capacidade para esse serviço nas datas informadas. Confira a agenda antes de registrar.',409);
    allocation=plan.allocation;
@@ -72,7 +72,7 @@ export async function registerV3ManualService(db,token,input={}){
   const offer={kind:'new_service',manualService:true,targetFamily:family,productCode:line.productCode,variantCode:line.variantCode,targetSnapshot:snapshot,deliveryWindow:window,productionDays:line.productionDays,items:[{code:line.productCode,name:'Novo serviço negociado: '+line.productName+' · '+line.variantName,quantity:1,totalCents:amount,totalPointsUnits:line.pointsUnits}],manualPaidAt:paidAt,manualPaymentNote:paid?note:null,manualDeliveryStatus:input.deliveryStatus,manualExternalUrl:external?.url||null};
   const statements=[
    db.prepare("INSERT INTO v3_service_supplements(service_id,request_key,selection_json,offer_json,base_production_version,base_snapshot_json,subtotal_cents,card_fee_cents,total_cents,points_units,payment_method,status,note,created_at,decided_at,applied_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(anchor.id,input.requestKey,canonical,JSON.stringify(offer),anchor.production_version,anchor.effective_snapshot_json||anchor.commercial_snapshot_json,amount,0,amount,line.pointsUnits,input.paymentMethod,paid?'paid':'accepted',note,now,now,paid?now:null,now),
-   db.prepare("INSERT INTO v3_order_services(order_id,family,product_code,variant_code,gross_cents,discount_cents,total_cents,points_units,production_days,commercial_snapshot_json,briefing_status,production_status,origin_supplement_id,delivery_start,delivery_end,scheduled_at,delivered_at,download_until,originals_until,external_delivery_channel,external_delivery_url,released_points_units,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,(SELECT id FROM v3_service_supplements WHERE request_key=?),?,?,?,?,?,?,?,?,?,?,?)").bind(ctx.order.id,family,line.productCode,line.variantCode,gross,gross-amount,amount,line.pointsUnits,line.productionDays,JSON.stringify(snapshot),delivered?'completed':'available',delivered?'delivered':'ready',input.requestKey,window?.start||null,window?.end||null,delivered?null:now,stamp,delivered?after(now,90):null,delivered?after(now,30):null,external?.channel||null,external?.url||null,delivered?line.pointsUnits:0,now,now),
+   db.prepare("INSERT INTO v3_order_services(order_id,family,product_code,variant_code,gross_cents,discount_cents,total_cents,points_units,production_days,commercial_snapshot_json,briefing_status,production_status,origin_supplement_id,delivery_start,delivery_end,scheduled_at,delivered_at,download_until,originals_until,external_delivery_channel,external_delivery_url,released_points_units,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,(SELECT id FROM v3_service_supplements WHERE request_key=?),?,?,?,?,?,?,?,?,?,?,?)").bind(ctx.order.id,family,line.productCode,line.variantCode,gross,gross-amount,amount,line.pointsUnits,line.productionDays,JSON.stringify(snapshot),delivered?'completed':'available',delivered?'delivered':'pending',input.requestKey,window?.start||null,window?.end||null,delivered?null:now,stamp,delivered?after(now,90):null,delivered?after(now,30):null,external?.channel||null,external?.url||null,delivered?line.pointsUnits:0,now,now),
    db.prepare("INSERT INTO v2_order_history(order_id,action_code,description,metadata_json,created_at) VALUES(?,'v3_manual_service_added','Novo serviço negociado registrado no pedido existente, sem nova cobrança automática.',?,?)").bind(ctx.order.id,JSON.stringify({family,amountCents:amount,paid,paidDate:paid?input.paidDate:null,delivered,deliveryWindow:window,reference:note,source:'admin_manual'}),now)
   ];
   if(delivered){
@@ -82,7 +82,7 @@ export async function registerV3ManualService(db,token,input={}){
    const isAssigned=rows.every(r=>r.service_family&&r.allocation_type==='confirmed');
    if(!isAssigned){
     statements.push(db.prepare('DELETE FROM v2_agenda_allocations WHERE order_id=?').bind(ctx.order.id));
-    for(const r of original)statements.push(db.prepare("INSERT INTO v2_agenda_allocations(order_id,day,points_units,allocation_type,service_family) VALUES(?,?,?,'confirmed',?)").bind(ctx.order.id,r.day,r.points_units,r.service_family));
+    for(const r of original)statements.push(db.prepare("INSERT INTO v2_agenda_allocations(order_id,day,points_units,allocation_type,service_family,manual_override) VALUES(?,?,?,'confirmed',?,?)").bind(ctx.order.id,r.day,r.points_units,r.service_family,ctx.order.source==='manual_whatsapp'?1:0));
    }
    const cap=v2IntSetting(await loadV2Settings(db),'default_sellable_points_per_day_units',400);
    for(const r of allocation){

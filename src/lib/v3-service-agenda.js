@@ -73,6 +73,7 @@ function planForWindow(free,start,end,days,units,now){
 async function compute(db,token,family,input={},allowUnreviewed=false){
  const ctx=await contextV3Briefing(db,token);if(!ctx||ctx.locked)fail('Pagamento e briefing precisam estar disponíveis.',403);
  const s=ctx.services.find(x=>x.family===family);if(!s)fail('Serviço não contratado.',404);
+ if(s.origin_supplement_id&&await db.prepare("SELECT 1 FROM v3_service_supplements WHERE id=? AND status='accepted' AND json_extract(offer_json,'$.manualService')=1").bind(s.origin_supplement_id).first())fail('Registre o pagamento do serviço manual antes de iniciar a produção.',409);
  if(s.briefing_status!=='completed'||(!s.reviewed_at&&!allowUnreviewed)||s.production_status!=='pending')fail('Confira o briefing antes de planejar a produção.');
  if(family==='retrospectiva'&&!((await db.prepare('SELECT complete_at FROM v3_retro_material_receipts WHERE order_id=?').bind(ctx.order.id).first())?.complete_at))fail('Confirme todos os materiais recebidos.');
  const identity=ctx.services.find(x=>x.family==='identidade_visual');
@@ -141,6 +142,7 @@ export async function startV3ServiceFromBriefing(db,token,family,input={}){
   const ctx=await contextV3Briefing(db,token);
   if(!ctx||ctx.locked||ctx.cancellation||ctx.order.archived_at||!ctx.finance?.depositConfirmed)fail('Pedido indisponível: pagamento, cancelamento ou arquivamento.',403);
   const s=ctx.services.find(x=>x.family===family);if(!s)fail('Serviço não contratado.',404);
+  if(s.origin_supplement_id&&await db.prepare("SELECT 1 FROM v3_service_supplements WHERE id=? AND status='accepted' AND json_extract(offer_json,'$.manualService')=1").bind(s.origin_supplement_id).first())fail('Registre o pagamento do serviço manual antes de iniciar a produção.',409);
   if(s.production_status==='in_production')return {family,productionStatus:'in_production',deliveryWindow:{start:s.delivery_start||ctx.order.delivery_start,end:s.delivery_end||ctx.order.delivery_end},pointsUnits:s.points_units};
   if(!['pending','ready'].includes(s.production_status))fail('Este serviço já está em outra etapa da produção.');
   if(input.version!==undefined&&input.version!==s.production_version)fail('A etapa mudou. Atualize a ficha.');

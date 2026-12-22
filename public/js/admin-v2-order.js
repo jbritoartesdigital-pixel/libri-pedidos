@@ -12,9 +12,9 @@ import {
   statusClass,
 } from './admin-v2-core.js';
 import { bindAdminWhatsAppBriefing } from './admin-v2-briefing.js?v=20261014-whatsapp-briefing-1';
-import { bindAdminOrderEditing } from './admin-v2-edit-order.js?v=20261113-existing-checkout-gift-1';
+import { bindAdminOrderEditing } from './admin-v2-edit-order.js?v=20261222-finalized-edit';
 import { isAtelieOrderDetail, mountAtelieProduction } from './admin-v2-atelie-production.js';
-import { openV3AdminOrder } from './admin-v2-order-v3.js?v=182-delivery-copy';
+import { openV3AdminOrder } from './admin-v2-order-v3.js?v=20261222-finalized-edit';
 import { mountAtelieCreativeBriefing } from './admin-v2-atelie-briefing.js';
 
 function whatsappBr(value) {
@@ -740,7 +740,7 @@ export async function openOrder(code, onChanged = null, initialView = {}) {
               ` : ''}
             </div>
             <div class="order-support-actions">
-              ${!['cancelled','finalized'].includes(detail.order.status) ? `
+              ${detail.order.status!=='cancelled' ? `
                 <button id="editAdminOrder" class="btn btn-secondary" type="button"
                   aria-controls="adminEditOrderPanel" aria-expanded="false">Editar pedido e valores</button>
               ` : ''}

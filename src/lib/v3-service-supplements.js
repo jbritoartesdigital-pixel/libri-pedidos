@@ -68,6 +68,7 @@ export async function listV3Supplements(db,orderId){
  return rows.map(r=>{
   const fresh=r.production_version===r.base_production_version&&r.current_snapshot===r.base_snapshot_json;
   const q=parse(r.offer_json);
+  if(q.manualService===true)return {...view(r),manualService:true,manualPaidAt:q.manualPaidAt||null,manualPaymentNote:q.manualPaymentNote||null,manualDeliveryStatus:q.manualDeliveryStatus||'pending',canRecordManual:r.status==='accepted',paymentAvailable:false,canRetry:false,canRenew:false,canVerify:false,payment:{status:r.status==='paid'?'approved':'not_started',checkoutUrl:null,paidAt:q.manualPaidAt||null},appliedAt:r.applied_at};
   const eligible=q.kind==='new_service'?!!q.deliveryWindow&&!contracted.has(q.targetFamily):q.kind==='moments_upgrade'?fresh&&r.production_status!=='cancelled':fresh&&!!r.scheduled_at&&!!r.delivery_end&&(r.production_status==='ready'||r.production_status==='adjustments'&&parse(r.offer_json).items.every(x=>x.code.endsWith('_revision')));
   const live=r.attempt_status==='pending'&&Date.parse(r.expires_at)>Date.now()&&r.status==='payment_pending';
   const retry=r.attempt_status==='creating'&&Date.parse(r.expires_at)>Date.now()&&r.status==='payment_pending';

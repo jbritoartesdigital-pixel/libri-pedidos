@@ -35,7 +35,7 @@ async function context(db, code) {
     FROM v2_orders o JOIN v2_order_pricing p ON p.order_id=o.id
     WHERE o.order_code=? LIMIT 1`).bind(code).first();
   if (!order) reject('Pedido não encontrado.',404);
-  if (['finalized','cancelled'].includes(order.status)) reject('Pedido encerrado. Não é possível editar esta contratação.',409);
+  if (order.status==='cancelled') reject('Pedido encerrado. Não é possível editar esta contratação.',409);
   const [items, payments, activeHoldRow] = await Promise.all([
     db.prepare('SELECT * FROM v2_order_items WHERE order_id=? ORDER BY id').bind(order.id).all(),
     db.prepare('SELECT provider,status,payment_type,amount_cents FROM v2_payments WHERE order_id=?').bind(order.id).all(),
@@ -250,7 +250,7 @@ export async function saveV2AdminOrderEdit(db,code,input){
     reject('O pedido mudou desde que você abriu a edição. Atualize antes de salvar.',409);
   if(!p.changed) reject('Nenhuma alteração foi selecionada.');
   if(note.length<5||note.length>800) reject('Informe o que a cliente pediu no WhatsApp (mínimo 5 caracteres).');
-  const agenda=await agendaChanges(db,p.order,p.pointsDelta);
+  const agenda=p.order.status==='finalized'?[]:await agendaChanges(db,p.order,p.pointsDelta);
   const stamp=nowIso();
   const revision=crypto.randomUUID();
   const cardFeeCents=Number(p.snapshot.cardFeeCents || 0);
@@ -275,7 +275,7 @@ export async function saveV2AdminOrderEdit(db,code,input){
       } : {}),
     },
   });
-  const newBriefingStatus=p.selectionChanged&&p.order.briefing_status==='completed'
+  const newBriefingStatus=p.order.status!=='finalized'&&p.selectionChanged&&p.order.briefing_status==='completed'
     ? 'in_progress' : p.order.briefing_status;
   const history=JSON.stringify({source:'admin_whatsapp',reason:note,
     beforeTotalCents:p.order.total_cents,afterTotalCents:p.total,paidCents:p.paid,

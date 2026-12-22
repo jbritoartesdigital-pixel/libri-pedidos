@@ -11,6 +11,7 @@ import {getV3RevisionEditor,previewV3Revision,createV3Revision,acceptV3Revision,
 import {changeV3AdminDeposit,recordV3AdminBalance,recordV3AdminPix,recoverV3AdminPix,cancelV3UnpaidOrder} from '../lib/v3-admin-payment-policy.js';
 import {previewV3SupplementCapacity,startV3SupplementPayment,verifyV3SupplementPayment} from '../lib/v3-supplement-payment.js';
 import {previewV3Supplement,createV3Supplement,decideV3Supplement} from '../lib/v3-service-supplements.js';
+import {registerV3ManualService,receiveV3ManualServicePayment} from '../lib/v3-manual-service.js';
 import {stageV3FinalFile,removeV3FinalFile,deliverV3Service,editV3DeliveryLinks,downloadV3FinalFile,getV3InvitePreview} from '../lib/v3-service-delivery.js';
 import {changeV3Production,publishV3ServicePreview,publishV3ExternalPreview,streamV3ServicePreview} from '../lib/v3-service-production.js';
 import {uploadV3ServiceImage,getV3ServiceImage,deleteV3ServiceImage} from '../lib/v3-service-uploads.js';
@@ -221,6 +222,20 @@ export async function handleAdminBriefingV3Api(request,env,url){
       const body=await boundedJson(request);
       const result=await ({deposit:changeV3AdminDeposit,balance:recordV3AdminBalance,pix:recordV3AdminPix,'recover-pix':recoverV3AdminPix,'cancel-unpaid':cancelV3UnpaidOrder}[action])(env,code,body);
       const row=await env.DB.prepare('SELECT public_token FROM v2_orders WHERE order_code=?').bind(code).first();
+      return json({ok:true,result,briefing:await getV3AdminBriefing(env.DB,row.public_token)});
+    }catch(e){return errorResponse(e);}
+  }
+  // Existing V3 order: manual registration does not initiate checkout.
+  const manualService=url.pathname.match(/^\/api\/admin\/v2\/orders\/(LIBRI-\d{1,12})\/v3\/manual-service\/(create|\d+\/paid)$/);
+  if(manualService){
+    if(request.method!=='POST')return fail('Método não permitido.',405);
+    if(env.LIBRI_V3_ADMIN_PAYMENT_ENABLED!=='true')return fail('Registro administrativo ainda indisponível.',503);
+    try{
+      const [,code,action]=manualService;
+      const row=await env.DB.prepare('SELECT o.public_token FROM v2_orders o JOIN v3_order_checkout_snapshots s ON s.order_id=o.id WHERE o.order_code=?').bind(code).first();
+      if(!row)return fail('Pedido V3 não encontrado.',404);
+      const body=await boundedJson(request);
+      const result=action==='create'?await registerV3ManualService(env.DB,row.public_token,body):await receiveV3ManualServicePayment(env.DB,row.public_token,Number(action.split('/')[0]),body);
       return json({ok:true,result,briefing:await getV3AdminBriefing(env.DB,row.public_token)});
     }catch(e){return errorResponse(e);}
   }

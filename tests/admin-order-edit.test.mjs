@@ -7,6 +7,7 @@ import {
   getV2OrderEditOptions, previewV2AdminOrderEdit, saveV2AdminOrderEdit,
 } from '../src/lib/v2-admin-order-edit.js';
 import { getV2AdminOrderDetail } from '../src/lib/v2-admin-core.js';
+import {getV2ManualServiceOptions,addV2ManualService} from '../src/lib/v2-admin-manual-services.js';
 
 async function fixture({ source = 'store', method = 'pix', paid = 0, pendingMp = false } = {}) {
   const DB=database();
@@ -138,7 +139,7 @@ test('forbidden state and missing audit justification cannot be edited',async()=
   await assert.rejects(saveV2AdminOrderEdit(DB,'LIBRI-9001',payload(before,{
     manualDiscountCents:100,note:'ok',
   })),/mínimo 5 caracteres/);
-  DB.sqlite.prepare("UPDATE v2_orders SET status='finalized' WHERE id=?").run(id);
+  DB.sqlite.prepare("UPDATE v2_orders SET status='cancelled' WHERE id=?").run(id);
   await assert.rejects(saveV2AdminOrderEdit(DB,'LIBRI-9001',payload(before,{
     manualDiscountCents:100,
   })),/encerrado/);
@@ -221,4 +222,38 @@ test('mobile admin exposes inline order editor, revision and checkout evidence',
   assert.match(css,/\.admin-edit-order-panel/);
   assert.match(route,/previewV2AdminOrderEdit/);
   assert.match(route,/saveV2AdminOrderEdit/);
+});
+
+test('manual service on finalized legacy order preserves original finances and production', async()=>{
+  const {DB,id,total,catalog}=await fixture({paid:100});
+  DB.sqlite.prepare("UPDATE v2_orders SET status='finalized' WHERE id=?").run(id);
+  const originalOrder=DB.sqlite.prepare('SELECT status,briefing_status,delivery_start,delivery_end FROM v2_orders WHERE id=?').get(id);
+  const originalPricing=DB.sqlite.prepare('SELECT * FROM v2_order_pricing WHERE order_id=?').get(id);
+  const originalItems=DB.sqlite.prepare('SELECT * FROM v2_order_items WHERE order_id=?').all(id);
+  const originalPayments=DB.sqlite.prepare('SELECT * FROM v2_payments WHERE order_id=?').all(id);
+  const originalAllocations=DB.sqlite.prepare('SELECT * FROM v2_agenda_allocations WHERE order_id=?').all(id);
+  const retro=catalog.addons.find(x=>x.group==='retrospectiva');
+  assert.ok(retro,'seeded retrospectiva');
+  const options=await getV2ManualServiceOptions(DB,'LIBRI-9001');
+  assert.ok(options.retrospectives.some(x=>x.code===retro.code));
+  const input={requestKey:'aa001122-3344-4556-8778-99aabbccdde0',kind:'retrospective',
+    catalogCode:retro.code,variantCode:'',agreedCents:8000,
+    note:'Retrospectiva contratada depois da entrega',confirmed:true};
+  const result=await addV2ManualService(DB,'LIBRI-9001',input);
+  assert.ok(result.id);
+  assert.equal(result.agreedCents,8000);
+  const repeated=await addV2ManualService(DB,'LIBRI-9001',input);
+  assert.equal(repeated.id,result.id);
+  assert.equal(repeated.recovered,true);
+  assert.equal((await getV2ManualServiceOptions(DB,'LIBRI-9001')).services.length,1);
+  assert.deepEqual(DB.sqlite.prepare('SELECT status,briefing_status,delivery_start,delivery_end FROM v2_orders WHERE id=?').get(id),originalOrder);
+  assert.deepEqual(DB.sqlite.prepare('SELECT * FROM v2_order_pricing WHERE order_id=?').get(id),originalPricing);
+  assert.deepEqual(DB.sqlite.prepare('SELECT * FROM v2_order_items WHERE order_id=?').all(id),originalItems);
+  assert.deepEqual(DB.sqlite.prepare('SELECT * FROM v2_payments WHERE order_id=?').all(id),originalPayments);
+  assert.deepEqual(DB.sqlite.prepare('SELECT * FROM v2_agenda_allocations WHERE order_id=?').all(id),originalAllocations);
+  assert.equal(DB.sqlite.prepare("SELECT COUNT(*) n FROM v2_order_history WHERE order_id=? AND action_code='admin_manual_service_added'").get(id).n,1);
+  assert.equal(total,originalPricing.total_cents);
+  await assert.rejects(addV2ManualService(DB,'LIBRI-9001',{...input,agreedCents:9000}),/utilizada/);
+  DB.sqlite.prepare("UPDATE v2_orders SET status='cancelled' WHERE id=?").run(id);
+  await assert.rejects(addV2ManualService(DB,'LIBRI-9001',{...input,requestKey:'aa001122-3344-4556-8778-99aabbccdde1'}),/cancelado/);
 });

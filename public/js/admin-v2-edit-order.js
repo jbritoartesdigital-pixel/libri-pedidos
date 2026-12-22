@@ -141,6 +141,36 @@ function cardHtml(options){
       Para pagamentos já recebidos, confira o Financeiro e não gere segunda cobrança.</small>
   </div>`;
 }
+function manualServiceSectionHtml(data){
+  const serviceOptions=[
+    ...(data.products||[]).flatMap(p=>(p.variants||[]).map(v=>({
+      value:'product|'+p.code+'|'+v.code,name:p.name+' · '+v.label,cents:v.priceCents,
+    }))),
+    ...(data.retrospectives||[]).map(r=>({
+      value:'retrospective|'+r.code+'|',name:r.name,cents:r.priceCents,
+    })),
+  ];
+  const records=(data.services||[]).map(s=>
+    '<div class="notice"><strong>'+esc(s.title)+'</strong> · '+money(s.agreedCents)
+    +'<p>'+esc(s.note)+'</p><small>Registrado em '+esc(s.createdAt||'')+'</small></div>').join('');
+  const options=serviceOptions.map(x=>'<option value="'+esc(x.value)
+    +'" data-cents="'+Number(x.cents||0)+'">'+esc(x.name)+'</option>').join('');
+  return '<section class="card admin-manual-service" style="margin-top:16px">'
+    +'<h3>Adicionar outro serviço ao mesmo pedido</h3>'
+    +'<p><small>Registro manual independente, inclusive para pedidos finalizados. '
+    +'Não altera o valor original, pagamentos, briefing ou agenda. '
+    +'Cobrança e entrega serão tratadas separadamente.</small></p>'
+    +(records||'<p><small>Nenhum serviço complementar registrado.</small></p>')
+    +(options?'<div class="field"><label for="adminManualServiceCatalog">Novo serviço / pacote</label>'
+      +'<select id="adminManualServiceCatalog" class="select">'+options+'</select></div>'
+      +'<div class="field"><label for="adminManualServiceAmount">Valor combinado (R$)</label>'
+      +'<input type="number" min="0.01" step="0.01" id="adminManualServiceAmount" class="input"></div>'
+      +'<div class="field"><label for="adminManualServiceNote">Referência do acordo</label>'
+      +'<textarea id="adminManualServiceNote" maxlength="800" rows="2" class="textarea" '
+      +'placeholder="Ex.: retrospectiva contratada depois da entrega do convite"></textarea></div>'
+      +'<button type="button" class="btn btn-secondary" id="adminManualServiceAdd">Registrar novo serviço</button>'
+      :'<p>Não há serviços ativos no catálogo para inclusão.</p>')+'</section>';
+}
 export function bindAdminOrderEditing(detail,onChanged,close,reopen){
   const toggle=document.getElementById('editAdminOrder');
   const panel=document.getElementById('adminEditOrderPanel');
@@ -151,9 +181,12 @@ export function bindAdminOrderEditing(detail,onChanged,close,reopen){
   const begin=async()=>{
     toggle.disabled=true;
     try {
-      const response=await api(`/api/admin/v2/orders/${detail.order.code}/edit`);
+      const [response,manualResponse]=await Promise.all([
+        api(`/api/admin/v2/orders/${detail.order.code}/edit`),
+        api(`/api/admin/v2/orders/${detail.order.code}/manual-services`),
+      ]);
       options=response.result;
-      panel.innerHTML=cardHtml(options);
+      panel.innerHTML=cardHtml(options)+manualServiceSectionHtml(manualResponse.result);
       panel.classList.remove('hidden');
       toggle.setAttribute('aria-expanded','true');
       const form=panel;
@@ -167,10 +200,46 @@ export function bindAdminOrderEditing(detail,onChanged,close,reopen){
       const save=form.querySelector('#adminEditSave');
       const invalidate=()=>{verified=null;save.disabled=true;
         preview.textContent='Alterações não conferidas. Confira o novo total antes de salvar.';};
-      form.querySelectorAll('input,textarea,select').forEach(el=>
+      form.querySelector('.admin-edit-order').querySelectorAll('input,textarea,select').forEach(el=>
         el.addEventListener('input',invalidate));
       p.addEventListener('change',()=>{renderProductVariants(form,options);invalidate();});
       form.querySelector('#adminEditCancel').addEventListener('click',hide);
+      const manualSelect=form.querySelector('#adminManualServiceCatalog');
+      const manualAmount=form.querySelector('#adminManualServiceAmount');
+      const manualAdd=form.querySelector('#adminManualServiceAdd');
+      if(manualSelect&&manualAdd){
+        let manualRequestKey=crypto.randomUUID();
+        const suggestAmount=()=>{
+          manualAmount.value=reais(Number(manualSelect.selectedOptions[0]?.dataset.cents||0));
+        };
+        suggestAmount();
+        manualSelect.addEventListener('change',suggestAmount);
+        for(const element of [manualSelect,manualAmount,form.querySelector('#adminManualServiceNote')]){
+          element.addEventListener('input',()=>{manualRequestKey=crypto.randomUUID();});
+        }
+        manualAdd.addEventListener('click',async()=>{
+          const [kind,catalogCode,variantCode]=manualSelect.value.split('|');
+          const agreedCents=cents(manualAmount.value);
+          const note=form.querySelector('#adminManualServiceNote').value.trim();
+          if(!Number.isSafeInteger(agreedCents)||agreedCents<=0||note.length<5){
+            showToast('Informe o valor e descreva o acordo (mínimo 5 caracteres).');return;
+          }
+          if(!confirm('Registrar este serviço no mesmo pedido '+detail.order.code
+            +'? O valor original, os pagamentos e a produção anterior não serão alterados.'))return;
+          manualAdd.disabled=true;
+          try{
+            await api(`/api/admin/v2/orders/${detail.order.code}/manual-services`,{
+              method:'POST',body:JSON.stringify({
+                kind,catalogCode,variantCode,agreedCents,note,requestKey:manualRequestKey,confirmed:true,
+              }),
+            });
+            showToast('Serviço complementar registrado no pedido.');
+            close();
+            if(onChanged)await onChanged();
+            await reopen(detail.order.code,onChanged);
+          }catch(error){showToast(error.message||'Erro ao registrar serviço.');manualAdd.disabled=false;}
+        });
+      }
       form.querySelector('#adminEditReleaseCheckout')?.addEventListener('click', async event => {
         if (!confirm(
           'O checkout do Mercado Pago de 100% será cancelado após conferir se não houve pagamento.\n\n'

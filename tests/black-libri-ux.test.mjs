@@ -34,7 +34,7 @@ test('admin oferece prévia independente sem cobrar nem reservar',()=>{
 test('client HTML aponta para o novo módulo em cache separado',()=>{
   const entry=readFileSync(new URL('../public/js/client-v2.js',import.meta.url),'utf8');
   assert.match(shell,/\/js\/client-v2\.js\?v=20261124-v119/);
-  assert.match(entry,/client-v2-store\.js\?v=20261124-v101/);
+  assert.match(entry,/client-v2-store\.js\?v=20261228-r03/);
   assert.doesNotMatch(store,/openBlackLibriDemo/);
 });
 

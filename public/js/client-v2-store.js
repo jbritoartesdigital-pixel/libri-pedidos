@@ -1473,6 +1473,7 @@ async function refreshDeliveryForSelection(
             eventType:
               state.event.type
               || null,
+            eventSubtype: state.event.subtype || '',
             eventDate:
               state.event.date,
             limit:
@@ -1863,6 +1864,7 @@ async function updateQuote(state, options = {}) {
       body: JSON.stringify({
         selection: state.selection,
         eventType: state.event.type || null,
+        eventSubtype: state.event.subtype || '',
       }),
     });
     return result.quote;
@@ -2190,6 +2192,7 @@ function renderEventGate(
         ).join('')}
       </div>
 
+      ${state.event.type === 'birthday' ? `<div class="grid two section-block">${['Aniversário infantil','Aniversário adulto'].map(value => `<label class="choice-card ${state.event.subtype === value ? 'selected' : ''}"><input type="radio" name="birthdaySubtype" value="${value}" ${state.event.subtype === value ? 'checked' : ''}><span class="choice-main"><strong>${value}</strong></span></label>`).join('')}</div>` : ''}
       ${actionRow({
         back:
           false,
@@ -2208,6 +2211,7 @@ function renderEventGate(
         input.addEventListener(
           'change',
           async () => {
+            if (state.event.type !== input.value) state.event.subtype = '';
             state.event.type =
               input.value;
 
@@ -2219,6 +2223,10 @@ function renderEventGate(
           },
         ),
     );
+
+  app.querySelectorAll('[name="birthdaySubtype"]').forEach(input => input.addEventListener('change', () => {
+    state.event.subtype = input.value; persist(state); renderEventGate(state, render);
+  }));
 
   document
     .getElementById(
@@ -2237,6 +2245,9 @@ function renderEventGate(
           return;
         }
 
+        if (state.event.type === 'birthday' && !['Aniversário infantil','Aniversário adulto'].includes(state.event.subtype)) {
+          showToast('Escolha aniversário infantil ou adulto.'); return;
+        }
         state.step = 1;
         persist(state);
         render();
@@ -2658,6 +2669,7 @@ function renderDetails(
             id="eventSubtype"
             class="input"
             placeholder="Ex.: chá revelação, bodas..."
+            ${state.event.type === 'birthday' && ['Aniversário infantil','Aniversário adulto'].includes(state.event.subtype) ? 'readonly' : ''}
             value="${esc(state.event.subtype)}"
           >
         </div>
@@ -2784,6 +2796,7 @@ function renderDetails(
                     eventType:
                       state.event.type
                       || null,
+                    eventSubtype: state.event.subtype || '',
 
                     eventDate:
                       state.event.date,

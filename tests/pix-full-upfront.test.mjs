@@ -15,7 +15,7 @@ function selection(method='pix') {
 function manualData(extra={}) {
   return {
     customer:{name:'Cliente Teste Pix',whatsapp:'5511999999999',email:'test@example.com'},
-    event:{type:'birthday',honoreeName:'Criança Teste',date:day(60)},
+    event:{type:'birthday',subtype:'Aniversário adulto',honoreeName:'Criança Teste',date:day(60)},
     selection:selection(),
     deliveryWindow:{start:day(15),end:day(17)},
     ...extra,

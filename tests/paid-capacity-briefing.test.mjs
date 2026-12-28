@@ -16,7 +16,7 @@ async function makeCheckout(DB) {
   return startV2Checkout(request, e, {
     clientRequestId: crypto.randomUUID(),
     customer: {name:'Cliente Exemplo',whatsapp:'5511988776655',email:'test@example.com'},
-    event: {honoreeName:'Liz Teste',type:'birthday',date:day(80)},
+    event: {honoreeName:'Liz Teste',type:'birthday',subtype:'Aniversário adulto',date:day(80)},
     selection: {productCode:'interactive_essential',paymentMethod:'pix'},
     deliveryWindow: {start:day(20),end:day(22)},
     termsAccepted:true, termsVersion:terms.version,

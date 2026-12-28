@@ -18,7 +18,7 @@ async function createOrder(DB, env, source = 'store') {
       clientRequestId: crypto.randomUUID(),
       customer: { name: 'Cliente Fictícia', whatsapp: '5511999999999',
         email: 'fake@example.com' },
-      event: { honoreeName: 'Criança Fictícia', type: 'birthday', date: day(70) },
+      event: { honoreeName: 'Criança Fictícia', type: 'birthday',subtype:'Aniversário adulto', date: day(70) },
       selection: { productCode: 'interactive_essential', paymentMethod: 'pix' },
       deliveryWindow: { start: day(12), end: day(14) },
       termsAccepted: true, termsVersion: terms.version, paymentMethod: 'pix',

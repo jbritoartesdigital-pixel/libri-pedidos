@@ -16,7 +16,7 @@ test('Safari retry exposes existing pending checkout without creating another pa
   const order = await startV2Checkout(request, env(DB), {
     clientRequestId: crypto.randomUUID(),
     customer: { name:'Cliente Teste', whatsapp:'5511999999999', email:'test@example.com' },
-    event: { type:'birthday', honoreeName:'Criança Teste', date:day(65) },
+    event: { type:'birthday',subtype:'Aniversário adulto', honoreeName:'Criança Teste', date:day(65) },
     selection: { productCode:'interactive_essential', paymentMethod:'pix' },
     deliveryWindow: { start:day(15), end:day(17) },
     termsAccepted:true, termsVersion:terms.version,
@@ -48,7 +48,7 @@ test('expired temporary hold does not expose stale provider checkout link', asyn
   const started=await startV2Checkout(request,env(DB),{
     clientRequestId:crypto.randomUUID(),
     customer:{name:'Cliente Teste',whatsapp:'5511999999999',email:'test@example.com'},
-    event:{type:'birthday',honoreeName:'Criança',date:day(60)},
+    event:{type:'birthday',subtype:'Aniversário adulto',honoreeName:'Criança',date:day(60)},
     selection:{productCode:'interactive_essential',paymentMethod:'pix'},
     deliveryWindow:{start:day(12),end:day(14)},
     termsAccepted:true,termsVersion:version,

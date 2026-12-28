@@ -52,7 +52,7 @@ test('live catalogue projection reflects the active database, never internal set
 test('storefront assortment follows the four approved categories without altering legacy rules',()=>{
  const codes=['cinematic_video','cinematic_interactive','interactive_essential','interactive_gif','interactive_animated','book','infinite','premium'];
  const list=e=>codes.filter(c=>storeEventAllowed(c,e));
- assert.deepEqual(list('birthday'),['cinematic_video','cinematic_interactive','interactive_essential','interactive_gif','interactive_animated']);
+ assert.deepEqual(list('birthday'),['cinematic_video','cinematic_interactive','interactive_gif']);
  assert.deepEqual(list('15_years'),['cinematic_video','cinematic_interactive','interactive_essential','interactive_animated','infinite']);
  assert.deepEqual(list('wedding'),['interactive_essential','book','infinite','premium']);
  for(const e of ['birthday_adult','celebration','baptism','graduation','corporate','other'])assert.deepEqual(list(e),codes.slice(0,7));

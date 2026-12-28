@@ -20,8 +20,8 @@ function idForContact(){
  return id;
 }
 export function recordRecoveryContact(name,whatsapp){
- const id=idForContact(),phone=String(whatsapp||'').replace(/\D/g,''),person=String(name||'').trim();
- if(!id||person.length<2||person.length>80||!(/^(?:[1-9]\d{9,10}|55[1-9]\d{9,10})$/.test(phone)))return;
+ const id=idForContact(),raw=String(whatsapp||''),digits=raw.replace(/\D/g,''),phone=(digits.length===10||digits.length===11)&&!raw.trim().startsWith('+')&&!digits.startsWith('55')?'55'+digits:digits,person=String(name||'').trim();
+ if(!id||person.length<2||person.length>160||!(/^(?:[1-9]\d{9,10}|55[1-9]\d{9,10})$/.test(phone)))return;
  void fetch('/api/v3/store/stage',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id,action:'recovery_contact',name:person,whatsapp:phone,consent:'whatsapp-recovery-v1'}),keepalive:true}).catch(()=>{});
 }
 function revoke(){

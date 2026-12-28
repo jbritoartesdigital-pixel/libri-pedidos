@@ -38,6 +38,15 @@ export async function handleAdminV2CoreApi(
     const rows=(await env.DB.prepare('SELECT route,method,device_label AS deviceLabel,occurred_at AS occurredAt,response_status AS responseStatus FROM v2_admin_sensitive_audit ORDER BY id DESC LIMIT 50').all()).results||[];
     const total=await env.DB.prepare('SELECT COUNT(*) AS n FROM v2_admin_sensitive_audit').first();return json({ok:true,events:rows,total:Number(total?.n||0)});
   }
+  if(method==='POST'&&path==='/api/admin/v2/store/recovery/contacted'){
+    try{
+      const body=await readJson(request),id=String(body?.recoveryId||'');
+      if(!/^[a-f0-9]{32}$/.test(id))return fail('Identificador inválido.',422);
+      const row=await env.DB.prepare('UPDATE v3_store_recovery_contacts SET contacted_at=? WHERE recovery_id=? AND active=1 AND contacted_at IS NULL RETURNING recovery_id').bind(new Date().toISOString(),id).first();
+      if(!row)return fail('Oportunidade não encontrada ou já encerrada.',404);
+      return json({ok:true});
+    }catch{return fail('Não foi possível registrar o contato.',422);}
+  }
   // Record only explicitly confirmed contacts; never infer sending from WhatsApp clicks.
   if(method==='GET'&&path==='/api/admin/v2/followups'){
     const rows=(await env.DB.prepare(`SELECT o.order_code AS code,o.honoree_display_name AS honoreeName,c.name AS customerName,o.status,f.last_contact_at AS lastContactAt,f.next_contact_day AS nextContactDay,f.purpose

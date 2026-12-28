@@ -1049,7 +1049,7 @@ test('admin edits pristine manual order in place without customer acceptance or 
  const service={family:'convite',product_code:code,snapshot:{product:{code,name:'Convite'},addons:[{code:'libri_confirmation',name:'Confirmação de Presença Libri'},{code:'custom_filter',name:'Filtro personalizado'}]}};
  const schema=buildV3ModuleSchema(order,[service],'convite',{convite:{appearance_choice:'yes',outfit_choice:'send_photo',interactive_resources:['gifts','location'],gift_page_video:'yes',gift_mode:'suggestions',gift_categories:['clothes','shoes','other'],music_choice:'yes',speech_preference:'customer_text',rsvp_mode:'guest_list'}});
  const keys=schema.sections.flatMap(s=>s.fields.map(f=>f.key));
- for(const k of ['music_choice','music_request','gift_mode','gift_categories','gift_clothing_size','gift_shoe_size','gift_other_details','gift_suggestions','visual_style','outfit_choice','rsvp_mode','rsvp_list_behavior','filter_channel','references_note'])assert.ok(keys.includes(k),code+' missing '+k);
+ for(const k of ['music_choice','music_request','gift_mode','gift_categories','gift_clothing_size','gift_shoe_size','gift_other_details','gift_suggestions','artistic_style','creative_preferences','outfit_choice','rsvp_mode','rsvp_list_behavior','filter_channel','references_note'])assert.ok(keys.includes(k),code+' missing '+k);
  assert.ok(schema.uploadRules.some(r=>r.fieldKey==='person_photos'));assert.ok(schema.uploadRules.some(r=>r.fieldKey==='outfit_photos'));
  if(code.startsWith('cinematic'))assert.ok(keys.includes('speech_text'));
  if(code!=='cinematic_video')assert.ok(keys.includes('location_url'));
@@ -1213,9 +1213,9 @@ test('V126 invitation photo requirements follow explicit appearance and no separ
   const s=buildV3ModuleSchema(order,services,'convite',{convite:{appearance_choice:choice,outfit_choice:'send_photo'}});
   assert.ok(!s.sections.flatMap(s=>s.fields).some(f=>f.key==='private_photo_authorization'));
   const rule=s.uploadRules.find(r=>r.fieldKey==='person_photos');
-  if(choice==='no')assert.equal(rule,undefined);else{assert.equal(rule.min,choice==='yes'?1:0);assert.equal(rule.authorized,true);assert.ok(!rule.requiresUploadAuthorization);}
+  if(choice!=='yes')assert.equal(rule,undefined);else{assert.equal(rule.min,1);assert.equal(rule.authorized,true);assert.ok(!rule.requiresUploadAuthorization);}
   if(choice!=='yes')assert.ok(s.uploadRules.every(r=>r.min===0));
-  if(choice==='yes'){assert.deepEqual(s.uploadRules.filter(r=>r.min>0).map(r=>r.fieldKey),['person_photos']);assert.ok(s.uploadRules.some(r=>r.fieldKey==='person_full_body'&&r.min===0&&r.authorized));assert.ok(s.uploadRules.some(r=>r.fieldKey==='decoration_photos'&&r.min===0));assert.ok(s.uploadRules.some(r=>r.fieldKey==='outfit_photos'&&r.min===0));}
+  if(choice==='yes'){assert.deepEqual(s.uploadRules.filter(r=>r.min>0).map(r=>r.fieldKey),['person_photos']);assert.ok(s.uploadRules.some(r=>r.fieldKey==='person_full_body'&&r.min===0&&r.authorized));assert.ok(s.uploadRules.some(r=>r.fieldKey==='reference_files'&&r.min===0&&r.max===3));assert.ok(s.uploadRules.some(r=>r.fieldKey==='decoration_photos'&&r.hidden&&r.max===0));assert.ok(s.uploadRules.some(r=>r.fieldKey==='outfit_photos'&&r.min===0));}
  }
 });
 test('V126 submission exposes module and field keys for missing information',async t=>{
@@ -1224,7 +1224,8 @@ test('V126 submission exposes module and field keys for missing information',asy
  const url=new URL('https://test/api/v2/customer-area/'+order.publicToken+'/v3/briefing/convite/submit');
  const res=await handleCustomerBriefingV3Api(new Request(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({revision:1,sharedRevision:0})}),{DB:db},url);
  assert.equal(res.status,422);const data=await res.json();
- assert.ok(data.details.fields.some(f=>f.module==='convite'&&f.key==='location_url'));
+ assert.ok(data.details.fields.some(f=>f.module==='shared'&&f.key==='theme_or_style'));
+ assert.ok(!data.details.fields.some(f=>f.key==='location_url'));
  assert.ok(!data.details.fields.some(f=>f.key==='person_photos'||f.key==='private_photo_authorization'));
 });
 test('Private invitation uploads use existing service terms without redundant declaration',async t=>{
@@ -1240,7 +1241,7 @@ test('Private invitation uploads use existing service terms without redundant de
  const oldKey=[...objects.keys()][0],id=m.uploads[0].id;
  assert.equal((await call('person_photos',id)).status,201);assert.equal(objects.size,1);assert.ok(!objects.has(oldKey));
  const updated=(await getV3ModularBriefing(db,token)).modules.find(m=>m.module==='convite');assert.equal(updated.uploads[0].id,id);assert.equal(updated.revision,1);
- assert.equal((await call('reference_files')).status,201);assert.equal((await call('decoration_photos')).status,201);assert.equal(objects.size,3);
+ assert.equal((await call('reference_files')).status,201);assert.equal((await call('decoration_photos')).status,403);assert.equal(objects.size,2);
  await saveV3ModuleDraft(db,token,'convite',{revision:1,data:{appearance_choice:'no'}});
  assert.ok(!(await getV3ModularBriefing(db,token)).modules.find(m=>m.module==='convite').schema.uploadRules.some(r=>r.fieldKey==='person_photos'));
 });
@@ -1407,8 +1408,8 @@ test('approved V3 creative questions and flexible buttons are conditional withou
  assert.ok(keys(shared).includes('reception_address'));assert.ok(keys(shared).includes('bride_parents'));
  const data={appearance_choice:'yes',creative_freedom:'specific',interactive_resources:['location','gifts','simple_rsvp','other'],content_choices:['photos'],wedding_identity:'yes'};
  const schema=buildV3ModuleSchema(order,[service],'convite',{convite:data});
- for(const k of ['visual_feeling','avoid_colors','creative_freedom','creative_idea','other_buttons','content_choices','gift_list_items'])assert.ok(keys(schema).includes(k),k);
- assert.ok(!keys(schema).includes('desired_colors'));
+ for(const k of ['visual_feeling','artistic_style','creative_preferences','other_buttons','content_choices','gift_list_items'])assert.ok(keys(schema).includes(k),k);
+ for(const obsolete of ['desired_colors','avoid_colors','creative_freedom','creative_idea'])assert.ok(!keys(schema).includes(obsolete));
  assert.equal(schema.sections.flatMap(s=>s.fields).find(f=>f.key==='interactive_resources').max,null);
  assert.ok(schema.uploadRules.some(r=>r.fieldKey==='person_photos'&&r.label==='Fotos do casal'));
  assert.ok(schema.uploadRules.some(r=>r.fieldKey==='gallery_photos'));assert.ok(schema.uploadRules.some(r=>r.fieldKey==='gift_list_photos'));

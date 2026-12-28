@@ -33,7 +33,7 @@ export function mountStorePrivacy({store=true}={}){
  const banner=document.createElement('aside');banner.className='libri-privacy-banner';banner.setAttribute('aria-label','Análise de navegação opcional');wrapper.before(banner);banner.addEventListener('click',action);
  function renderBanner(){
   banner.hidden=!store||preference()!==null;
-  if(!banner.hidden)banner.innerHTML='<strong>Privacidade e cookies</strong><p>Usamos armazenamento essencial para manter seu pedido. Você pode aceitar ou recusar a análise opcional de navegação, sem identificação pelo nome.</p><div class="libri-privacy-actions"><button type="button" data-privacy="deny">Recusar</button><button type="button" data-privacy="allow">Aceitar</button></div>';
+  if(!banner.hidden)banner.innerHTML='<strong>Privacidade e cookies</strong><p>O armazenamento essencial mantém seu pedido. A análise de navegação sem nome é opcional.</p><div class="libri-privacy-actions"><button type="button" data-privacy="deny">Recusar</button><button type="button" data-privacy="allow">Aceitar</button></div>';
  }
  renderBanner();
 }

@@ -67,18 +67,41 @@ export function buildV3ModuleSchema(order,services,module,drafts={}){
   const service=services.find(s=>s.family===module);
   if(!service)fail('Este serviço não faz parte do pedido.',404);
   if(module==='convite'){
-    const sections=inviteSchema.sections.filter(s=>!['event','references'].includes(s.id)).map(s=>({...s,title:({appearance:'Quem aparece no convite',visual:'Estilo do convite',product:'Personalize seu convite',addons:'Seus adicionais'})[s.id]||s.title,fields:s.fields.filter(f=>f.key!=='desired_colors'||filled(data.desired_colors)).map(f=>({
-      ...f,...(f.key==='outfit_choice'?{required:false,label:'Como será a roupa?',help:'Opcional. A Libri pode escolher.'}:f.key==='visual_feeling'?{required:false,label:'Que sensação você quer para o convite?',options:[...(f.options||[]).filter(o=>o.value!=='libri_decides'),...choices([['emotional','Emocionante'],['playful','Lúdico'],['soft','Suave'],['grand','Grandioso']]),{value:'libri_decides',label:'Confio na criatividade da Libri'}]}:f.key==='interactive_resources'?{label:'Quais botões deseja incluir no convite?',max:null,help:'Selecione todas as opções desejadas.',options:[...(f.options||[]).map(o=>({...o,label:o.value==='simple_rsvp'?'Confirmação de presença':o.value==='gifts'?'Sugestões de presentes':o.label})),{value:'other',label:'Outro'}]}:{})
-    }))})); 
+    const code=service.product_code||service.snapshot.product.code;
+    const cinematic=['cinematic_video','cinematic_interactive'].includes(code);
+    const keep=(f)=>!['visual_style','desired_colors','avoid_colors','must_have','must_avoid','creative_freedom','creative_idea'].includes(f.key);
+    const sections=inviteSchema.sections.filter(s=>!['event','references'].includes(s.id)).map(s=>({
+      ...s,title:({appearance:'Quem aparece no convite',visual:'Direção criativa',product:'Personalize seu convite',addons:'Seus adicionais'})[s.id]||s.title,
+      fields:s.fields.filter(keep).map(f=>{
+        if(f.key==='appearance_choice')return {...f,required:true,options:choices([['yes','Sim, quero que apareça'],['no','Não, prefiro apenas o universo temático']])};
+        if(f.key==='outfit_choice')return {...f,required:false,label:'Como será a roupinha?',help:'Se não escolher, vamos criar uma roupa especial inspirada no tema.',options:choices([['libri_creates','Uma roupinha especial inspirada no tema'],['send_photo','Quero indicar uma roupa específica']])};
+        if(f.key==='visual_feeling')return {...f,required:false,max:2,label:'Que sensação você deseja transmitir?',help:'Escolha até duas. Se deixar em branco, vamos cuidar da direção artística.',options:choices([['joyful','Alegre e divertido'],['magical','Mágico e encantador'],['delicate','Delicado e doce'],['emotional','Emocionante e afetivo'],['elegant','Elegante e sofisticado'],['grand','Grandioso e surpreendente']])};
+        if(f.key==='exact_text')return {...f,label:'Algum texto precisa aparecer exatamente como foi escrito?',help:'Opcional. Não é necessário repetir nome, data, horário ou endereço.'};
+        if(f.key==='speech_preference')return {...f,required:false,label:'Como prefere as falas do vídeo?',help:'Se deixar em branco, confie na nossa criatividade.',options:choices([['libri_writes','Confio na criatividade de vocês'],['customer_text','Tenho uma frase que precisa ser falada'],['no_speech','Prefiro sem falas']])};
+        if(f.key==='music_choice')return {...f,required:false,label:'Sobre a música do convite',help:'Se não escolher, vamos definir a direção musical.',options:choices([['libri_decides','Quero ser surpreendida!'],['yes','Tenho uma música para sugerir'],['no','Prefiro sem música']])};
+        if(f.key==='music_request')return {...f,label:'Qual música você gostaria de sugerir?',help:'Nome e artista ou link, se tiver.'};
+        if(f.key==='interactive_resources')return {...f,label:'Quais botões deseja incluir?',max:null,help:'Escolha somente recursos compatíveis com o produto contratado. A confirmação Libri contratada já estará incluída.',options:[...(f.options||[]).map(o=>({...o,label:o.value==='simple_rsvp'?'Confirmação de presença':o.value==='gifts'?'Sugestões de presentes':o.label})),{value:'other',label:'Outro'}]};
+        if(f.key==='location_url')return {...f,required:false,label:'Link do Google Maps',help:'Opcional. O endereço da festa já foi informado.'};
+        if(f.key==='gift_categories')return {...f,options:[...(f.options||[]).filter(o=>o.value!=='educational'),{value:'accessories',label:'Acessórios'},{value:'hygiene',label:'Produtos de higiene'}]};
+        return f;
+      })
+    }));
+    const appearance=sections.find(s=>s.id==='appearance');
     const visual=sections.find(s=>s.id==='visual');
+    if(appearance&&data.appearance_choice==='yes'&&data.outfit_choice==='send_photo')
+      appearance.fields.push(opt('outfit_details','Conte como deseja a roupa','textarea',{maxLength:300,help:'Opcional. Também poderá enviar uma foto da roupa.'}));
     if(visual){
-      visual.fields.push(...inviteSchema.sections.filter(s=>s.id==='references').flatMap(s=>s.fields).map(f=>({...f,label:'Alguma inspiração ou observação?',help:''})));
-      visual.fields.push(opt('creative_freedom','Como prefere que a Libri desenvolva o convite?','choice',{options:choices([['free','Confio totalmente na criatividade da Libri'],['guided','Tenho preferências, mas a Libri pode criar livremente'],['specific','Tenho uma ideia específica']])}));
-      if(data.creative_freedom==='specific'||data.creative_freedom==='guided')visual.fields.push(opt('creative_idea','Conte um pouco sobre sua ideia','textarea'));
+      visual.fields.unshift(opt('artistic_style','Qual estilo artístico combina mais com sua festa?','choice',{help:'Opcional. Escolha um exemplo ou deixe a magia por nossa conta!',options:choices([['animation_3d','Cinema de animação 3D'],['storybook','Ilustração de conto de fadas'],['handcrafted','Universo artesanal'],['papercut','Arte em papel'],['cartoon','Desenho animado'],['surprise','Quero ser surpreendida!']])}));
+      visual.fields.push(opt('creative_preferences','Tem alguma preferência especial para a criação?','textarea',{maxLength:500,placeholder:'Cores, personagens favoritos, elementos indispensáveis ou algo que prefere evitar...'}));
+      if(order.event_type==='birthday'||order.event_type==='baptism'){
+        visual.fields.push(opt('personality_notes','O que torna seu filho único?','textarea',{maxLength:300,help:'Conte um pouquinho sobre sua personalidade, brincadeiras favoritas, gostos, manias ou jeitinhos que encantam vocês.'}));
+        visual.fields.push(opt('family_memory','Existe algum detalhe da história de vocês que tornaria esse convite ainda mais especial?','textarea',{maxLength:300,help:'Pode ser um apelido carinhoso, uma música que cantam juntos, uma tradição ou uma lembrança especial.'}));
+      }
+      visual.fields.push(opt('references_note','O que você mais gostou nas referências?','textarea',{maxLength:300,help:'Opcional. Preencha apenas se enviar imagens de inspiração.'}));
       if(wedding)visual.fields.push(opt('guest_guidance','Orientações aos convidados (crianças, acompanhantes ou chegada)','textarea'),opt('wedding_identity','Possuem identidade visual ou monograma?','choice',{options:choices([['yes','Sim'],['no','Não']])}));
       if(debut||wedding)visual.fields.push(opt('special_message','Frase, versículo ou mensagem especial','textarea'));
     }
-    const product=sections.find(s=>s.id==='product'),code=service.product_code||service.snapshot.product.code;
+    const product=sections.find(s=>s.id==='product');
     if(product){
       const fields=product.fields,resources=data.interactive_resources||[];
       if(resources.includes('other'))fields.push(opt('other_buttons','Quais outros botões deseja incluir?','textarea',{required:true}));
@@ -87,9 +110,9 @@ export function buildV3ModuleSchema(order,services,module,drafts={}){
         const contentKey=code==='book'?'book_important_content':'infinite_important_content';
         const old=fields.find(f=>f.key===contentKey);
         if(old){old.required=false;old.label='Quer contar algo especial ou sugerir conteúdo?';}
-        const contentChoices=code==='book'?[['message','Mensagem especial'],['photos','Fotos reais'],['story','Uma pequena história'],['tribute','Homenagem'],['libri','Deixo a Libri criar']]:[['story','Nossa história'],['photos','Galeria de fotos'],['message','Mensagens especiais'],['guest_info','Informações aos convidados'],['other','Outro conteúdo']];
+        const contentChoices=code==='book'?[['message','Mensagem especial'],['photos','Fotos reais'],['story','Uma pequena história'],['tribute','Homenagem'],['libri','Quero ser surpreendida!']]:[['story','Nossa história'],['photos','Galeria de fotos'],['message','Mensagens especiais'],['guest_info','Informações aos convidados'],['other','Outro conteúdo']];
         fields.push(opt('content_choices','Quais conteúdos gostaria de incluir?','multi_choice',{options:choices(contentChoices)}));
-        if(code==='premium')fields.push(opt('premium_experience','Como imagina a apresentação?','choice',{options:choices([['romantic','Romântica e emocionante'],['elegant','Elegante e sofisticada'],['immersive','Envolvente, com revelações e surpresas'],['libri','Confio na criatividade da Libri']])}));
+        if(code==='premium')fields.push(opt('premium_experience','Como imagina a apresentação?','choice',{options:choices([['romantic','Romântica e emocionante'],['elegant','Elegante e sofisticada'],['immersive','Envolvente, com revelações e surpresas'],['libri','Quero ser surpreendida!']])}));
       }
     }
     if((service.snapshot.v3Extras||[]).some(x=>x.code==='invite_gift_list')){
@@ -113,13 +136,12 @@ export function buildV3ModuleSchema(order,services,module,drafts={}){
     const original=inviteSchema.uploadRules,person=original.find(r=>r.fieldKey==='person_photos'),outfit=original.find(r=>r.fieldKey==='outfit_photos'),refs=original.find(r=>r.fieldKey==='reference_files');
     const personal=r=>({...r,authorized:data.private_photo_authorization!=='não'});
     const uploadRules=[
-      ...(person?[personal({...person,label:wedding?'Fotos do casal':debut?'Foto do rosto da debutante':'Foto do rosto',help:wedding?'Fotos juntos ou separados, como preferirem.':'Uma foto nítida da pessoa.',min:data.appearance_choice==='yes'?1:0}),...(!wedding?[personal({...person,fieldKey:'person_full_body',label:'Foto de corpo inteiro',help:'Opcional: uma foto em pé.',min:0,max:3})]:[]),personal({...outfit||person,fieldKey:outfit?'outfit_photos':'clothing_reference_photos',label:wedding?'Referências dos trajes':debut?'Referências do vestido':'Foto da roupa',help:'Opcional: envie a roupa desejada.',min:0,max:2})]:[]),
+      ...(person?[personal({...person,label:wedding?'Fotos do casal':debut?'Foto do rosto da debutante':'Foto do rosto',help:wedding?'Fotos juntos ou separados, como preferirem.':'Uma foto nítida da pessoa.',min:data.appearance_choice==='yes'?1:0,max:3}),...(!wedding&&data.appearance_choice==='yes'?[personal({...person,fieldKey:'person_full_body',label:'Foto de corpo inteiro',help:'Opcional: uma foto em pé.',min:0,max:3})]:[]),...(data.appearance_choice==='yes'&&data.outfit_choice==='send_photo'?[personal({...outfit||person,fieldKey:outfit?'outfit_photos':'clothing_reference_photos',label:wedding?'Referências dos trajes':debut?'Referências do vestido':'Foto da roupa',help:'Opcional: envie a roupa desejada.',min:0,max:2})]:[])]:[]),
       ...(wedding&&data.wedding_identity==='yes'?[{...refs,fieldKey:'wedding_identity_files',label:'Identidade visual ou monograma',min:0,max:5}]:[]),
       ...(data.content_choices?.includes('photos')?[personal({...refs,fieldKey:'gallery_photos',label:'Fotos para a galeria ou livro',help:'Envie as fotos que deseja incluir.',min:0,max:20})]:[]),
       ...((service.snapshot.v3Extras||[]).some(x=>x.code==='invite_gift_list')?[{...refs,fieldKey:'gift_list_photos',label:'Fotos dos presentes',help:'Opcional: referências dos itens.',min:0,max:30}]:[]),
-      ...(person&&honoreeCount>1?Array.from({length:honoreeCount-1},(_,i)=>personal({...person,fieldKey:'extra_honoree_face_'+(i+1),label:'Rosto · '+(shared['extra_honoree_name_'+(i+1)]||'aniversariante adicional '+(i+1)),help:'Uma foto nítida do rosto.',min:data.appearance_choice==='yes'?1:0,max:5})):[]),
-      {...refs,fieldKey:'decoration_photos',label:'Foto da decoração',help:'Opcional: cores, mesa ou decoração da festa.',min:0,max:4},
-      {...refs,label:'Outras referências',help:'Opcional: inspirações que ajudem na criação.',min:0}
+      ...(person&&honoreeCount>1?Array.from({length:honoreeCount-1},(_,i)=>personal({...person,fieldKey:'extra_honoree_face_'+(i+1),label:'Rosto · '+(shared['extra_honoree_name_'+(i+1)]||'aniversariante adicional '+(i+1)),help:'Uma foto nítida do rosto.',min:data.appearance_choice==='yes'?1:0,max:3})):[]),
+      {...refs,fieldKey:'reference_files',label:'Inspirações e decoração',help:'Opcional. Até três imagens da decoração ou de outras referências.',min:0,max:3}
     ];
     return {...inviteSchema,sections:sections.filter(s=>s.fields.length),uploadRules:uploadRules.map(r=>({...r,authorized:r.authorized!==false}))};
   }

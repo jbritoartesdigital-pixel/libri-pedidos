@@ -444,7 +444,7 @@ function renderIntent() {
     '',
     '<div class="v3-choices-stack">' +
       choice('story','Convite cinematográfico','Uma história animada criada para sua festa, com personagens e cenários personalizados.',state.intent,'intent') +
-      choice('simple',isChildEvent(state.eventType,state.eventSubtype)?'Lembrete Animado':'Outros formatos e lembrete',isChildEvent(state.eventType,state.eventSubtype)?'Uma experiência complementar para relembrar o evento.':'Uma arte personalizada com informações da festa.',state.intent,'intent') +
+      (isChildEvent(state.eventType,state.eventSubtype)?'':choice('simple','Outros formatos','Uma arte personalizada com informações da festa.',state.intent,'intent')) +
     '</div>',actions(true,'',null),2);
 }
 function formatCodes() {
@@ -932,7 +932,7 @@ function markShopHistory(view){
 function shopBack(){
  if(shopHistoryRestoring)return;
  if(shopHistoryEntries.get(shopHistoryCurrent)?.prior!=null)history.back();
- else if(shopView==='detail')shopNavigate(shopReturnView==='browse'?'browse':'catalog');
+ else if(shopView==='detail')shopNavigate(shopFamily==='invitation'&&isChildEvent(state.eventType,state.eventSubtype)?'events':shopReturnView==='browse'?'browse':'catalog');
  else if(shopView==='catalog'||shopView==='subtype')shopNavigate('events');
  else shopNavigate('home');
 }
@@ -1049,6 +1049,7 @@ async function shopEventChosen(value,subtype='',categoryKey=''){
  if(EVENT_SUBTYPES[value]&&!subtype){shopNavigate('subtype');return;}
  if(shopEntry&&shopFamily==='invitation'&&!shopEventAllowed(shopEntry,activeShopEvent())){shopEntry='';state.entryProductCode='';state.entryViewExamples=false;}
  if(shopEntry){const entry=shopEntry;shopEntry='';const scenes=state.entryProductCode===entry?state.entrySceneCount:0;state.entryProductCode='';state.entrySceneCount=0;const show=state.entryViewExamples;state.entryViewExamples=false;await openShopDetail(entry,scenes);if(show){await shopGallery(state.eventType);await loadShopArt(shopRenderRevision);const examples=root.querySelector('.shop-examples details');if(examples){examples.open=true;examples.scrollIntoView({block:'start'});}}return;}
+ if(shopFamily==='invitation'&&isChildEvent(value,subtype)){await openShopDetail('cinematic');return;}
  shopNavigate('catalog');
 }
 function openShopScenePicker(){

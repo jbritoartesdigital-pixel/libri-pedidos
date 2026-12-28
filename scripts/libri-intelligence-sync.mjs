@@ -178,6 +178,7 @@ export async function buildSnapshot(db,{now=new Date(),salt,evidence=parseMarket
  }).filter(row=>row.product!==null);
 
  const funnel=await read(db,"SELECT stage,CASE WHEN EXISTS(SELECT 1 FROM v2_payments p WHERE p.order_id=j.order_id AND p.payment_type!='refund' AND (p.status='approved' OR (p.status='refunded' AND p.paid_at IS NOT NULL))) THEN 'paid' WHEN o.status='cancelled' OR (j.had_order=1 AND j.order_id IS NULL) THEN 'cancelled' WHEN j.order_id IS NOT NULL THEN 'order_pending' WHEN j.last_seen_at<=? THEN 'inactive' ELSE 'active' END AS outcome,COUNT(*) AS n FROM v3_store_journeys j LEFT JOIN v2_orders o ON o.id=j.order_id WHERE j.started_at>=? GROUP BY stage,outcome",new Date(now.getTime()-DAY).toISOString(),new Date(now.getTime()-30*DAY).toISOString());
+ const recoveryCounts=await read(db,"SELECT COUNT(*) AS n FROM v3_store_recovery_contacts r WHERE r.active=1 AND r.contacted_at IS NULL AND r.last_seen_at<=? AND r.last_seen_at>=? AND NOT EXISTS (SELECT 1 FROM v2_customers c JOIN v2_orders o ON o.customer_id=c.id WHERE (c.whatsapp=r.whatsapp OR c.whatsapp='55'||r.whatsapp OR '55'||c.whatsapp=r.whatsapp) AND julianday(o.created_at)>=julianday(r.consented_at))",new Date(now.getTime()-DAY).toISOString(),new Date(now.getTime()-30*DAY).toISOString());
  // Use the official commercial report (no customer rows are exported).
  const month=await getV2MarketingReport(db,{preset:'custom',start:today.slice(0,7)+'-01',end:today});
  const last30=await getV2MarketingReport(db,{preset:'custom',start:shift(today,-29),end:today});
@@ -193,6 +194,7 @@ export async function buildSnapshot(db,{now=new Date(),salt,evidence=parseMarket
   capacity:agenda,
   reconciliation:{current_month:monthCoverage,last_30_days:last30Coverage,finalized_without_confirmed_receipt:orders.filter(o=>o.status==='finalized'&&o.approved_receipts===0&&o.confirmed_refunded_receipts===0).length,...summarizeBriefings(orders,services),notice:'Indicadores de revisão de registros, não prova de inadimplência ou atraso. Dados arquivados são contados apenas de forma agregada. Verificar Admin e registros externos.'},
   funnel:funnel.map(x=>({stage:cleanCode(x.stage),outcome:cleanCode(x.outcome),count:integer(x.n)})),
+  checkout_recovery:{eligible_opt_in_contacts:integer(recoveryCounts[0]?.n??0),basis:'voluntary_whatsapp_consent_24h_inactive_no_order_created',contact_details:'admin_only_not_exported'},
   configured_product_costs:{basis:'current_admin_standard_estimates_not_actual_costs',products:configuredCosts},
   funnel_coverage:{basis:'recorded_journeys_by_start_date_last_30_days',journeys:funnel.reduce((sum,x)=>sum+Number(x.n||0),0),channel_attribution:'not_available'},
   finance:{current_month:month.text,last_30_days:last30.text}

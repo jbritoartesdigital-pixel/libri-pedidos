@@ -5,3 +5,8 @@
 html[data-libri-shop="on"] .libri-privacy-banner:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:10px 12px;margin-bottom:8px;border-radius:9px;font-size:12px}
 html[data-libri-shop="on"] .libri-privacy-banner>strong{grid-column:1;font-weight:650}html[data-libri-shop="on"] .libri-privacy-banner>p{grid-column:1;margin:0;line-height:1.35}html[data-libri-shop="on"] .libri-privacy-banner>.libri-privacy-actions{grid-column:2;grid-row:1/span 2;flex-wrap:nowrap;gap:6px}html[data-libri-shop="on"] .libri-privacy-banner .libri-privacy-actions button{padding:6px 12px;min-height:44px}
 @media(max-width:540px){html[data-libri-shop="on"] .libri-privacy-banner:not([hidden]){grid-template-columns:minmax(0,1fr);gap:6px}html[data-libri-shop="on"] .libri-privacy-banner>.libri-privacy-actions{grid-column:1;grid-row:auto}html[data-libri-shop="on"] .libri-privacy-banner>.libri-privacy-actions button{flex:1}}
+
+/* Keep the existing consent banner compact when offering optional WhatsApp contact. */
+html[data-libri-shop="on"] .libri-privacy-banner>.libri-privacy-actions{flex-wrap:wrap}
+html[data-libri-shop="on"] .libri-privacy-banner .libri-privacy-actions button[data-privacy=preferences]{background:transparent;border:0;min-height:36px;padding:4px 6px;text-decoration:underline;color:#704a44}
+@media(max-width:540px){html[data-libri-shop="on"] .libri-privacy-banner>.libri-privacy-actions{flex-wrap:wrap}html[data-libri-shop="on"] .libri-privacy-banner .libri-privacy-actions button[data-privacy=preferences]{flex:0 0 auto}}

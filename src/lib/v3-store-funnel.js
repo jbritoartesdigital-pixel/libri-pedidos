@@ -37,6 +37,20 @@ export async function handleStoreFunnel(request,env,url){
     const stamp=new Date().toISOString();await env.DB.prepare(`INSERT INTO v3_store_journey_names(journey_id,preferred_name,consent_version,consented_at) SELECT id,?,'named-v1',? FROM v3_store_journeys WHERE id=? AND had_order=0 ON CONFLICT(journey_id) DO UPDATE SET preferred_name=excluded.preferred_name,consent_version=excluded.consent_version,consented_at=excluded.consented_at`).bind(body.name.trim(),stamp,body.id).run();return new Response(null,{status:204,headers:{'cache-control':'no-store'}});
   }
   const reply=()=>new Response(null,{status:204,headers:{'cache-control':'no-store'}});
+  if(body.action==='forget_recovery'&&Object.keys(body).every(k=>['id','action'].includes(k))){
+    const stamp=new Date().toISOString();
+    await env.DB.prepare("INSERT INTO v3_store_recovery_contacts (recovery_id,customer_name,whatsapp,consent_version,consented_at,last_seen_at,active) VALUES(?,'','','whatsapp-recovery-v1',?,?,0) ON CONFLICT(recovery_id) DO UPDATE SET active=0,customer_name='',whatsapp='',last_seen_at=excluded.last_seen_at").bind(body.id,stamp,stamp).run();
+    return reply();
+  }
+  if(body.action==='recovery_contact'&&Object.keys(body).every(k=>['id','action','name','whatsapp','consent'].includes(k))&&body.consent==='whatsapp-recovery-v1'){
+    const name=typeof body.name==='string'?body.name.normalize('NFC').trim():'';
+    const phone=typeof body.whatsapp==='string'?body.whatsapp:'';
+    if(name.length<2||name.length>160||/[\u0000-\u001f\u007f]/.test(name)||!(/^(?:[1-9]\d{9,10}|55[1-9]\d{9,10})$/.test(phone)))return new Response(null,{status:422});
+    const stamp=new Date().toISOString();
+    await env.DB.prepare("INSERT INTO v3_store_recovery_contacts (recovery_id,customer_name,whatsapp,consent_version,consented_at,last_seen_at,active) VALUES(?,?,?,'whatsapp-recovery-v1',?,?,1) ON CONFLICT(recovery_id) DO UPDATE SET customer_name=excluded.customer_name,whatsapp=excluded.whatsapp,last_seen_at=excluded.last_seen_at WHERE v3_store_recovery_contacts.active=1 AND v3_store_recovery_contacts.contacted_at IS NULL").bind(body.id,name,phone,stamp,stamp).run();
+    return reply();
+  }
+
   if(body.action==='forget_attribution'&&Object.keys(body).every(k=>['id','action'].includes(k))){
     await env.DB.batch([
       env.DB.prepare('DELETE FROM v3_store_journey_attribution WHERE journey_id=?').bind(body.id),
@@ -88,8 +102,21 @@ export async function getStoreFunnel(db,{now=new Date()}={}){
  const cartIndex=FUNNEL_STAGES.indexOf('carrinho');
  for(const row of rows.results||[]){total+=Number(row.n);outcomes[row.outcome]+=Number(row.n);cartReached+=Number(row['s'+cartIndex]||0);if(row.outcome==='inactive')cartInactive+=Number(row['s'+cartIndex]||0);for(let i=0;i<stages.length;i++)stages[i].reached+=Number(row['s'+i]||0);{const stage=stages.find(x=>x.stage===row.stage);if(stage){stage.last+=Number(row.n);if(row.outcome==='inactive')stage.inactive+=Number(row.n);if(row.outcome==='active')stage.active+=Number(row.n);}}}
  const named=(await db.prepare(`SELECT n.preferred_name AS name,j.stage,j.last_seen_at AS lastSeenAt,CASE WHEN EXISTS(SELECT 1 FROM v2_payments p WHERE p.order_id=j.order_id AND p.payment_type!='refund' AND (p.status='approved' OR (p.status='refunded' AND p.paid_at IS NOT NULL))) THEN 'paid' WHEN o.status='cancelled' OR (j.had_order=1 AND j.order_id IS NULL) THEN 'cancelled' WHEN j.order_id IS NOT NULL THEN 'order_pending' WHEN j.last_seen_at<=? THEN 'inactive' ELSE 'active' END AS outcome FROM v3_store_journey_names n JOIN v3_store_journeys j ON j.id=n.journey_id LEFT JOIN v2_orders o ON o.id=j.order_id WHERE j.started_at>=? ORDER BY j.last_seen_at DESC LIMIT 100`).bind(idle,since).all()).results||[];
- return {since,total,outcomes,stages,named,cart:{reached:cartReached,inactive:cartInactive},idleHours:24,windowDays:30};
+ let recovery=[];
+ try{
+ recovery=(await db.prepare(`SELECT r.recovery_id AS recoveryId,r.customer_name AS name,r.whatsapp,r.last_seen_at AS lastSeenAt
+ FROM v3_store_recovery_contacts r WHERE r.active=1 AND r.contacted_at IS NULL
+ AND r.last_seen_at<=? AND r.last_seen_at>=?
+ AND NOT EXISTS (
+   SELECT 1 FROM v2_customers c JOIN v2_orders o ON o.customer_id=c.id
+   WHERE (c.whatsapp=r.whatsapp OR c.whatsapp='55'||r.whatsapp OR '55'||c.whatsapp=r.whatsapp)
+     AND julianday(o.created_at)>=julianday(r.consented_at)
+ )
+ ORDER BY r.last_seen_at DESC LIMIT 50`).bind(idle,since).all()).results||[];
+ }catch(error){if(!/no such table.*v3_store_recovery_contacts/i.test(String(error)))throw error;}
+ return {since,total,outcomes,stages,named,cart:{reached:cartReached,inactive:cartInactive},recovery,idleHours:24,windowDays:30};
 }
 export async function purgeStoreFunnel(db,now=new Date()){
  await db.prepare('DELETE FROM v3_store_journeys WHERE id IN (SELECT id FROM v3_store_journeys WHERE last_seen_at<? ORDER BY last_seen_at LIMIT 500)').bind(new Date(now.getTime()-90*DAY).toISOString()).run();
+ try{await db.prepare('DELETE FROM v3_store_recovery_contacts WHERE recovery_id IN (SELECT recovery_id FROM v3_store_recovery_contacts WHERE last_seen_at<? ORDER BY last_seen_at LIMIT 500)').bind(new Date(now.getTime()-90*DAY).toISOString()).run();}catch(error){if(!/no such table.*v3_store_recovery_contacts/i.test(String(error)))throw error;}
 }

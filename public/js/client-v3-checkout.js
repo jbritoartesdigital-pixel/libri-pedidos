@@ -103,6 +103,8 @@ export function mountV3Checkout(root,{items,eventType,eventSubtype='',eventDate=
       const el=root.querySelector('#v3-unified-checkout');
       if(!el.reportValidity())return;
       readForm();
+      if(!form.name.trim()){error='Informe seu nome.';render();root.querySelector('#v3c-name')?.focus();return;}
+      if(form.instagram.trim()&&!/^@?[A-Za-z0-9._]{1,30}$/.test(form.instagram.trim())){error='Confira o perfil do Instagram (somente o @), ou deixe em branco.';render();root.querySelector('#v3c-instagram')?.focus();return;}
       const phone=form.whatsapp.replace(/\D/g,'');
       if(!/^(?:[1-9]\d{9,10}|55[1-9]\d{9,10})$/.test(phone)){error='Informe um WhatsApp válido com DDD.';render();root.querySelector('#v3c-whatsapp')?.focus();return;}
       if(!form.eventDate||form.eventDate<today()){error='Escolha uma data de evento atual ou futura.';render();root.querySelector('#v3c-eventDate')?.focus();return;}
@@ -163,7 +165,7 @@ export function mountV3Checkout(root,{items,eventType,eventSubtype='',eventDate=
         root.setAttribute('aria-busy','false');return;
       }
       if(!result.alreadyPaid&&!result.urgencyRequested)trackStoreStage('redirecionamento');clearDraft();finishStoreJourney();location.assign(url.href);
-    }catch(e){error=e.message+' Retome a mesma tentativa para evitar duplicidade.';busy=false;render();}
+    }catch(e){const invalidContact=e?.data?.code==='checkout_invalid'&&['Confira seus dados de contato.','Confira o perfil do Instagram (somente o @), ou deixe em branco.'].includes(e.message);if(invalidContact&&!blackClaim){clearV3CheckoutKey(attemptKey);attempt=null;attemptKey=null;blackChecked=false;error=e.message;}else{error=e.message+' Retome a mesma tentativa para evitar duplicidade.';}busy=false;render();}
   }
   root.addEventListener('input',draftInput);
   root.addEventListener('click',handleClick);

@@ -1,3 +1,4 @@
+import {publicSelectionIssue,publicProductAllowed,REMINDER_PRODUCT} from '../../public/js/libri-public-assortment.js';
 import {loadPublicStorefront} from '../lib/v3-storefront-settings.js';
 import {restrictPublicMomentsCatalog,containsPrivateMomentsAddon,PRIVATE_MOMENTS_MESSAGE} from '../lib/public-moments-catalog.js';
 import {safeLinkStoreOrder} from '../lib/v3-store-funnel.js';
@@ -511,8 +512,8 @@ export async function handlePublicV2Api(
   if (method === 'GET' && path === '/api/v2/commercial-catalog') {
     const codes = new Set(['cinematic_video','cinematic_interactive','interactive_essential','interactive_gif','interactive_animated','book','infinite','premium']);
     const catalog = await loadV2Catalog(env.DB);
-    const products = catalog.products.filter(p=>codes.has(p.code)&&p.variants.length).map(p=>({
-      code:p.code, name:p.name, shortDescription:p.shortDescription, pricingMode:p.pricingMode,
+    const products = catalog.products.filter(p=>codes.has(p.code)&&p.variants.length&&(!url.searchParams.has('eventType')||publicProductAllowed(p.code,url.searchParams.get('eventType'),url.searchParams.get('eventSubtype')))).map(p=>({
+      code:p.code, name:p.code===REMINDER_PRODUCT?'Lembrete Animado':p.name, shortDescription:p.code===REMINDER_PRODUCT?'Experiência complementar para relembrar o evento.':p.shortDescription, pricingMode:p.pricingMode,
       variants:p.variants.map(v=>({code:v.code,label:v.label,sceneCount:v.sceneCount,priceCents:v.priceCents}))
     }));
     const origin=request.headers.get('origin');
@@ -644,6 +645,8 @@ export async function handlePublicV2Api(
           },
         );
 
+      const issue=publicSelectionIssue([{productCode:quote.product.code,addonCodes:body.selection?.addonCodes}],body.eventType,body.eventSubtype);if(issue)return fail(issue,422);
+      if(quote.product.code===REMINDER_PRODUCT)quote.product.name='Lembrete Animado';
       return json({
         ok: true,
         quote,
@@ -685,6 +688,7 @@ export async function handlePublicV2Api(
           },
         );
 
+      const issue=publicSelectionIssue([{productCode:quote.product.code,addonCodes:body.selection?.addonCodes}],body.eventType,body.eventSubtype);if(issue)return fail(issue,422);
       const delivery =
         await findV2DeliveryOptions(
           env.DB,

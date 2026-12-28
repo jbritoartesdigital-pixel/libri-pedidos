@@ -5,7 +5,7 @@ const work=(slug,title,format,event,preview='imagens/preview-otimizada.jpg',vide
 const casaNova='chadecasanovabarbaraeluiz';
 const demos=Object.freeze([
  demo('modelo-frozen-essencial','Frozen · Essencial','interactive_essential','birthday','/images/libri-demo-frozen.jpg'),
- demo('modelo-frozen-gif','Frozen · GIF','interactive_gif','birthday','/images/libri-demo-frozen.jpg','https://midia.libriconvites.com.br/demo-helena-frozen/loop.mp4'),
+ demo('gp-do-vini','GP do Vini · Lembrete Animado','interactive_gif','birthday','imagens/preview.webp'),
  demo('modelo-frozen-animado','Frozen · Abertura animada','interactive_animated','birthday','/images/libri-demo-frozen.jpg','https://midia.libriconvites.com.br/demo-helena-frozen/abertura.mp4'),
  demo('modelo-carros','Carros · História curta','cinematic_interactive','birthday','/images/libri-demo-carros.jpg','https://midia.libriconvites.com.br/modelo-carros/abertura.mp4?v=1'),
  demo('modelo-safari','Safari · História longa','cinematic_interactive','birthday','imagens/final.png','https://midia.libriconvites.com.br/modelo-safari/abertura.mp4?v=1'),

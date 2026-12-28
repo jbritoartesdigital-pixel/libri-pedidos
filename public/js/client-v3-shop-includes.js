@@ -5,7 +5,7 @@ export const INVITATION_INCLUDES=Object.freeze({
  cinematic_interactive:[...cinema,'Arte final com botões interativos.','Acesso à localização, confirmação pelo WhatsApp e sugestões de presentes.','Link exclusivo para compartilhar com os convidados.'],
  cinematic_video:[...cinema,'Encerramento com as informações da celebração.','Vídeo digital pronto para compartilhar pelo WhatsApp.'],
  interactive_animated:['Abertura animada exclusiva que revela seu convite.','Arte principal personalizada.',...interactive],
- interactive_gif:['Arte personalizada com detalhes em movimento contínuo.',...interactive],
+ interactive_gif:['Abertura temática personalizada.','Cenário animado em loop.','Informações do lembrete integradas ao tema.',...interactive],
  interactive_essential:['Arte digital personalizada com o tema da celebração.',...interactive],
  infinite:['Composição visual personalizada.','Abertura visual e até seis seções conectadas.','Navegação contínua ao deslizar a tela.','Acessos interativos às informações da celebração.','Contagem regressiva opcional inclusa.','Link exclusivo para compartilhamento.'],
  book:['Capa personalizada.','Até seis páginas internas exclusivas.','Experiência digital de folhear um livro.','Informações da celebração distribuídas pelas páginas.','Acessos interativos e link exclusivo.'],

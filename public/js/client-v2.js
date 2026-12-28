@@ -7,7 +7,7 @@ import {
 import {
   startManualOrder,
   startStore,
-} from './client-v2-store.js?v=20261124-v101';
+} from './client-v2-store.js?v=20261228-r03';
 
 import {
   startCustomerArea,

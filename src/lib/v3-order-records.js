@@ -1,3 +1,4 @@
+import {REMINDER_PRODUCT,REMINDER_VERSION} from '../../public/js/libri-public-assortment.js';
 // Internal persistence for the combined checkout, not a public endpoint.
 // Parent, pricing, service snapshots, terms and idempotency are written together.
 // Payment creation, capacity hold and customer-area routing must be integrated
@@ -68,6 +69,7 @@ export async function createV3OrderRecords(db,{customerId,orderCode,publicToken,
   if(prior)return prior;
   let quote=await quoteV3Cart(db,{items,eventType:event.type,eventSubtype:event.subtype,paymentMethod:body.paymentMethod,couponCode,blackLibriClaimId,customer:body.customer,clientRequestId:requestKey},{includeSnapshots:true,requireSale:true,customerId,manualDiscountCents:manualDraft?.manualDiscountCents??0});
   if(urgencyRequest)quote=await assertV3UrgencyAvailable(db,quote,event.date);
+  for(const line of quote.items)if(line.productCode===REMINDER_PRODUCT){const q=line.commercialSnapshot;line.productName='Lembrete Animado';q.product={...q.product,name:'Lembrete Animado'};q.variant={...q.variant,config:{...q.variant.config,libriProductVersion:REMINDER_VERSION}};}
   if(quote.totalCents!==body.expectedTotalCents)fail('O total mudou. Revise o carrinho antes de confirmar.','order_total_changed');
   const terms=await db.prepare('SELECT version,body,content_hash FROM v2_terms_versions WHERE active=1 ORDER BY published_at DESC LIMIT 1').first();
   if(!terms||terms.version!==accepted.version)fail('As condições foram atualizadas. Confira novamente.','terms_changed');

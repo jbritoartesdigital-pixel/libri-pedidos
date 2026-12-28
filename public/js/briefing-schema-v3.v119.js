@@ -68,6 +68,14 @@ export function buildV3ModuleSchema(order,services,module,drafts={}){
   if(!service)fail('Este serviço não faz parte do pedido.',404);
   if(module==='convite'){
     const code=service.product_code||service.snapshot.product.code;
+    if(service.snapshot.variant?.config?.libriProductVersion==='animated_reminder_v1'){
+      const fields=[opt('reminder_extra_text','O que o lembrete precisa comunicar?','textarea',{maxLength:500}),opt('reminder_prior_invite','Já existe um convite para este evento?','choice',{options:choices([['yes','Sim'],['no','Não']])}),opt('creative_preferences','Preferências ou restrições importantes','textarea',{maxLength:500})];
+      if(data.reminder_prior_invite==='yes')fields.push(opt('reminder_reuse_identity','Podemos aproveitar a identidade visual do convite anterior?','choice',{options:choices([['yes','Sim'],['no','Não'],['libri_decides','A Libri pode avaliar']])}));
+      const contract=inviteSchema.sections.find(s=>s.id==='product');
+      const resources=(contract?.fields||[]).filter(f=>['interactive_resources','location_url','gift_suggestions','gift_categories','gift_clothing_size','gift_shoe_size','gift_other_details','gift_mode','gift_registry_url','gift_pix','music_choice','music_request'].includes(f.key));
+      const addons=inviteSchema.sections.find(s=>s.id==='addons');
+      return {...inviteSchema,sections:[section('product','Sobre o lembrete',fields),...(resources.length?[section('reminder_resources','Recursos e preferências',resources)]:[]),...(addons?[addons]:[])],uploadRules:[]};
+    }
     const keep=(f)=>!['visual_style','desired_colors','avoid_colors','must_have','must_avoid','creative_freedom','creative_idea'].includes(f.key);
     const sections=inviteSchema.sections.filter(s=>!['event','references'].includes(s.id)).map(s=>({
       ...s,title:({appearance:'Quem aparece no convite',visual:'Direção criativa',product:'Personalize seu convite',addons:'Seus adicionais'})[s.id]||s.title,

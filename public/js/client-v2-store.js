@@ -1,3 +1,4 @@
+import {publicProductAllowed,REMINDER_PRODUCT} from './libri-public-assortment.js?v=1';
 import {trackStoreStage,storeJourneyId,finishStoreJourney} from './store-funnel.js';
 import {
   api,
@@ -2248,8 +2249,7 @@ function renderProducts(
   render,
 ) {
   const products =
-    state.catalog.products
-    || [];
+    (state.catalog.products || []).filter(p=>publicProductAllowed(p.code,state.event.type,state.event.subtype)).map(p=>p.code===REMINDER_PRODUCT?{...p,name:'Lembrete Animado'}:p);
 
   const current =
     productFor(state);

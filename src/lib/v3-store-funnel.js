@@ -45,7 +45,7 @@ export async function handleStoreFunnel(request,env,url){
   if(body.action==='recovery_contact'&&Object.keys(body).every(k=>['id','action','name','whatsapp','consent'].includes(k))&&body.consent==='whatsapp-recovery-v1'){
     const name=typeof body.name==='string'?body.name.normalize('NFC').trim():'';
     const phone=typeof body.whatsapp==='string'?body.whatsapp:'';
-    if(name.length<2||name.length>80||/[\\u0000-\\u001f\\u007f]/.test(name)||!(/^(?:[1-9]\\d{9,10}|55[1-9]\\d{9,10})$/.test(phone)))return new Response(null,{status:422});
+    if(name.length<2||name.length>80||/[\u0000-\u001f\u007f]/.test(name)||!(/^(?:[1-9]\d{9,10}|55[1-9]\d{9,10})$/.test(phone)))return new Response(null,{status:422});
     const stamp=new Date().toISOString();
     await env.DB.prepare("INSERT INTO v3_store_recovery_contacts (recovery_id,customer_name,whatsapp,consent_version,consented_at,last_seen_at,active) VALUES(?,?,?,'whatsapp-recovery-v1',?,?,1) ON CONFLICT(recovery_id) DO UPDATE SET customer_name=excluded.customer_name,whatsapp=excluded.whatsapp,last_seen_at=excluded.last_seen_at WHERE v3_store_recovery_contacts.active=1 AND v3_store_recovery_contacts.contacted_at IS NULL").bind(body.id,name,phone,stamp,stamp).run();
     return reply();

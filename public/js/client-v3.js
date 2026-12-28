@@ -747,7 +747,7 @@ function shopUpsellCombo(item){
 const upsellQuote=async items=>(await request('/api/v3/cart/quote',{eventType:state.eventType,eventSubtype:state.eventSubtype,paymentMethod:'pix',items})).quote;
 function renderShopUpsell(batch){
  const {choice,quote:after,before}=batch,price=shopUpsellPrice(before,after),copy=choice.kind==='scene'?['Uma história ainda mais especial!',choice.sceneCount===3?'Leve 3 cenas, a nossa versão curta mais vendida.':'Leve 6 cenas, a nossa versão longa mais vendida.','Quero '+choice.sceneCount+' cenas']:SHOP_UPSELL_COPY[choice.key];
- const src=choice.kind==='addon'?'/images/store-covers/adicionais/'+choice.key+'.webp':approvedCover(activeShopEvent(),choice.productCode,choice.family||'invitation');
+ const src=choice.kind==='scene'?'':choice.kind==='addon'?'/images/store-covers/adicionais/'+choice.key+'.webp':approvedCover(activeShopEvent(),choice.productCode,choice.family||'invitation');
  const family=choice.kind==='family',gain=price.discountGain,amount=price.delta<0?'Economize '+money(-price.delta):price.delta===0?'Sem acréscimo':'+ '+money(price.delta);
  const heading=gain>0?'UMA CONDIÇÃO ESPECIAL PARA VOCÊ':'UMA OPORTUNIDADE ESPECIAL PARA VOCÊ';
  const original=choice.kind==='scene'?'Manter minha quantidade de cenas':choice.key==='upgrade'?'Manter meu convite original':choice.kind==='family'?'Continuar sem este serviço':'Continuar sem este adicional';

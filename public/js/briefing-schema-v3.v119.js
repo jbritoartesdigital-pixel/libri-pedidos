@@ -68,7 +68,6 @@ export function buildV3ModuleSchema(order,services,module,drafts={}){
   if(!service)fail('Este serviço não faz parte do pedido.',404);
   if(module==='convite'){
     const code=service.product_code||service.snapshot.product.code;
-    const cinematic=['cinematic_video','cinematic_interactive'].includes(code);
     const keep=(f)=>!['visual_style','desired_colors','avoid_colors','must_have','must_avoid','creative_freedom','creative_idea'].includes(f.key);
     const sections=inviteSchema.sections.filter(s=>!['event','references'].includes(s.id)).map(s=>({
       ...s,title:({appearance:'Quem aparece no convite',visual:'Direção criativa',product:'Personalize seu convite',addons:'Seus adicionais'})[s.id]||s.title,
@@ -87,6 +86,13 @@ export function buildV3ModuleSchema(order,services,module,drafts={}){
       })
     }));
     const appearance=sections.find(s=>s.id==='appearance');
+    // Keep the original product-specific fields, but only ask extra questions
+    // where the selected product supports those capabilities.
+    const productSection=sections.find(s=>s.id==='product');
+    if(productSection&&['cinematic_video','cinematic_interactive'].includes(code)){
+      const i=productSection.fields.findIndex(f=>f.key==='speech_preference');
+      if(i>=0)productSection.fields[i]={...productSection.fields[i],required:false};
+    }
     const visual=sections.find(s=>s.id==='visual');
     if(appearance&&data.appearance_choice==='yes'&&data.outfit_choice==='send_photo')
       appearance.fields.push(opt('outfit_details','Conte como deseja a roupa','textarea',{maxLength:300,help:'Opcional. Também poderá enviar uma foto da roupa.'}));
@@ -97,14 +103,13 @@ export function buildV3ModuleSchema(order,services,module,drafts={}){
         visual.fields.push(opt('personality_notes','O que torna seu filho único?','textarea',{maxLength:300,help:'Conte um pouquinho sobre sua personalidade, brincadeiras favoritas, gostos, manias ou jeitinhos que encantam vocês.'}));
         visual.fields.push(opt('family_memory','Existe algum detalhe da história de vocês que tornaria esse convite ainda mais especial?','textarea',{maxLength:300,help:'Pode ser um apelido carinhoso, uma música que cantam juntos, uma tradição ou uma lembrança especial.'}));
       }
-      visual.fields.push(opt('references_note','O que você mais gostou nas referências?','textarea',{maxLength:300,help:'Opcional. Preencha apenas se enviar imagens de inspiração.'}));
       if(wedding)visual.fields.push(opt('guest_guidance','Orientações aos convidados (crianças, acompanhantes ou chegada)','textarea'),opt('wedding_identity','Possuem identidade visual ou monograma?','choice',{options:choices([['yes','Sim'],['no','Não']])}));
       if(debut||wedding)visual.fields.push(opt('special_message','Frase, versículo ou mensagem especial','textarea'));
     }
     const product=sections.find(s=>s.id==='product');
     if(product){
       const fields=product.fields,resources=data.interactive_resources||[];
-      if(resources.includes('other'))fields.push(opt('other_buttons','Quais outros botões deseja incluir?','textarea',{required:true}));
+      if(resources.includes('other'))fields.push(opt('other_buttons','Qual outro botão você gostaria de incluir?','textarea',{required:true}));
       if(['interactive_gif','interactive_animated'].includes(code))fields.push(opt('animation_detail','Existe algum elemento que gostaria de ver animado?','textarea',{help:'Opcional. Conforme as possibilidades do modelo contratado.'}));
       if(['book','infinite','premium'].includes(code)){
         const contentKey=code==='book'?'book_important_content':'infinite_important_content';

@@ -653,8 +653,18 @@ function addonOptionLabel(group,addon){
  if(group==='save_the_date'||group==='reminder')return /animad/i.test(addon.name)?'Animado':'Estático';
  return addon.name;
 }
+function addonPriorityForDate(groups){
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(cartEventDate))return groups;
+ const event=Date.parse(cartEventDate+'T12:00:00-03:00');
+ if(!Number.isFinite(event))return groups;
+ const days=Math.ceil((event-Date.now())/86400000);
+ if(days<0)return groups;
+ // Context only changes presentation order; no available product is removed.
+ const preferred=days>90?'save_the_date':days>30?'confirmation':days>7?'reminder':null;
+ return preferred?groups.slice().sort((a,b)=>Number(b[0]===preferred)-Number(a[0]===preferred)):groups;
+}
 function cartInvitationAddons(item,i){
- return invitationAddonGroups(item).map(([group,name,description])=>{
+ return addonPriorityForDate(invitationAddonGroups(item)).map(([group,name,description])=>{
  const options=catalog.addons.filter(a=>a.group===group),selected=options.find(a=>(item.addonCodes||[]).includes(a.code));
  const title=({confirmation:'Confirmação personalizada',filter:'Filtro personalizado',moments:'Álbum da festa'})[group]||name;
  const compactDescription=({save_the_date:'Ajude seus convidados a reservarem a data da sua festa com antecedência.',reminder:'Relembre seus convidados da comemoração de um jeito especial e personalizado.',confirmation:'Tenha todas as confirmações de presença em um painel exclusivo, sem precisar procurar mensagens no WhatsApp.',filter:'Deixe as fotos dos convidados ainda mais especiais com a identidade visual da sua festa.',moments:'Reúna os registros dos seus convidados em um só lugar e reviva momentos que você talvez nem tenha visto.'})[group]||description;

@@ -53,7 +53,7 @@ export function v3FieldHtml(f,value,{disabled=false}={}){
   let control='';
   if(f.type==='choice'||f.type==='multi_choice'){
     const multi=f.type==='multi_choice',selected=multi?(Array.isArray(value)?value:[]):[value];
-    const childStyle=f.key==='visual_style'&&(f.options||[]).some(o=>o.value==='stylized_doll');
+    const childStyle=false;
     const examples=childStyle?{stylized_doll:{src:'/images/exemplos/mascote-bonequinho.webp',alt:'Menina em estilo bonequinho',boy:'/images/exemplos/mascote-menino-bonequinho.webp',boyAlt:'Menino em estilo bonequinho'},realistic_detailed:{src:'/images/exemplos/mascote-realista.webp',alt:'Menina em estilo realista',boy:'/images/exemplos/mascote-menino-realista.webp',boyAlt:'Menino em estilo realista'}}:{};
     control='<div class="grid two'+(childStyle?' v3-style-examples':'')+'">'+(f.options||[]).map((o,i)=>{
       const v=typeof o==='string'?o:o.value, name=typeof o==='string'?o:o.label;
@@ -61,11 +61,11 @@ export function v3FieldHtml(f,value,{disabled=false}={}){
       return '<label class="choice-card '+(selected.includes(v)?'selected':'')+(example?' v3-style-example':'')+'"><input type="'+(multi?'checkbox':'radio')+'" name="'+id+'" id="'+id+'-'+i+'" value="'+esc(v)+'"'+common+(selected.includes(v)?' checked':'')+'> <span class="v3-style-label">'+(example?'<span class="libri-style-pair"><img class="v3-style-thumbnail" src="'+esc(example.src)+'" alt="'+esc(example.alt)+'" width="48" height="64" loading="lazy" decoding="async"><img class="v3-style-thumbnail" src="'+esc(example.boy)+'" alt="'+esc(example.boyAlt)+'" width="48" height="64" loading="lazy" decoding="async"></span>':'')+'<span>'+esc(name)+'</span></span></label>';
     }).join('')+'</div>';
   }else if(f.type==='textarea'){
-    control='<textarea id="'+id+'" class="textarea"'+common+'>'+esc(value??'')+'</textarea>';
+    control='<textarea id="'+id+'" class="textarea"'+common+(f.maxLength?' maxlength="'+esc(f.maxLength)+'"':'')+' placeholder="'+esc(f.placeholder||'')+'">'+esc(value??'')+'</textarea>';
   }else{
     const type=['number','date','time','url','email','tel'].includes(f.type)?f.type:'text';
     control='<input id="'+id+'" class="input" type="'+type+'" value="'+esc(value??'')+'"'+common+
-      (type==='number'&&f.min!=null?' min="'+esc(f.min)+'"':'')+(type==='number'&&f.max!=null?' max="'+esc(f.max)+'"':'')+' placeholder="'+esc(f.placeholder||'')+'">';
+      (type==='number'&&f.min!=null?' min="'+esc(f.min)+'"':'')+(type==='number'&&f.max!=null?' max="'+esc(f.max)+'"':'')+(f.maxLength?' maxlength="'+esc(f.maxLength)+'"':'')+' placeholder="'+esc(f.placeholder||'')+'">';
   }
   return '<div class="field full">'+label+control+help+'</div>';
 }

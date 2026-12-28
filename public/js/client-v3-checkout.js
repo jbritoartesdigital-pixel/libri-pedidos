@@ -16,7 +16,7 @@ export function mountV3Checkout(root,{items,eventType,eventSubtype='',eventDate=
   const draftFields=['name','whatsapp','instagram','honoreeName','eventDate','paymentMethod','couponCode'];
   try{const saved=JSON.parse(sessionStorage.getItem(draftKey)||'null');if(saved?.scope===draftScope&&Date.now()-saved.time<1800000){for(const k of draftFields)if(typeof saved.fields?.[k]==='string')form[k]=saved.fields[k];}}catch{}
   function saveDraft(){try{sessionStorage.setItem(draftKey,JSON.stringify({scope:draftScope,time:Date.now(),fields:Object.fromEntries(draftFields.map(k=>[k,form[k]]))}));}catch{}}
-  function clearDraft(){try{sessionStorage.removeItem(draftKey);}catch{}}
+  function clearDraft(){try{sessionStorage.removeItem(draftKey);sessionStorage.removeItem('libriV3EarlyContact:'+(simulationMode?'test':'live'));}catch{}}
   function draftInput(e){if(busy||attempt||!draftFields.includes(e.target.name))return;form[e.target.name]=e.target.value;saveDraft();}
   let quote=null,terms=null,enabled=false,options=[],accepted=new Set(),busy=false,error='',attempt=null,attemptKey=null;
   let agendaChecked=false,nextAvailability=null;

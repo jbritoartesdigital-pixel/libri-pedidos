@@ -141,11 +141,15 @@ export function buildV3ModuleSchema(order,services,module,drafts={}){
     const original=inviteSchema.uploadRules,person=original.find(r=>r.fieldKey==='person_photos'),outfit=original.find(r=>r.fieldKey==='outfit_photos'),refs=original.find(r=>r.fieldKey==='reference_files');
     const personal=r=>({...r,authorized:data.private_photo_authorization!=='não'});
     const uploadRules=[
-      ...(person?[personal({...person,label:wedding?'Fotos do casal':debut?'Foto do rosto da debutante':'Foto do rosto',help:wedding?'Fotos juntos ou separados, como preferirem.':'Uma foto nítida da pessoa.',min:data.appearance_choice==='yes'?1:0,max:3}),...(!wedding&&data.appearance_choice==='yes'?[personal({...person,fieldKey:'person_full_body',label:'Foto de corpo inteiro',help:'Opcional: uma foto em pé.',min:0,max:3})]:[]),...(data.appearance_choice==='yes'&&data.outfit_choice==='send_photo'?[personal({...outfit||person,fieldKey:outfit?'outfit_photos':'clothing_reference_photos',label:wedding?'Referências dos trajes':debut?'Referências do vestido':'Foto da roupa',help:'Opcional: envie a roupa desejada.',min:0,max:2})]:[])]:[]),
+      ...(person&&data.appearance_choice==='yes'?[
+        personal({...person,label:wedding?'Fotos do casal':debut?'Foto do rosto da debutante':'Foto do rosto',help:'Envie de uma a três fotos nítidas.',min:1,max:3}),
+        ...(!wedding?[personal({...person,fieldKey:'person_full_body',label:'Foto de corpo inteiro',help:'Opcional: uma foto em pé.',min:0,max:3})]:[]),
+        ...(data.outfit_choice==='send_photo'?[personal({...outfit||person,fieldKey:outfit?'outfit_photos':'clothing_reference_photos',label:'Foto da roupa',help:'Opcional: envie a roupa que gostaria de reproduzir.',min:0,max:2})]:[])
+      ]:[]),
       ...(wedding&&data.wedding_identity==='yes'?[{...refs,fieldKey:'wedding_identity_files',label:'Identidade visual ou monograma',min:0,max:5}]:[]),
-      ...(data.content_choices?.includes('photos')?[personal({...refs,fieldKey:'gallery_photos',label:'Fotos para a galeria ou livro',help:'Envie as fotos que deseja incluir.',min:0,max:20})]:[]),
+      ...(data.content_choices?.includes('photos')?[personal({...refs,fieldKey:'gallery_photos',label:'Fotos para galeria ou livro',help:'Envie as fotos que deseja incluir.',min:0,max:20})]:[]),
       ...((service.snapshot.v3Extras||[]).some(x=>x.code==='invite_gift_list')?[{...refs,fieldKey:'gift_list_photos',label:'Fotos dos presentes',help:'Opcional: referências dos itens.',min:0,max:30}]:[]),
-      ...(person&&honoreeCount>1?Array.from({length:honoreeCount-1},(_,i)=>personal({...person,fieldKey:'extra_honoree_face_'+(i+1),label:'Rosto · '+(shared['extra_honoree_name_'+(i+1)]||'aniversariante adicional '+(i+1)),help:'Uma foto nítida do rosto.',min:data.appearance_choice==='yes'?1:0,max:3})):[]),
+      ...(person&&data.appearance_choice==='yes'&&honoreeCount>1?Array.from({length:honoreeCount-1},(_,i)=>personal({...person,fieldKey:'extra_honoree_face_'+(i+1),label:'Rosto · '+(shared['extra_honoree_name_'+(i+1)]||'aniversariante adicional '+(i+1)),help:'Uma foto nítida do rosto.',min:1,max:3})):[]),
       {...refs,fieldKey:'reference_files',label:'Inspirações e decoração',help:'Opcional. Até três imagens da decoração ou de outras referências.',min:0,max:3}
     ];
     return {...inviteSchema,sections:sections.filter(s=>s.fields.length),uploadRules:uploadRules.map(r=>({...r,authorized:r.authorized!==false}))};

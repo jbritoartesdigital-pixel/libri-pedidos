@@ -102,8 +102,18 @@ export async function getStoreFunnel(db,{now=new Date()}={}){
  const cartIndex=FUNNEL_STAGES.indexOf('carrinho');
  for(const row of rows.results||[]){total+=Number(row.n);outcomes[row.outcome]+=Number(row.n);cartReached+=Number(row['s'+cartIndex]||0);if(row.outcome==='inactive')cartInactive+=Number(row['s'+cartIndex]||0);for(let i=0;i<stages.length;i++)stages[i].reached+=Number(row['s'+i]||0);{const stage=stages.find(x=>x.stage===row.stage);if(stage){stage.last+=Number(row.n);if(row.outcome==='inactive')stage.inactive+=Number(row.n);if(row.outcome==='active')stage.active+=Number(row.n);}}}
  const named=(await db.prepare(`SELECT n.preferred_name AS name,j.stage,j.last_seen_at AS lastSeenAt,CASE WHEN EXISTS(SELECT 1 FROM v2_payments p WHERE p.order_id=j.order_id AND p.payment_type!='refund' AND (p.status='approved' OR (p.status='refunded' AND p.paid_at IS NOT NULL))) THEN 'paid' WHEN o.status='cancelled' OR (j.had_order=1 AND j.order_id IS NULL) THEN 'cancelled' WHEN j.order_id IS NOT NULL THEN 'order_pending' WHEN j.last_seen_at<=? THEN 'inactive' ELSE 'active' END AS outcome FROM v3_store_journey_names n JOIN v3_store_journeys j ON j.id=n.journey_id LEFT JOIN v2_orders o ON o.id=j.order_id WHERE j.started_at>=? ORDER BY j.last_seen_at DESC LIMIT 100`).bind(idle,since).all()).results||[];
- return {since,total,outcomes,stages,named,cart:{reached:cartReached,inactive:cartInactive},idleHours:24,windowDays:30};
+ const recovery=(await db.prepare(`SELECT r.recovery_id AS recoveryId,r.customer_name AS name,r.whatsapp,r.last_seen_at AS lastSeenAt
+ FROM v3_store_recovery_contacts r WHERE r.active=1 AND r.contacted_at IS NULL
+ AND r.last_seen_at<=? AND r.last_seen_at>=?
+ AND NOT EXISTS (
+   SELECT 1 FROM v2_customers c JOIN v2_orders o ON o.customer_id=c.id
+   WHERE (c.whatsapp=r.whatsapp OR c.whatsapp='55'||r.whatsapp OR '55'||c.whatsapp=r.whatsapp)
+     AND julianday(o.created_at)>=julianday(r.consented_at)
+ )
+ ORDER BY r.last_seen_at DESC LIMIT 50`).bind(idle,since).all()).results||[];
+ return {since,total,outcomes,stages,named,cart:{reached:cartReached,inactive:cartInactive},recovery,idleHours:24,windowDays:30};
 }
 export async function purgeStoreFunnel(db,now=new Date()){
  await db.prepare('DELETE FROM v3_store_journeys WHERE id IN (SELECT id FROM v3_store_journeys WHERE last_seen_at<? ORDER BY last_seen_at LIMIT 500)').bind(new Date(now.getTime()-90*DAY).toISOString()).run();
+ await db.prepare('DELETE FROM v3_store_recovery_contacts WHERE recovery_id IN (SELECT recovery_id FROM v3_store_recovery_contacts WHERE last_seen_at<? ORDER BY last_seen_at LIMIT 500)').bind(new Date(now.getTime()-90*DAY).toISOString()).run();
 }

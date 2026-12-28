@@ -5,7 +5,7 @@ import {shopDeliveryHtml,bindShopDelivery} from './client-v3-shop-delivery.js?v=
 import {trackStoreStage,setJourneyName,trackStoreModel} from './store-funnel.js';
 import {mountStorePrivacy} from './store-privacy.js';
 import {pendingV3CheckoutKey,mountV3PaymentRecovery} from './client-v3-payment-recovery.js?v=79';
-import { mountV3Checkout } from './client-v3-checkout.js?v=116';
+import { mountV3Checkout } from './client-v3-checkout.js?v=117';
 import {commercialEntryCode, commercialEventAllowed, storeEventAllowed} from './client-v3-commercial-entry.js?v=4';
 import {shopHome,shopEvents,shopCatalogue,shopDetail,shopHeading,shopCartCover,shopBrowse,mountShopTestimonials,shopPortfolio,mountShopPortfolio,approvedCover,shopCinematicChoice} from './client-v3-shop.js?v=51';
 import {SHOP_UPSELL_COPY,rankShopUpsells,firstShopUpsell,shopUpsellPrice,prioritizeShopAddons} from './client-v3-shop-upsell.js?v=2';
@@ -1226,6 +1226,7 @@ function confirmShopChange({title,description,total='',accept='Confirmar',cancel
  });
 }
 function modalClose() {
+  if(shopSuggestionBatch?.choice.kind==='scene'){state.sceneUpsellReviewed=true;save();}
   if(shopConfirmPending){const finish=shopConfirmPending;finish(false);}
   shopSuggestionBatch=null;
   pendingAdd=false;

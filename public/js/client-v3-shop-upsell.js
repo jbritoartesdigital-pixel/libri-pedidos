@@ -10,7 +10,17 @@ export const SHOP_UPSELL_COPY=Object.freeze({
  identity:['Já imaginou toda a sua festa combinando perfeitamente com seu convite?','Tenha uma identidade visual exclusiva, com mascote, brasão, estampas e detalhes personalizados para sua celebração.','Quero conhecer as identidades']
 });
 const priority=['confirmation','filter','save_the_date','reminder','moments'];
-export function rankShopUpsells({items,products,addons,interactive,allowed,retro,identity}){
+export function prioritizeShopAddons(groups,eventDate){
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(eventDate||''))return groups;
+ const event=Date.parse(eventDate+'T12:00:00-03:00');
+ if(!Number.isFinite(event))return groups;
+ const days=Math.ceil((event-Date.now())/86400000);
+ if(days<0)return groups;
+ const preferred=days>90?'save_the_date':days>30?'confirmation':days>7?'reminder':null;
+ const code=item=>Array.isArray(item)?item[0]:item;
+ return preferred?groups.slice().sort((a,b)=>Number(code(b)===preferred)-Number(code(a)===preferred)):groups;
+}
+export function rankShopUpsells({items,products,addons,interactive,allowed,retro,identity,eventDate=''}){
  const choices=[];const lookup=new Map(addons.map(a=>[a.code,a]));
  const index=items.findIndex(x=>products.some(p=>p.code===x.productCode)&&!/^atelie_|^retrospectiva_/.test(x.productCode));
  if(index<0)return choices;
@@ -20,7 +30,7 @@ export function rankShopUpsells({items,products,addons,interactive,allowed,retro
   const variant=products.find(p=>p.code==='cinematic_interactive')?.variants.find(v=>scene!=null&&Number(v.sceneCount)===Number(scene));
   if(variant)choices.push({kind:'upgrade',key:'upgrade',index,productCode:'cinematic_interactive',variantCode:variant.code,name:'Cinematográfico Interativo'});
  }
- for(const group of priority){
+ for(const group of prioritizeShopAddons(priority,eventDate)){
   if(groups.has(group)||group==='confirmation'&&!interactive(item.productCode)||group==='filter'&&groups.has('moments'))continue;
   const available=addons.filter(a=>a.group===group).sort((a,b)=>a.priceCents-b.priceCents);
   for(const addon of available)choices.push({kind:'addon',key:group,index,code:addon.code,name:addon.name,replacesFilter:group==='moments'&&groups.has('filter')});

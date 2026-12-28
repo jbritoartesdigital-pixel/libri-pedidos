@@ -128,7 +128,8 @@ function saveEarlyContactFromForm(form){
  cartEventDate=values.eventDate||'';
  saveEarlyContact();save();
  const phone=String(values.whatsapp||'').replace(/\D/g,'');
- const valid=values.name?.trim()&&phone.match(/^(?:[1-9]\d{9,10}|55[1-9]\d{9,10})$/)&&values.honoreeName?.trim()&&/^\d{4}-\d{2}-\d{2}$/.test(values.eventDate||'')&&Date.parse(values.eventDate+'T12:00:00-03:00')>=Date.now()-86400000;
+ const instagram=String(values.instagram||'').trim();
+ const valid=(!instagram||/^@?[A-Za-z0-9._]{1,30}$/.test(instagram))&&values.name?.trim()&&phone.match(/^(?:[1-9]\d{9,10}|55[1-9]\d{9,10})$/)&&values.honoreeName?.trim()&&/^\d{4}-\d{2}-\d{2}$/.test(values.eventDate||'')&&Date.parse(values.eventDate+'T12:00:00-03:00')>=Date.now()-86400000;
  return Boolean(valid);
 }
 let state;
@@ -144,7 +145,6 @@ state = {
   ...state
 };
 if(typeof state.cartEventDate==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(state.cartEventDate))cartEventDate=state.cartEventDate;
-loadEarlyContact();
 if (!Array.isArray(state.addonCodes)) state.addonCodes = [];
 if (!Array.isArray(state.dismissed)) state.dismissed = [];
 shopBrowseFilter=SHOP_EVENTS.some(x=>x[0]===state.shopBrowseFilter)?state.shopBrowseFilter:'';
@@ -153,6 +153,7 @@ state.cartItems = Array.isArray(state.cartItems) ? state.cartItems.filter(x=>x&&
 // A sacola é a autoridade sobre a celebração; filtros e histórico são navegação, não contratação.
 function restoreCartCelebration(){if(!state.cartItems.length)return;const c=state.cartCelebration;if(c&&EVENTS.some(x=>x[0]===c.eventType)){state.eventType=c.eventType;state.eventSubtype=normalizedEventSubtype(c.eventType,c.eventSubtype);}else if(EVENTS.some(x=>x[0]===state.eventType)){state.eventSubtype=normalizedEventSubtype(state.eventType,state.eventSubtype);state.cartCelebration={eventType:state.eventType,eventSubtype:state.eventSubtype};}}
 restoreCartCelebration();
+loadEarlyContact();
 const cartFamily = code => code.startsWith('atelie_')?'identity':/^retrospectiva(?:_|$)/.test(code)?'retrospective':'invitation';
 function putCart(item,{replacementConfirmed=false}={}) {
   if(!state.cartItems.length){state.shopUpsellReviewed=false;state.sceneUpsellReviewed=false;state.cartCelebration={eventType:state.eventType,eventSubtype:normalizedEventSubtype(state.eventType,state.eventSubtype)};}
@@ -713,7 +714,7 @@ function renderShopEarlyContact(){
  root.setAttribute('aria-busy','false');shopBag();markShopHistory('contact');
  const form=root.querySelector('#shop-early-contact-form');
  form?.addEventListener('input',()=>{const get=name=>form.querySelector('[name="'+name+'"]')?.value||'';checkoutContactDraft={...checkoutContactDraft,name:get('name'),whatsapp:get('whatsapp'),instagram:get('instagram'),honoreeName:get('honoreeName'),eventDate:get('eventDate')};cartEventDate=get('eventDate');saveEarlyContact();save();});
- form?.addEventListener('submit',e=>{e.preventDefault();if(!form.reportValidity())return;if(!saveEarlyContactFromForm(form)){const p=root.querySelector('#shop-early-contact-error');p.hidden=false;p.textContent='Confira o WhatsApp e a data da festa.';return;}renderShopAddons({resetScroll:true});});
+ form?.addEventListener('submit',e=>{e.preventDefault();if(!form.reportValidity())return;if(!saveEarlyContactFromForm(form)){const p=root.querySelector('#shop-early-contact-error');p.hidden=false;p.textContent='Confira o WhatsApp, o Instagram e a data da festa.';return;}renderShopAddons({resetScroll:true});});
  window.scrollTo({top:0,behavior:'auto'});
 }
 function renderShopAddons({resetScroll=false}={}){

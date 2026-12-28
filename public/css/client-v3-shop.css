@@ -773,3 +773,5 @@ html body:has(.shop-checkout-editorial) .v3-header-shell .v3-brand{min-width:0}
 .shop-inline-scenes label:has(.shop-bestseller):not(:has(input:checked)){border-color:#b99a65}.shop-detail-editorial .shop-inline-scenes label .shop-bestseller{color:#805b25;font-weight:700;line-height:1.25;margin-top:3px}
 
 .shop-format-change button{background:none;border:0;color:var(--shop-accent);font:inherit;font-size:12px;text-decoration:underline;text-underline-offset:3px;min-height:44px;padding:0;cursor:pointer}
+
+.shop-testimonials .shop-testimonial-grid{align-items:stretch}.shop-testimonial-grid article blockquote{width:100%;height:6.6em;overflow:hidden;margin-bottom:4px}.shop-testimonial-grid article.shop-quote-expanded blockquote{height:auto;min-height:6.6em;overflow:visible}.shop-quote-toggle{border:0;background:none;color:var(--shop-accent);font:inherit;font-size:12px;text-decoration:underline;min-height:36px;cursor:pointer;margin-bottom:4px}.shop-quote-toggle[hidden]{display:none}.shop-testimonial-grid article>strong{margin-top:auto}

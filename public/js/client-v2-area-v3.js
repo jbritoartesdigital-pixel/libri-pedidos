@@ -1,5 +1,5 @@
 import {approvedCover} from './client-v3-shop.js?v=47';
-import {buildV3ModuleSchema} from './briefing-schema-v3.v119.js?v=158';
+import {buildV3ModuleSchema} from './briefing-schema-v3.v119.js?v=20261228-briefing-v3';
 // V3 customer area is isolated from legacy single-product forms.
 const esc=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 const money=v=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(v/100);

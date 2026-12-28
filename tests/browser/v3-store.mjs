@@ -377,12 +377,9 @@ async function releaseSmoke(){
    await click(page,'shop-family','invitation');
    await page.locator('[data-shop-view="events"]').waitFor();
    await click(page,'shop-event','birthday');
-   await page.locator('[data-shop-view="catalog"]').waitFor();
-   for(const code of ['cinematic','interactive_gif'])await page.locator('.shop-product [data-value="'+code+'"]').waitFor();
-   for(const code of ['interactive_essential','interactive_animated','premium','book'])assert.equal(await page.locator('.shop-product [data-value="'+code+'"]').count(),0);
-   await page.reload();await page.locator('[data-shop-view="catalog"]').waitFor();
-   await click(page,'shop-detail','cinematic');
    await page.locator('.shop-cinema-formats').waitFor();
+   assert.equal(await page.locator('[data-action="shop-cinematic-format"]').count(),2);
+   await page.reload();await page.locator('.shop-cinema-formats').waitFor();
    await click(page,'shop-cinematic-format','cinematic_video');
    await page.locator('.shop-inline-scenes').waitFor();
    assert.equal(await page.locator('[data-action="shop-add"]').isDisabled(),true);

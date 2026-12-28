@@ -98,6 +98,7 @@ export function buildV3ModuleSchema(order,services,module,drafts={}){
         visual.fields.push(opt('personality_notes','O que torna seu filho único?','textarea',{maxLength:300,help:'Conte um pouquinho sobre sua personalidade, brincadeiras favoritas, gostos, manias ou jeitinhos que encantam vocês.'}));
         visual.fields.push(opt('family_memory','Existe algum detalhe da história de vocês que tornaria esse convite ainda mais especial?','textarea',{maxLength:300,help:'Pode ser um apelido carinhoso, uma música que cantam juntos, uma tradição ou uma lembrança especial.'}));
       }
+      visual.fields.push(opt('references_note','O que mais gostou nas referências?','textarea',{maxLength:300,help:'Opcional. Conte sobre cores, decoração ou algum detalhe das imagens.'}));
       if(wedding)visual.fields.push(opt('guest_guidance','Orientações aos convidados (crianças, acompanhantes ou chegada)','textarea'),opt('wedding_identity','Possuem identidade visual ou monograma?','choice',{options:choices([['yes','Sim'],['no','Não']])}));
       if(debut||wedding)visual.fields.push(opt('special_message','Frase, versículo ou mensagem especial','textarea'));
     }
@@ -106,6 +107,10 @@ export function buildV3ModuleSchema(order,services,module,drafts={}){
     const product=sections.find(s=>s.id==='product');
     if(product){
       const fields=product.fields,resources=data.interactive_resources||[];
+      if(resources.includes('simple_rsvp')){
+        fields.push(opt('simple_rsvp_contact','Onde deseja receber as confirmações?','choice',{help:'Se não escolher, usaremos o WhatsApp cadastrado no pedido.',options:choices([['same','No WhatsApp cadastrado no pedido'],['other','Em outro número']])}));
+        if(data.simple_rsvp_contact==='other')fields.push(opt('simple_rsvp_phone','Qual número deve receber as confirmações?','tel',{required:true,maxLength:20,help:'Informe DDD e número com WhatsApp.'}));
+      }
       if(resources.includes('other'))fields.push(opt('other_buttons','Qual outro botão você gostaria de incluir?','textarea',{required:true}));
       if(['interactive_gif','interactive_animated'].includes(code))fields.push(opt('animation_detail','Existe algum elemento que gostaria de ver animado?','textarea',{help:'Opcional. Conforme as possibilidades do modelo contratado.'}));
       if(['book','infinite','premium'].includes(code)){

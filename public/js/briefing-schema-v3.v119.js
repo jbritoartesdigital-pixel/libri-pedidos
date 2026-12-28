@@ -106,6 +106,8 @@ export function buildV3ModuleSchema(order,services,module,drafts={}){
       if(wedding)visual.fields.push(opt('guest_guidance','Orientações aos convidados (crianças, acompanhantes ou chegada)','textarea'),opt('wedding_identity','Possuem identidade visual ou monograma?','choice',{options:choices([['yes','Sim'],['no','Não']])}));
       if(debut||wedding)visual.fields.push(opt('special_message','Frase, versículo ou mensagem especial','textarea'));
     }
+    // The mother/host chooses only the add-ons actually contracted or
+    // supported. Extra requests remain suggestions, not free inclusions.
     const product=sections.find(s=>s.id==='product');
     if(product){
       const fields=product.fields,resources=data.interactive_resources||[];

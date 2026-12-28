@@ -771,3 +771,5 @@ html body:has(.shop-checkout-editorial) .v3-header-shell .v3-brand{min-width:0}
 .shop-cinema-format h2,.shop-format-switch strong{overflow-wrap:normal;word-break:normal;hyphens:none}.shop-format-switch strong{font-size:13px;line-height:1.25}.shop-cinema-format h2{font-size:clamp(18px,3vw,23px);line-height:1.2}.shop-format-switch button{align-content:start}
 
 .shop-inline-scenes label:has(.shop-bestseller):not(:has(input:checked)){border-color:#b99a65}.shop-detail-editorial .shop-inline-scenes label .shop-bestseller{color:#805b25;font-weight:700;line-height:1.25;margin-top:3px}
+
+.shop-format-change button{background:none;border:0;color:var(--shop-accent);font:inherit;font-size:12px;text-decoration:underline;text-underline-offset:3px;min-height:44px;padding:0;cursor:pointer}

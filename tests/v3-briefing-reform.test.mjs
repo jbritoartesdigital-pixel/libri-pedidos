@@ -59,3 +59,23 @@ test('V3 reform does not add cinematic dialogue to Essential',()=>{
   assert.ok(byKey(s,'artistic_style'));
   assert.ok(byKey(s,'music_choice'));
 });
+
+test('gift choices remain conditional and historic decoration uploads remain read-only',()=>{
+  const gift=schema('interactive_essential',{interactive_resources:['gifts'],gift_mode:'suggestions',gift_categories:['clothes','shoes']});
+  assert.equal(byKey(gift,'gift_clothing_size').required,true);
+  assert.equal(byKey(gift,'gift_shoe_size').required,true);
+  const legacy=gift.uploadRules.find(r=>r.fieldKey==='decoration_photos');
+  assert.equal(legacy.hidden,true);
+  assert.equal(legacy.max,0);
+  assert.equal(gift.uploadRules.find(r=>r.fieldKey==='reference_files').max,3);
+});
+
+test('book and retrospective keep their own product-specific fields',()=>{
+  const book=schema('book');
+  assert.ok(byKey(book,'book_important_content'));
+  assert.equal(byKey(book,'speech_preference'),undefined);
+  const retrospective={family:'retrospectiva',product_code:'retrospectiva_070',snapshot:{variant:{config:{retrospective:{maxPhotos:70,maxVideos:3,captionsIncluded:true}}}}};
+  const retro=buildV3ModuleSchema(order,[retrospective],'retrospectiva',{retrospectiva:{}});
+  assert.ok(byKey(retro,'music_mode'));
+  assert.equal(byKey(retro,'artistic_style'),undefined);
+});

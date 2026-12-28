@@ -26,10 +26,10 @@ import { planCustomerPhotoBatch } from '../public/js/client-v2-upload.js';
 
 const request = new Request('https://pedidos.libriconvites.com.br/api/v2/checkout/start');
 function env(DB) { return { DB, MERCADO_PAGO_ACCESS_TOKEN: 'TEST-token' }; }
-function input(overrides = {}) { return { clientRequestId: crypto.randomUUID(),
+function input(overrides = {}) { const result = { clientRequestId: crypto.randomUUID(),
   customer: { name: 'Cliente Teste', whatsapp: '5511999999999', email: 'test@example.com' },
-  event: { honoreeName: 'Teste', type: 'birthday', date: day(2) },
-  selection: { productCode: 'interactive_essential', paymentMethod: 'pix' }, ...overrides }; }
+  event: { honoreeName: 'Teste', type: 'birthday', subtype: 'Aniversário adulto', date: day(2) },
+  selection: { productCode: 'interactive_essential', paymentMethod: 'pix' }, ...overrides }; if(result.event?.type === 'birthday' && result.event.subtype === undefined) result.event = {...result.event, subtype:'Aniversário adulto'}; return result; }
 async function terms(DB, method = 'pix') {
   const row = await DB.prepare('SELECT version FROM v2_terms_versions WHERE active = 1').first();
   return { clientRequestId: crypto.randomUUID(), termsAccepted: true, termsVersion: row.version, paymentMethod: method };
@@ -96,7 +96,7 @@ test('video-only cannot sell Libri confirmation, while interactive keeps it', as
   );
   await assert.rejects(
     startV2Checkout(request, env(DB), input({
-      event: { honoreeName: 'Vídeo com RSVP inválido', type: 'birthday', date: day(65) },
+      event: { honoreeName: 'Vídeo com RSVP inválido', type: 'birthday', subtype: 'Aniversário adulto', date: day(65) },
       selection: incompatible,
       deliveryWindow: { start: day(12), end: day(14) },
       ...await terms(DB),
@@ -131,7 +131,7 @@ test('video-only storefront hides confirmation and clears incompatible saved car
   assert.match(store, /function renderAddons\([\s\S]*?removeVideoConfirmation\(state\)/);
   assert.match(store, /state\.terms =\s*termsData\.terms;[\s\S]*?removeVideoConfirmation\(state\)/);
   assert.match(shell, /client-v2\.js\?v=20261124-v119/);
-  assert.match(entry, /client-v2-store\.js\?v=20261124-v101/);
+  assert.match(entry, /client-v2-store\.js\?v=20261228-r03/);
 });
 
 test('resumed customer order rechecks live delivery before urgency and preserves contact data', () => {
@@ -163,7 +163,7 @@ test('resumed customer order rechecks live delivery before urgency and preserves
   assert.match(customer, /state\.step = 4/);
   assert.match(customer, /customer: state\.customer/);
   assert.match(shell, /client-v2\.js\?v=20261124-v119/);
-  assert.match(entry, /client-v2-store\.js\?v=20261124-v101/);
+  assert.match(entry, /client-v2-store\.js\?v=20261228-r03/);
 });
 
 test('applied coupons show verified savings immediately and retain payment transparency', async () => {
@@ -228,7 +228,7 @@ test('storefront validates coupons before showing success and keeps the itemized
   assert.match(css, /\.quote-row\.quote-discount strong/);
   assert.match(html, /client-v2\.js\?v=20261124-v119/);
   assert.match(html, /client-v2\.css\?v=20261124-v119/);
-  assert.match(entry, /client-v2-store\.js\?v=20261124-v101/);
+  assert.match(entry, /client-v2-store\.js\?v=20261228-r03/);
 });
 
 test('upsell uses compact accessible popup with scrollable details and visible choice buttons', () => {
@@ -319,7 +319,7 @@ test('briefing submit exposes missing field labels and sections through the exis
   const mp = providerMock(t);
   const e = env(DB);
   const checkout = await startV2Checkout(request, e, input({
-    event: { honoreeName: 'Exemplo de briefing incompleto', type: 'birthday', date: day(65) },
+    event: { honoreeName: 'Exemplo de briefing incompleto', type: 'birthday', subtype: 'Aniversário adulto', date: day(65) },
     deliveryWindow: { start: day(10), end: day(12) },
     ...await terms(DB),
   }));
@@ -363,7 +363,7 @@ test('mobile briefing reads nested validation details, highlights missing fields
   assert.match(area, /showBriefingMissing\(missing\)/);
   assert.match(area, /briefing-field-invalid/);
   assert.match(area, /await saveBriefingNow\(firstSection, \{\}\)/);
-  assert.match(entry, /client-v2-area\.js\?v=20261124-v119/);
+  assert.match(entry, /client-v2-area\.js\?v=20261228-briefing-v3/);
   assert.match(shell, /client-v2\.js\?v=20261124-v119/);
 });
 
@@ -372,7 +372,7 @@ test('Pix confirmation clears visually when invalidated and can be consciously s
   const mp = providerMock(t);
   const e = env(DB);
   const order = await startV2Checkout(request, e, input({
-    event: { honoreeName: 'Pix revisado', type: 'birthday', date: day(65) },
+    event: { honoreeName: 'Pix revisado', type: 'birthday', subtype: 'Aniversário adulto', date: day(65) },
     deliveryWindow: { start: day(10), end: day(12) },
     ...await terms(DB),
   }));
@@ -413,7 +413,7 @@ test('mobile Pix validation never leaves a stale selected confirmation', () => {
   assert.match(ui, /invalidatePixConfirmationOnEdit\(control\.dataset\.field, control\.value\)/);
   assert.match(ui, /result\.data\.pix_confirmed !== 'yes'/);
   assert.match(ui, /toque novamente em/);
-  assert.match(entry, /client-v2-area\.js\?v=20261124-v119/);
+  assert.match(entry, /client-v2-area\.js\?v=20261228-briefing-v3/);
   assert.match(shell, /client-v2\.js\?v=20261124-v119/);
 });
 
@@ -462,7 +462,7 @@ test('paid Libri RSVP order persists the closed-list behavior and clears it when
   const mp = providerMock(t);
   const e = env(DB);
   const order = await startV2Checkout(request, e, input({
-    event: { honoreeName: 'RSVP modo lista', type: 'birthday', date: day(65) },
+    event: { honoreeName: 'RSVP modo lista', type: 'birthday', subtype: 'Aniversário adulto', date: day(65) },
     deliveryWindow: { start: day(10), end: day(12) },
     selection: { productCode: 'interactive_essential', paymentMethod: 'pix', addonCodes: ['confirmation_libri'] },
     ...await terms(DB),
@@ -506,8 +506,8 @@ test('customer simulation continues to briefing with direct interactive upgrade 
   assert.match(storefront, /A confirmação avançada com lista de convidados é um adicional separado/);
   assert.match(area, /export function inputHtml/);
   assert.ok(appShell.includes('/js/client-v2.js?v=20261124-v119'));
-  assert.ok(entry.includes('./client-v2-store.js?v=20261124-v101'));
-  assert.ok(entry.includes('./client-v2-area.js?v=20261124-v119'));
+  assert.ok(entry.includes('./client-v2-store.js?v=20261228-r03'));
+  assert.ok(entry.includes('./client-v2-area.js?v=20261228-briefing-v3'));
 });
 
 test("briefing reference photos appear in both real and simulated children\u0027s style choices", () => {
@@ -1191,7 +1191,7 @@ test('card Orders API logs sanitized rejection causes and never exposes provider
   const e = env(DB);
   const mp = providerMock(t);
   const initial = await startV2Checkout(request, e, input({
-    event: { honoreeName: 'Diagnostico cartao', type: 'birthday', date: day(50) },
+    event: { honoreeName: 'Diagnostico cartao', type: 'birthday', subtype: 'Aniversário adulto', date: day(50) },
     deliveryWindow: { start: day(10), end: day(12) },
     selection: { productCode: 'interactive_essential', paymentMethod: 'card' },
     ...await terms(DB, 'card'),
@@ -1256,8 +1256,8 @@ test('checkout price breakdown stays visible in mobile frontend even after deplo
   const store = readFileSync('public/js/client-v2-store.js', 'utf8');
   const area = readFileSync('public/js/client-v2-area.js', 'utf8');
   assert.ok(shell.includes('/js/client-v2.js?v=20261124-v119'));
-  assert.ok(entry.includes('./client-v2-area.js?v=20261124-v119'));
-  assert.ok(entry.includes('./client-v2-store.js?v=20261124-v101'));
+  assert.ok(entry.includes('./client-v2-area.js?v=20261228-briefing-v3'));
+  assert.ok(entry.includes('./client-v2-store.js?v=20261228-r03'));
   assert.match(store, /Acréscimo no cartão/);
   assert.match(store, /quote.cardFeeCents/);
   assert.match(area, /data-card-extra/);
@@ -1287,7 +1287,7 @@ test('card fee is the exact Mercado Pago checkout total, and switching back to P
   const DB = database(); const mp = providerMock(t); const e = env(DB);
   DB.sqlite.prepare("UPDATE v2_product_variants SET price_cents = 7000 WHERE product_id = (SELECT id FROM v2_products WHERE code = 'interactive_essential')").run();
   const card = await startV2Checkout(request, e, input({
-    event: { honoreeName: 'Taxa transparente', type: 'birthday', date: day(50) },
+    event: { honoreeName: 'Taxa transparente', type: 'birthday', subtype: 'Aniversário adulto', date: day(50) },
     deliveryWindow: { start: day(10), end: day(12) },
     selection: { productCode: 'interactive_essential', paymentMethod: 'card' },
     ...await terms(DB, 'card'),
@@ -1326,7 +1326,7 @@ test('card fee is the exact Mercado Pago checkout total, and switching back to P
 test('pre-existing unpaid card orders preserve their contracted total on unchanged retry', async t => {
   const DB = database(); const mp = providerMock(t); const e = env(DB);
   const initial = await startV2Checkout(request, e, input({
-    event: { honoreeName: 'Preço acordado antes da taxa', type: 'birthday', date: day(50) },
+    event: { honoreeName: 'Preço acordado antes da taxa', type: 'birthday', subtype: 'Aniversário adulto', date: day(50) },
     deliveryWindow: { start: day(10), end: day(12) },
     selection: { productCode: 'interactive_essential', paymentMethod: 'card' },
     ...await terms(DB, 'card'),
@@ -1355,7 +1355,7 @@ test('pre-existing unpaid card orders preserve their contracted total on unchang
 test('customer can switch an unpaid regular order from card to Pix without creating another order', async t => {
   const DB = database(); const mp = providerMock(t); const e = env(DB);
   const body = input({
-    event: { honoreeName: 'Troca método', type: 'birthday', date: day(50) },
+    event: { honoreeName: 'Troca método', type: 'birthday', subtype: 'Aniversário adulto', date: day(50) },
     deliveryWindow: { start: day(10), end: day(12) },
     selection: { productCode: 'interactive_essential', paymentMethod: 'card' },
     ...await terms(DB, 'card'),
@@ -1382,7 +1382,7 @@ test('customer can switch an unpaid regular order from card to Pix without creat
 test('late payment retry proposes next delivery dates in a popup without changing original order until confirmed', async t => {
   const DB = database(); const mp = providerMock(t); const e = env(DB);
   const checkout = await startV2Checkout(request, e, input({
-    event: { honoreeName: 'Entrega venceu', type: 'birthday', date: day(50) },
+    event: { honoreeName: 'Entrega venceu', type: 'birthday', subtype: 'Aniversário adulto', date: day(50) },
     deliveryWindow: { start: day(10), end: day(12) },
     selection: { productCode: 'interactive_essential', paymentMethod: 'card' },
     ...await terms(DB, 'card'),
@@ -1431,7 +1431,7 @@ test('late payment retry proposes next delivery dates in a popup without changin
 test('rescheduled delivery rejects forged or outdated confirmation and recalculates nearest free window', async t => {
   const DB = database(); const mp = providerMock(t); const e = env(DB);
   const checkout = await startV2Checkout(request, e, input({
-    event: { honoreeName: 'Janela livre', type: 'birthday', date: day(50) },
+    event: { honoreeName: 'Janela livre', type: 'birthday', subtype: 'Aniversário adulto', date: day(50) },
     deliveryWindow: { start: day(10), end: day(12) }, ...await terms(DB),
   }));
   const id = DB.sqlite.prepare('SELECT id FROM v2_orders WHERE order_code=?')
@@ -1454,7 +1454,7 @@ test('rescheduled delivery rejects forged or outdated confirmation and recalcula
 test('no replacement delivery window leaves pending order intact without inventing availability', async t => {
   const DB = database(); const mp = providerMock(t); const e = env(DB);
   const checkout = await startV2Checkout(request, e, input({
-    event: { honoreeName: 'Sem janela', type: 'birthday', date: day(50) },
+    event: { honoreeName: 'Sem janela', type: 'birthday', subtype: 'Aniversário adulto', date: day(50) },
     deliveryWindow: { start: day(10), end: day(12) }, ...await terms(DB),
   }));
   const id = DB.sqlite.prepare('SELECT id FROM v2_orders WHERE order_code=?').get(checkout.order.code).id;
@@ -1472,7 +1472,7 @@ test('no replacement delivery window leaves pending order intact without inventi
 test('customer-area API exposes a typed delivery-change response consumed by popup UI', async t => {
   const DB = database(); const mp = providerMock(t); const e = env(DB);
   const original = await startV2Checkout(request, e, input({
-    event: { honoreeName: 'Aviso de entrega', type: 'birthday', date: day(50) },
+    event: { honoreeName: 'Aviso de entrega', type: 'birthday', subtype: 'Aniversário adulto', date: day(50) },
     deliveryWindow: { start: day(10), end: day(12) },
     selection: { productCode: 'interactive_essential', paymentMethod: 'card' },
     ...await terms(DB, 'card'),
@@ -1501,14 +1501,14 @@ test('customer-area API exposes a typed delivery-change response consumed by pop
   const entry = readFileSync('public/js/client-v2.js', 'utf8');
   const area = readFileSync('public/js/client-v2-area.js', 'utf8');
   assert.ok(shell.includes('/js/client-v2.js?v=20261124-v119'));
-  assert.ok(entry.includes('./client-v2-area.js?v=20261124-v119'));
+  assert.ok(entry.includes('./client-v2-area.js?v=20261228-briefing-v3'));
   assert.match(area, /delivery_window_shifted/);
   assert.match(area, /confirmNewDeliveryWindow/);
 });
 
 test('admin can delete only unpaid pre-production orders and pending provider checkout is canceled', async t => {
   const DB = database(); const mp = providerMock(t); const e = env(DB);
-  const body = input({ event: { honoreeName: 'Teste apagar', type: 'birthday', date: day(50) },
+  const body = input({ event: { honoreeName: 'Teste apagar', type: 'birthday', subtype: 'Aniversário adulto', date: day(50) },
     deliveryWindow: { start: day(10), end: day(12) }, ...await terms(DB) });
   const checkout = await startV2Checkout(request, e, body);
   const orderId = DB.sqlite.prepare('SELECT id FROM v2_orders WHERE order_code = ?').get(checkout.order.code).id;
@@ -1523,7 +1523,7 @@ test('admin can delete only unpaid pre-production orders and pending provider ch
   assert.equal(DB.sqlite.prepare('SELECT COUNT(*) AS n FROM v2_customers').get().n, 0);
 
   const paidBody = input({ clientRequestId: crypto.randomUUID(),
-    event: { honoreeName: 'Teste pago', type: 'birthday', date: day(60) },
+    event: { honoreeName: 'Teste pago', type: 'birthday', subtype: 'Aniversário adulto', date: day(60) },
     deliveryWindow: { start: day(20), end: day(22) }, ...await terms(DB) });
   const paid = await startV2Checkout(request, e, paidBody);
   mp.approve(paid.payment.providerOrderId);
@@ -1535,7 +1535,7 @@ test('admin can delete only unpaid pre-production orders and pending provider ch
 test('V2 cancellation keeps the order record, releases capacity and cancels pending checkout', async t => {
   const DB = database(); const mp = providerMock(t); const e = env(DB);
   const body = input({
-    event: { honoreeName: 'Cancelamento', type: 'birthday', date: day(50) },
+    event: { honoreeName: 'Cancelamento', type: 'birthday', subtype: 'Aniversário adulto', date: day(50) },
     deliveryWindow: { start: day(10), end: day(12) },
     ...await terms(DB),
   });
@@ -1573,7 +1573,7 @@ test('retired Admin preview endpoints cannot publish, reactivate or change store
 test('production search finds theme and exposes the planned card data', async t => {
   const DB = database(); const mp = providerMock(t); const e = env(DB);
   const body = input({
-    event: { honoreeName: 'Aurora', type: 'birthday', date: day(50) },
+    event: { honoreeName: 'Aurora', type: 'birthday', subtype: 'Aniversário adulto', date: day(50) },
     deliveryWindow: { start: day(10), end: day(12) },
     ...await terms(DB),
   });
@@ -1609,7 +1609,7 @@ test('manual order link recognizes direct Pix and opens briefing without another
   const mp = providerMock(t);
   const e = env(DB);
   const checkout = await startV2Checkout(request, e, input({
-    event: { honoreeName: 'Pedido Manual Pix Direto', type: 'birthday', date: day(60) },
+    event: { honoreeName: 'Pedido Manual Pix Direto', type: 'birthday', subtype: 'Aniversário adulto', date: day(60) },
     deliveryWindow: { start: day(12), end: day(14) },
     ...await terms(DB),
   }));
@@ -1656,7 +1656,7 @@ test('manual order link recognizes direct Pix and opens briefing without another
   const shell = readFileSync('public/client-v2.html', 'utf8');
   const entry = readFileSync('public/js/client-v2.js', 'utf8');
   assert.match(shell, /client-v2\.js\?v=20261124-v119/);
-  assert.match(entry, /client-v2-store\.js\?v=20261124-v101/);
+  assert.match(entry, /client-v2-store\.js\?v=20261228-r03/);
 });
 
 test('manual Pix receipt is available inside order detail with a bank-confirmed audited flow', async t => {
@@ -1664,7 +1664,7 @@ test('manual Pix receipt is available inside order detail with a bank-confirmed 
   providerMock(t);
   const e = env(DB);
   const checkout = await startV2Checkout(request, e, input({
-    event: { honoreeName: 'Pix direto no pedido', type: 'birthday', date: day(60) },
+    event: { honoreeName: 'Pix direto no pedido', type: 'birthday', subtype: 'Aniversário adulto', date: day(60) },
     deliveryWindow: { start: day(12), end: day(14) },
     ...await terms(DB),
   }));
@@ -1699,7 +1699,7 @@ test('manual Pix receipt is available inside order detail with a bank-confirmed 
   assert.match(ui, /amountCents: cents/);
   assert.match(ui, /paidDate,[\s\S]*?paymentType,[\s\S]*?note/);
   assert.match(ui, /await openOrder\(detail\.order\.code, onChanged\)/);
-  assert.match(entry, /admin-v2-order\.js\?v=20261124-admin-v3-83/);
+  assert.match(entry, /admin-v2-order\.js\?v=20261228-briefing-v3/);
   const paid = await createV2FinancePayment(DB, {
     orderCode: checkout.order.code,
     amountCents: checkout.payment.amountDueNowCents,
@@ -1721,7 +1721,7 @@ test('Pix manually confirmed from WhatsApp unlocks a manual order, but sending t
   providerMock(t);
   const e = env(DB);
   const checkout = await startV2Checkout(request, e, input({
-    event: { honoreeName: 'Duas parcelas pelo WhatsApp', type: 'birthday', date: day(60) },
+    event: { honoreeName: 'Duas parcelas pelo WhatsApp', type: 'birthday', subtype: 'Aniversário adulto', date: day(60) },
     deliveryWindow: { start: day(12), end: day(14) },
     ...await terms(DB),
   }));
@@ -1784,7 +1784,7 @@ test('existing partial Pix receipts cannot display awaiting first payment in adm
   providerMock(t);
   const e = env(DB);
   const checkout = await startV2Checkout(request, e, input({
-    event: { honoreeName: 'Status Pix WhatsApp', type: 'birthday', date: day(60) },
+    event: { honoreeName: 'Status Pix WhatsApp', type: 'birthday', subtype: 'Aniversário adulto', date: day(60) },
     deliveryWindow: { start: day(12), end: day(14) },
     ...await terms(DB),
   }));
@@ -1805,7 +1805,7 @@ test('existing partial Pix receipts cannot display awaiting first payment in adm
 test('manual duplicated Pix can be annulled with audit while Mercado Pago remains untouched', async t => {
   const DB = database(), mp = providerMock(t), e = env(DB);
   const checkout = await startV2Checkout(request, e, input({
-    event: { honoreeName: 'Correção financeira', type: 'birthday', date: day(55) },
+    event: { honoreeName: 'Correção financeira', type: 'birthday', subtype: 'Aniversário adulto', date: day(55) },
     deliveryWindow: { start: day(10), end: day(12) },
     ...await terms(DB),
   }));
@@ -1874,7 +1874,7 @@ test('a mistaken manual Pix entry can be annulled even after an order is finaliz
   const e = env(DB);
   for (const finalStatus of ['finalized', 'cancelled']) {
     const checkout = await startV2Checkout(request, e, input({
-      event: { honoreeName: 'Correção encerrada ' + finalStatus, type: 'birthday', date: day(55) },
+      event: { honoreeName: 'Correção encerrada ' + finalStatus, type: 'birthday', subtype: 'Aniversário adulto', date: day(55) },
       deliveryWindow: { start: day(10), end: day(12) },
       ...await terms(DB),
     }));
@@ -2000,7 +2000,7 @@ test('finance admin can correct direct Pix but not Mercado Pago reconciliation',
   const e = env(DB);
 
   const checkout = await startV2Checkout(request, e, input({
-    event: { honoreeName: 'Finance editável', type: 'birthday', date: day(50) },
+    event: { honoreeName: 'Finance editável', type: 'birthday', subtype: 'Aniversário adulto', date: day(50) },
     deliveryWindow: { start: day(10), end: day(12) },
     ...await terms(DB),
   }));
@@ -2079,7 +2079,7 @@ test('finance admin can correct direct Pix but not Mercado Pago reconciliation',
 test('finance does not pretend Mercado Pago fees are zero before reconciliation', async t => {
   const DB = database(); const mp = providerMock(t); const e = env(DB);
   const checkout = await startV2Checkout(request, e, input({
-    event: { honoreeName: 'Financeiro', type: 'birthday', date: day(50) },
+    event: { honoreeName: 'Financeiro', type: 'birthday', subtype: 'Aniversário adulto', date: day(50) },
     deliveryWindow: { start: day(10), end: day(12) },
     ...await terms(DB),
   }));
@@ -2098,7 +2098,7 @@ test('finance does not pretend Mercado Pago fees are zero before reconciliation'
 test('Mercado Pago effective deductions reconcile even when fee_details lists only part of charge', async t => {
   const DB = database(); const mp = providerMock(t); const e = env(DB);
   const checkout = await startV2Checkout(request, e, input({
-    event: { honoreeName: 'Taxas MP completas', type: 'birthday', date: day(50) },
+    event: { honoreeName: 'Taxas MP completas', type: 'birthday', subtype: 'Aniversário adulto', date: day(50) },
     deliveryWindow: { start: day(10), end: day(12) },
     selection: { productCode: 'interactive_essential', paymentMethod: 'card' },
     ...await terms(DB, 'card'),
@@ -2134,7 +2134,7 @@ test('Mercado Pago effective deductions reconcile even when fee_details lists on
 test('customer can specify a music name or link in interactive and cinematic invitations', async t => {
   const DB = database(); providerMock(t); const e = env(DB);
   const interactive = await startV2Checkout(request, e, input({
-    event: { honoreeName: 'Música interativa', type: 'birthday', date: day(50) },
+    event: { honoreeName: 'Música interativa', type: 'birthday', subtype: 'Aniversário adulto', date: day(50) },
     deliveryWindow: { start: day(10), end: day(12) },
     ...await terms(DB),
   }));
@@ -2157,7 +2157,7 @@ test('customer can specify a music name or link in interactive and cinematic inv
   assert.ok(!fields().some(x => x.key === 'music_request'));
 
   const video = await startV2Checkout(request, e, input({
-    event: { honoreeName: 'Música no vídeo', type: 'birthday', date: day(51) },
+    event: { honoreeName: 'Música no vídeo', type: 'birthday', subtype: 'Aniversário adulto', date: day(51) },
     deliveryWindow: { start: day(13), end: day(15) },
     selection: { productCode: 'cinematic_video', scenes: 4, paymentMethod: 'pix' },
     ...await terms(DB),
@@ -2171,7 +2171,7 @@ test('customer can specify a music name or link in interactive and cinematic inv
 test('cinematic video offers optional end-of-video gift page with selectable categories, sizes and Pix', async t => {
   const DB = database(); const mp = providerMock(t); const e = env(DB);
   const video = await startV2Checkout(request, e, input({
-    event: { honoreeName: 'Presentes no vídeo', type: 'birthday', date: day(65) },
+    event: { honoreeName: 'Presentes no vídeo', type: 'birthday', subtype: 'Aniversário adulto', date: day(65) },
     deliveryWindow: { start: day(10), end: day(12) },
     selection: { productCode: 'cinematic_video', scenes: 4, paymentMethod: 'pix' },
     ...await terms(DB),
@@ -2231,7 +2231,7 @@ test('cinematic video offers optional end-of-video gift page with selectable cat
 test('interactive invitation keeps gifts without video page and accepts legacy written suggestions', async t => {
   const DB = database(); providerMock(t); const e = env(DB);
   const interactive = await startV2Checkout(request, e, input({
-    event: { honoreeName: 'Lista antiga', type: 'birthday', date: day(65) },
+    event: { honoreeName: 'Lista antiga', type: 'birthday', subtype: 'Aniversário adulto', date: day(65) },
     deliveryWindow: { start: day(10), end: day(12) },
     ...await terms(DB),
   }));
@@ -2272,7 +2272,7 @@ test('Pix phone key accepts local DDD and is stored canonically with +55', async
   const mp = providerMock(t);
   const e = env(DB);
   const order = await startV2Checkout(request, e, input({
-    event: { honoreeName: 'Chave telefone local', type: 'birthday', date: day(65) },
+    event: { honoreeName: 'Chave telefone local', type: 'birthday', subtype: 'Aniversário adulto', date: day(65) },
     deliveryWindow: { start: day(10), end: day(12) },
     ...await terms(DB),
   }));
@@ -2320,7 +2320,7 @@ test('Pix phone key accepts local DDD and is stored canonically with +55', async
 test('gift Pix is checked for format and exact recipient and confirmation is reset on edits', async t => {
   const DB = database(); const mp = providerMock(t); const e = env(DB);
   const checkout = await startV2Checkout(request, e, input({
-    event: { honoreeName: 'Presente Pix protegido', type: 'birthday', date: day(65) },
+    event: { honoreeName: 'Presente Pix protegido', type: 'birthday', subtype: 'Aniversário adulto', date: day(65) },
     deliveryWindow: { start: day(10), end: day(12) }, ...await terms(DB),
   }));
   mp.approve(checkout.payment.providerOrderId);
@@ -2366,7 +2366,7 @@ test('gift Pix is checked for format and exact recipient and confirmation is res
 test('video gift page has required Pix recipient confirmation just like interactive orders', async t => {
   const DB = database(); const mp = providerMock(t); const e = env(DB);
   const order = await startV2Checkout(request, e, input({
-    event: { honoreeName: 'Página extra', type: 'birthday', date: day(65) },
+    event: { honoreeName: 'Página extra', type: 'birthday', subtype: 'Aniversário adulto', date: day(65) },
     deliveryWindow: { start: day(10), end: day(12) },
     selection: { productCode: 'cinematic_video', scenes: 4, paymentMethod: 'pix' },
     ...await terms(DB),
@@ -2419,7 +2419,7 @@ test('exported invitation zip includes readable category, size and gift Pix labe
 test('approved Mercado Pago payment reconciles real fee and net amount from Payments API', async t => {
   const DB = database(); const mp = providerMock(t); const e = env(DB);
   const checkout = await startV2Checkout(request, e, input({
-    event: { honoreeName: 'Taxa real', type: 'birthday', date: day(50) },
+    event: { honoreeName: 'Taxa real', type: 'birthday', subtype: 'Aniversário adulto', date: day(50) },
     deliveryWindow: { start: day(10), end: day(12) },
     ...await terms(DB),
   }));
@@ -2450,7 +2450,7 @@ test('approved Mercado Pago payment reconciles real fee and net amount from Paym
 
 test('normal checkout resumes expired payment in same order; stale payment cannot mutate paid order', async t => {
   const DB = database(); const mp = providerMock(t); const e = env(DB);
-  const body = input({ event: { honoreeName: 'Teste', type: 'birthday', date: day(50) }, deliveryWindow: { start: day(10), end: day(12) }, ...await terms(DB) });
+  const body = input({ event: { honoreeName: 'Teste', type: 'birthday', subtype: 'Aniversário adulto', date: day(50) }, deliveryWindow: { start: day(10), end: day(12) }, ...await terms(DB) });
   const checkout = await startV2Checkout(request, e, body);
   const old = checkout.payment.providerOrderId; mp.orders.get(old).status = 'expired';
   mp.orders.get(old).status_detail = 'expired';
@@ -2483,7 +2483,7 @@ test('card rejection survives 30 minutes, keeps original link and allows changin
   const DB = database(); const mp = providerMock(t); const e = env(DB);
   mp.rejectNext();
   const checkout = await startV2Checkout(request, e, input({
-    event: { honoreeName: 'Retry cartao', type: 'birthday', date: day(50) },
+    event: { honoreeName: 'Retry cartao', type: 'birthday', subtype: 'Aniversário adulto', date: day(50) },
     deliveryWindow: { start: day(10), end: day(12) },
     selection: { productCode: 'interactive_essential', paymentMethod: 'card' },
     ...await terms(DB, 'card'),
@@ -2515,7 +2515,7 @@ test('after 24h, scheduler archives unpaid orders without deleting customer or p
   const DB = database(); const mp = providerMock(t); const e = env(DB);
   mp.rejectNext();
   const checkout = await startV2Checkout(request, e, input({
-    event: { honoreeName: 'Abandonado', type: 'birthday', date: day(50) },
+    event: { honoreeName: 'Abandonado', type: 'birthday', subtype: 'Aniversário adulto', date: day(50) },
     deliveryWindow: { start: day(10), end: day(12) },
     selection: { productCode: 'interactive_essential', paymentMethod: 'card' },
     ...await terms(DB, 'card'),
@@ -2549,7 +2549,7 @@ test('after 24h, scheduler archives unpaid orders without deleting customer or p
 test('unpaid checkout with outstanding provider payment is never archived while remote status is pending', async t => {
   const DB = database(); const mp = providerMock(t); const e = env(DB);
   const checkout = await startV2Checkout(request, e, input({
-    event: { honoreeName: 'Pagamento pendente', type: 'birthday', date: day(50) },
+    event: { honoreeName: 'Pagamento pendente', type: 'birthday', subtype: 'Aniversário adulto', date: day(50) },
     deliveryWindow: { start: day(10), end: day(12) }, ...await terms(DB),
   }));
   const id = DB.sqlite.prepare('SELECT id FROM v2_orders WHERE order_code = ?').get(checkout.order.code).id;
@@ -2793,7 +2793,7 @@ test('Central includes tomorrow in chronological upcoming parties without rewrit
   const e = env(DB);
   const seed = async (name, eventDay) => {
     const checkout = await startV2Checkout(request, e, input({
-      event: { honoreeName: name, type: 'birthday', date: day(60) },
+      event: { honoreeName: name, type: 'birthday', subtype: 'Aniversário adulto', date: day(60) },
       deliveryWindow: { start: day(12), end: day(14) },
       ...await terms(DB),
     }));
@@ -2900,7 +2900,7 @@ test('Finalizados filter shows completed non-archived orders newest first, witho
   const e = env(DB);
   const make = async (name, status, finalizedAt, archivedAt = null, offset = 0) => {
     const checkout = await startV2Checkout(request, e, input({
-      event: { honoreeName: name, type: 'birthday', date: day(65 + offset) },
+      event: { honoreeName: name, type: 'birthday', subtype: 'Aniversário adulto', date: day(65 + offset) },
       deliveryWindow: { start: day(12 + offset), end: day(14 + offset) },
       ...await terms(DB),
     }));
@@ -2956,7 +2956,7 @@ test('archived orders leave operational views without losing financial history',
   const e = env(DB);
 
   const checkout = await startV2Checkout(request, e, input({
-    event: { honoreeName: 'Arquivo Teste', type: 'birthday', date: day(50) },
+    event: { honoreeName: 'Arquivo Teste', type: 'birthday', subtype: 'Aniversário adulto', date: day(50) },
     deliveryWindow: { start: day(10), end: day(12) },
     ...await terms(DB),
   }));
@@ -3017,7 +3017,7 @@ test('manual finance entries are audited and bounded by real order values', asyn
   const e = env(DB);
 
   const checkout = await startV2Checkout(request, e, input({
-    event: { honoreeName: 'Finance Manual', type: 'birthday', date: day(50) },
+    event: { honoreeName: 'Finance Manual', type: 'birthday', subtype: 'Aniversário adulto', date: day(50) },
     deliveryWindow: { start: day(10), end: day(12) },
     ...await terms(DB),
   }));
@@ -3106,7 +3106,7 @@ test('ZIP export keeps real JPEG PNG TXT and PDF file extensions for ChatGPT and
   providerMock(t);
   const e = env(DB);
   const checkout = await startV2Checkout(request, e, input({
-    event: { honoreeName: 'Pacote de mídias', type: 'birthday', date: day(50) },
+    event: { honoreeName: 'Pacote de mídias', type: 'birthday', subtype: 'Aniversário adulto', date: day(50) },
     deliveryWindow: { start: day(10), end: day(12) },
     ...await terms(DB),
   }));
@@ -3163,7 +3163,7 @@ test('ZIP export keeps real JPEG PNG TXT and PDF file extensions for ChatGPT and
 test('admin sees client photos inline with protected R2 access and human-friendly form answers', async t => {
   const DB = database(); const mp = providerMock(t); const e = env(DB);
   const checkout = await startV2Checkout(request, e, input({
-    event: { honoreeName: 'Fotos do pedido', type: 'birthday', date: day(50) },
+    event: { honoreeName: 'Fotos do pedido', type: 'birthday', subtype: 'Aniversário adulto', date: day(50) },
     deliveryWindow: { start: day(10), end: day(12) }, ...await terms(DB),
   }));
   const order = DB.sqlite.prepare('SELECT id FROM v2_orders WHERE order_code=?').get(checkout.order.code);
@@ -3238,7 +3238,7 @@ test('customer and admin use plain-language labels, photo viewer and fresh mobil
   assert.match(customer, /Preencher dados/);
   assert.match(customer, /Enviar dados/);
   assert.doesNotMatch(customer, /'Briefing'/);
-  assert.ok(entry.includes('admin-v2-order.js?v=20261124-admin-v3-83'));
+  assert.ok(entry.includes('admin-v2-order.js?v=20261228-briefing-v3'));
   assert.ok(publicShell.includes('client-v2.js?v=20261124-v119'));
 });
 
@@ -3264,14 +3264,14 @@ test('approved admin bundle wires music, gallery navigation, fees, order links a
   assert.match(admin, /renderFinance\(open\)/);
   assert.match(css, /\.finance-fee-breakdown/);
   assert.match(css, /\.order-photo-viewer-controls/);
-  assert.ok(admin.includes("./admin-v2-order.js?v=20261124-admin-v3-83"));
+  assert.ok(admin.includes("./admin-v2-order.js?v=20261228-briefing-v3"));
   assert.ok(admin.includes("./admin-v2-finance.js?v=20261124-admin-v3-82"));
 });
 
 test('finance separates verified Mercado Pago fee components from undisclosed difference, surviving re-sync', async t => {
   const DB = database(); const mp = providerMock(t); const e = env(DB);
   const checkout = await startV2Checkout(request, e, input({
-    event: { honoreeName: 'Taxas detalhadas', type: 'birthday', date: day(51) },
+    event: { honoreeName: 'Taxas detalhadas', type: 'birthday', subtype: 'Aniversário adulto', date: day(51) },
     deliveryWindow: { start: day(10), end: day(12) },
     selection: { productCode: 'interactive_essential', paymentMethod: 'card' },
     ...await terms(DB, 'card'),
@@ -3305,7 +3305,7 @@ test('finance separates verified Mercado Pago fee components from undisclosed di
 test('WhatsApp shortcuts match unpaid order and photo requirements, without spamming irrelevant actions', async t => {
   const DB = database(); const mp = providerMock(t); const e = env(DB);
   const checkout = await startV2Checkout(request, e, input({
-    event: { honoreeName: 'Fotos necessárias', type: 'birthday', date: day(50) },
+    event: { honoreeName: 'Fotos necessárias', type: 'birthday', subtype: 'Aniversário adulto', date: day(50) },
     deliveryWindow: { start: day(10), end: day(12) }, ...await terms(DB),
   }));
   let detail = await getV2AdminOrderDetail(DB, checkout.order.code);
@@ -3337,7 +3337,7 @@ test('monthly R$2000 goal and seven-day workload are computed from confirmed rec
   assert.equal(central.finance.monthlyGoal.realizedCents, 0);
   assert.equal(central.workload.count, 0);
   const checkout = await startV2Checkout(request, e, input({
-    event: { honoreeName: 'Meta e agenda', type: 'birthday', date: day(50) },
+    event: { honoreeName: 'Meta e agenda', type: 'birthday', subtype: 'Aniversário adulto', date: day(50) },
     deliveryWindow: { start: day(1), end: day(3) }, ...await terms(DB),
   }));
   central = await getV2Central(DB);
@@ -3358,7 +3358,7 @@ test('monthly R$2000 goal and seven-day workload are computed from confirmed rec
 test('top products show real receipts and configurable costs without altering prices', async t => {
   const DB = database(); const mp = providerMock(t); const e = env(DB);
   const checkout = await startV2Checkout(request, e, input({
-    event: { honoreeName: 'Custo e margem', type: 'birthday', date: day(50) },
+    event: { honoreeName: 'Custo e margem', type: 'birthday', subtype: 'Aniversário adulto', date: day(50) },
     deliveryWindow: { start: day(10), end: day(12) }, ...await terms(DB),
   }));
   mp.approve(checkout.payment.providerOrderId);
@@ -3385,7 +3385,7 @@ test('private returning-customer lookup and advanced order filters cover archive
   const DB = database(); providerMock(t); const e = env(DB);
   const checkout = await startV2Checkout(request, e, input({
     customer: { name: 'Cliente Antiga', whatsapp: '5511988887777', email: 'antiga@example.com' },
-    event: { honoreeName: 'Primeiro Evento', type: 'birthday', date: day(60) },
+    event: { honoreeName: 'Primeiro Evento', type: 'birthday', subtype: 'Aniversário adulto', date: day(60) },
     deliveryWindow: { start: day(10), end: day(12) }, ...await terms(DB),
   }));
   const customerResponse = await worker.fetch(new Request(
@@ -3409,7 +3409,7 @@ test('private returning-customer lookup and advanced order filters cover archive
 test('manual retention review requires finalization, backup and exact code', async t => {
   const DB = database(); providerMock(t); const e = env(DB);
   const order = await startV2Checkout(request, e, input({
-    event: { honoreeName: 'Arquivo seguro', type: 'birthday', date: day(50) },
+    event: { honoreeName: 'Arquivo seguro', type: 'birthday', subtype: 'Aniversário adulto', date: day(50) },
     deliveryWindow: { start: day(10), end: day(12) }, ...await terms(DB),
   }));
   const { previewV2PhotoRetention, purgeV2FinishedOrderPhotos } =
@@ -3448,7 +3448,7 @@ test('client upload and draft scripts guard connection recovery and clear user-f
   const clientCss = readFileSync('public/css/client-v2.css', 'utf8');
   const admin = readFileSync('public/js/admin-v2.js', 'utf8');
   assert.ok(html.includes('/js/client-v2.js?v=20261124-v119'));
-  assert.ok(entry.includes('client-v2-area.js?v=20261124-v119'));
+  assert.ok(entry.includes('client-v2-area.js?v=20261228-briefing-v3'));
   assert.match(admin, /admin-v3-manual\.js\?v=/);
   assert.doesNotMatch(admin, /admin-v2-manual\.js|manualClassicFallback/);
   assert.match(area, /uploadCustomerPhoto/);
@@ -3465,7 +3465,7 @@ test('admin final checklist blocks incomplete delivery and requires manual final
   const e = env(DB);
 
   const checkout = await startV2Checkout(request, e, input({
-    event: { honoreeName: 'Checklist Final', type: 'birthday', date: day(40) },
+    event: { honoreeName: 'Checklist Final', type: 'birthday', subtype: 'Aniversário adulto', date: day(40) },
     deliveryWindow: { start: day(8), end: day(10) },
     ...await terms(DB),
   }));
@@ -3535,7 +3535,7 @@ test('admin deadline risk reflects proximity and ready-for-delivery state', asyn
   const e = env(DB);
 
   const checkout = await startV2Checkout(request, e, input({
-    event: { honoreeName: 'Risco Prazo', type: 'birthday', date: day(30) },
+    event: { honoreeName: 'Risco Prazo', type: 'birthday', subtype: 'Aniversário adulto', date: day(30) },
     deliveryWindow: { start: day(8), end: day(10) },
     ...await terms(DB),
   }));
@@ -3583,7 +3583,7 @@ test('WhatsApp quick-message templates are editable and rendered in admin order 
   });
 
   const checkout = await startV2Checkout(request, e, input({
-    event: { honoreeName: 'Template WhatsApp', type: 'birthday', date: day(30) },
+    event: { honoreeName: 'Template WhatsApp', type: 'birthday', subtype: 'Aniversário adulto', date: day(30) },
     deliveryWindow: { start: day(8), end: day(10) },
     ...await terms(DB),
   }));
@@ -3958,7 +3958,7 @@ test('agenda shows the full 3-day delivery window and keeps today parties after 
   const deliveryMiddle = day(6);
   const deliveryEnd = day(7);
   const checkout = await startV2Checkout(request, e, input({
-    event: { honoreeName: 'Festa Calendário', type: 'birthday', date: eventDate },
+    event: { honoreeName: 'Festa Calendário', type: 'birthday', subtype: 'Aniversário adulto', date: eventDate },
     deliveryWindow: { start: deliveryStart, end: deliveryEnd },
     ...await terms(DB),
   }));
@@ -4052,13 +4052,13 @@ test('restored agenda day/period and cascade suggestions run against actual sche
 
 test('normal delivery availability prevents urgency request', async () => {
   const DB = database();
-  await assert.rejects(requestV2UrgencyReview(request, env(DB), input({ event: { honoreeName: 'Teste', date: day(50) } })), error => error.code === 'regular_delivery_available');
+  await assert.rejects(requestV2UrgencyReview(request, env(DB), input({ event: { honoreeName: 'Teste', type: 'birthday', subtype: 'Aniversário adulto', date: day(50) } })), error => error.code === 'regular_delivery_available');
   assert.equal(DB.sqlite.prepare('SELECT COUNT(*) AS n FROM v2_orders').get().n, 0);
 });
 
 test('explicit provider rejection releases old attempt and retries with a fresh idempotency key', async t => {
   const DB = database(); const mp = providerMock(t); const e = env(DB);
-  const body = input({ event: { honoreeName: 'Teste', type: 'birthday', date: day(50) },
+  const body = input({ event: { honoreeName: 'Teste', type: 'birthday', subtype: 'Aniversário adulto', date: day(50) },
     deliveryWindow: { start: day(10), end: day(12) }, ...await terms(DB) });
 
   mp.rejectNext();
@@ -4095,7 +4095,7 @@ test('uncertain provider response is recovered with same idempotency key and no 
 test('approved payment rebuilds a missing temporary hold and unlocks briefing when capacity still fits', async t => {
   const DB = database(); const mp = providerMock(t); const e = env(DB);
   const checkout = await startV2Checkout(request, e, input({
-    event: { honoreeName: 'Reserva perdida', type: 'birthday', date: day(50) },
+    event: { honoreeName: 'Reserva perdida', type: 'birthday', subtype: 'Aniversário adulto', date: day(50) },
     deliveryWindow: { start: day(10), end: day(12) },
     ...await terms(DB),
   }));
@@ -4115,7 +4115,7 @@ test('approved payment rebuilds a missing temporary hold and unlocks briefing wh
 test('scheduler repairs a paid order left locked after the temporary hold disappeared', async t => {
   const DB = database(); const mp = providerMock(t); const e = env(DB);
   const checkout = await startV2Checkout(request, e, input({
-    event: { honoreeName: 'Reparo automático', type: 'birthday', date: day(50) },
+    event: { honoreeName: 'Reparo automático', type: 'birthday', subtype: 'Aniversário adulto', date: day(50) },
     deliveryWindow: { start: day(10), end: day(12) },
     ...await terms(DB),
   }));
@@ -4596,7 +4596,7 @@ test('mobile agenda modal offers weekend exclusion and displays skipped reservat
 
  test('financial dates use Sao Paulo midnight rather than UTC month boundary',async t=>{
  const DB=database(),mp=providerMock(t),e=env(DB);
- const checkout=await startV2Checkout(request,e,input({event:{honoreeName:'Virada de mês',type:'birthday',date:day(50)},deliveryWindow:{start:day(10),end:day(12)},...await terms(DB)}));
+ const checkout=await startV2Checkout(request,e,input({event:{honoreeName:'Virada de mês',type:'birthday', subtype: 'Aniversário adulto',date:day(50)},deliveryWindow:{start:day(10),end:day(12)},...await terms(DB)}));
  mp.approve(checkout.payment.providerOrderId);await syncMercadoPagoOrder(e,checkout.payment.providerOrderId);
  const stamp='2026-12-01T00:51:00.000Z';
  DB.sqlite.prepare('UPDATE v2_payments SET paid_at=? WHERE provider_order_id=?').run(stamp,checkout.payment.providerOrderId);
@@ -4611,7 +4611,7 @@ test('mobile agenda modal offers weekend exclusion and displays skipped reservat
 
  test('marketing report exports aggregate paid orders, deliveries and finance without personal data',async t=>{
  const DB=database(),mp=providerMock(t),e=env(DB);
- const checkout=await startV2Checkout(request,e,input({customer:{name:'SEGREDO CLIENTE',whatsapp:'5511999999999',email:'private@example.com'},event:{honoreeName:'SEGREDO EVENTO',type:'birthday',date:day(50)},deliveryWindow:{start:day(10),end:day(12)},...await terms(DB)}));
+ const checkout=await startV2Checkout(request,e,input({customer:{name:'SEGREDO CLIENTE',whatsapp:'5511999999999',email:'private@example.com'},event:{honoreeName:'SEGREDO EVENTO',type:'birthday', subtype: 'Aniversário adulto',date:day(50)},deliveryWindow:{start:day(10),end:day(12)},...await terms(DB)}));
  mp.approve(checkout.payment.providerOrderId);await syncMercadoPagoOrder(e,checkout.payment.providerOrderId);
  const id=DB.sqlite.prepare('SELECT id FROM v2_orders WHERE order_code=?').get(checkout.order.code).id;
  DB.sqlite.prepare("UPDATE v2_orders SET status='finalized',finalized_at=? WHERE id=?").run(new Date().toISOString(),id);
@@ -4632,7 +4632,7 @@ test('mobile agenda modal offers weekend exclusion and displays skipped reservat
 test('automatic legacy image retention is scoped, bounded, retryable and preserves order history', async t => {
   const DB=database();providerMock(t);const e=env(DB);
   const checkout=await startV2Checkout(request,e,input({
-    event:{honoreeName:'Retenção de teste',type:'birthday',date:day(50)},
+    event:{honoreeName:'Retenção de teste',type:'birthday', subtype: 'Aniversário adulto',date:day(50)},
     deliveryWindow:{start:day(10),end:day(12)},...await terms(DB)
   }));
   const id=DB.sqlite.prepare('SELECT id FROM v2_orders WHERE order_code=?').get(checkout.order.code).id;

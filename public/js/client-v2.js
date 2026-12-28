@@ -7,11 +7,11 @@ import {
 import {
   startManualOrder,
   startStore,
-} from './client-v2-store.js?v=20261124-v101';
+} from './client-v2-store.js?v=20261228-r03';
 
 import {
   startCustomerArea,
-} from './client-v2-area.js?v=20261124-v119&detail=159-rsvp';
+} from './client-v2-area.js?v=20261228-briefing-v3';
 
 import {mountStorePrivacy} from './store-privacy.js';
 async function bootstrap() {

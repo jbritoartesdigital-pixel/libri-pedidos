@@ -9,7 +9,7 @@ import {randomToken} from '../src/lib/http.js';
 import {decideV2Urgency} from '../src/lib/v2-urgency-admin.js';
 import {handleAdminBriefingV3Api} from '../src/routes/briefing-v3.js';
 const items=[{productCode:'retrospectiva_070',variantCode:'retrospectiva_070_default',addonCodes:[]}];
-const base={items,eventType:'birthday',paymentMethod:'pix'};
+const base={items,eventType:'birthday',eventSubtype:'Aniversário adulto',paymentMethod:'pix'};
 async function setup(){
   const DB=database();DB.sqlite.exec("UPDATE v3_retrospective_packages SET sale_enabled=1 WHERE code='RETRO_070'");
   const eventDate=day(65);

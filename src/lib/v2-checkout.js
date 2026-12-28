@@ -1,3 +1,4 @@
+import {publicSelectionIssue,REMINDER_PRODUCT,REMINDER_VERSION} from '../../public/js/libri-public-assortment.js';
 import {
   normalizeWhatsapp,
   nowIso,
@@ -453,6 +454,7 @@ function orderItemRows(
       sceneCount:
         quote.variant
           .sceneCount,
+      ...(quote.variant.config?.libriProductVersion?{libriProductVersion:quote.variant.config.libriProductVersion}:{}),
       ...(quote.product.code.startsWith('atelie_') ? {
         atelie:quote.variant.config?.atelie || {}
       } : {}),
@@ -1554,6 +1556,9 @@ export async function startV2Checkout(
         120,
       );
 
+    const sel=body.selection||{};
+    const productCode=sel.productCode || (sel.productSlug ? (await env.DB.prepare('SELECT code FROM v2_products WHERE slug=?').bind(sel.productSlug).first())?.code : '');
+    const issue=publicSelectionIssue([{productCode,addonCodes:sel.addonCodes}],eventType,eventSubtype);if(issue)throw new V2CheckoutError(issue,{status:422,code:'public_assortment'});
     const paymentMethod =
       cleanText(
         body.selection
@@ -1615,6 +1620,7 @@ export async function startV2Checkout(
         },
       );
 
+    if(quote.product.code===REMINDER_PRODUCT){quote.product.name='Lembrete Animado';quote.variant.config={...quote.variant.config,libriProductVersion:REMINDER_VERSION};}
     const isAtelie=quote.product.code.startsWith('atelie_');
     if(isAtelie){
       const specific=quote.variant.config?.atelie;
@@ -3003,6 +3009,9 @@ export async function requestV2UrgencyReview(
         120,
       );
 
+    const sel=body.selection||{};
+    const productCode=sel.productCode || (sel.productSlug ? (await env.DB.prepare('SELECT code FROM v2_products WHERE slug=?').bind(sel.productSlug).first())?.code : '');
+    const issue=publicSelectionIssue([{productCode,addonCodes:sel.addonCodes}],eventType,eventSubtype);if(issue)throw new V2CheckoutError(issue,{status:422,code:'public_assortment'});
     const paymentMethod =
       urgencyPaymentMethod(
         body.selection
@@ -3051,6 +3060,7 @@ export async function requestV2UrgencyReview(
         },
       );
 
+    if(quote.product.code===REMINDER_PRODUCT){quote.product.name='Lembrete Animado';quote.variant.config={...quote.variant.config,libriProductVersion:REMINDER_VERSION};}
     if (productionDaysForQuote(quote)) throw new V2CheckoutError(
       'Ateliê e Retrospectivas precisam de pelo menos 15 dias corridos de produção, sem encaixe urgente automático.',
       {status:409,code:'minimum_production_lead'});

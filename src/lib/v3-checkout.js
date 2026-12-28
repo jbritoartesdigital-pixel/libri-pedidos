@@ -1,3 +1,4 @@
+import {publicSelectionIssue} from '../../public/js/libri-public-assortment.js';
 import {safeLinkStoreOrder} from './v3-store-funnel.js';
 // Server-side orchestration; public route remains disabled until the full
 // storefront, modular briefing, promotions and admin workflows pass validation.
@@ -57,6 +58,7 @@ export async function startV3Checkout(request,env,body){
     if(owner?.whatsapp!==whatsapp)fail('Esta tentativa pertence a outro pedido.','order_request_conflict',409);
     customerId=Number(prior.customer_id);orderCode=prior.order_code;publicToken=prior.public_token;
   }else{
+    const issue=publicSelectionIssue(body.items,body.eventType,body.eventSubtype);if(issue)fail(issue,'public_assortment');
     let q=await quoteV3Cart(env.DB,body,{requireSale:true});
     if(urgencyRequest)q=await assertV3UrgencyAvailable(env.DB,q,body.eventDate);
     if(q.totalCents!==body.expectedTotalCents)fail('O total mudou. Confira o carrinho.','order_total_changed',409);

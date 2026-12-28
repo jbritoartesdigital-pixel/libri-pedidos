@@ -1,6 +1,6 @@
-import {formatFeatures} from './client-v3-shop-compare.js?v=1';
-import {groupShopIncludes} from './client-v3-shop-includes.js?v=1';
-import {shopFullDemo,shopVideoOnly} from './client-v3-shop-demos.js?v=12';
+import {formatFeatures} from './client-v3-shop-compare.js?v=2';
+import {groupShopIncludes} from './client-v3-shop-includes.js?v=2';
+import {shopFullDemo,shopVideoOnly} from './client-v3-shop-demos.js?v=13';
 import {shopArtwork} from './client-v3-shop-art.js?v=5';
 export const SHOP_FAMILIES=[['invitation','Convites digitais','Histórias e convites para encantar seus convidados.'],['identity','Identidade Visual','Uma coleção exclusiva de artes para a sua festa.'],['retrospective','Retrospectivas','Transforme suas lembranças em um filme especial.']];
 export const shopEscape=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -30,7 +30,7 @@ const benefits={
  book:['Um livro digital para folhear','Um livro personalizado, com páginas que os convidados folheiam para descobrir os detalhes da celebração.'],
  infinite:['Deslize para descobrir','Um convite em formato de site, com seções que se revelam ao deslizar a tela.'],
  interactive_essential:['Arte estática com botões','Uma opção mais simples e delicada, com arte estática personalizada e botões interativos, como localização, confirmação e presentes. Ideal para quem busca praticidade e economia, sem animações.'],
- interactive_gif:['Personagem não fala','Arte com movimentos que se repetem e botões clicáveis.'],
+ interactive_gif:['Complemento da celebração','Relembre a festa com uma abertura temática, cenário animado em loop e informações personalizadas. Não substitui o convite cinematográfico.'],
  interactive_animated:['Abertura de envelope','O envelope se abre e revela o convite com botões clicáveis.'],
  cinematic_video:['Um filme personalizado','Uma história animada com personagens, cenas e falas conforme a proposta, entregue em vídeo para compartilhar pelo WhatsApp.'],
  cinematic_interactive:['História animada + botões','Uma história animada com personagens, cenas e falas conforme a proposta, seguida de um convite com recursos clicáveis.']
@@ -57,7 +57,7 @@ export function shopCommercialCopy(event,item,family){
  if(code==='cinematic_video'||code==='cinematic_interactive'){
   const interactive=code==='cinematic_interactive';
   if(event==='birthday'){
-   highlight=interactive?'História com falas + botões':'Seu filho protagonista de um filme';
+   highlight=interactive?'Nossa experiência cinematográfica principal: história + interação':'Seu filho protagonista de um filme';
    description='Seu filho vira protagonista de uma aventura animada no tema da festa, com personagens que falam e cenas personalizadas. '+(interactive?'O convite termina com recursos interativos.':'Receba o vídeo para compartilhar pelo WhatsApp.');
   }else if(event==='15_years'){
    highlight=interactive?'Filme da debutante + botões':'A debutante protagonista de um filme';
@@ -296,7 +296,7 @@ export function mountShopPortfolio(root){
 export function shopBrowse(events,filter,items,portfolio=''){return shopHeading(filter?'Convites digitais':'',filter?(labels[filter]||'Outras celebrações'):'Convites digitais')+'<div class="shop-filters" aria-label="Filtrar por celebração">'+[['','Todos'],...events].map(([code,name])=>'<button type="button" data-action="shop-filter" data-value="'+e(code)+'" aria-pressed="'+(filter===code)+'">'+e(labels[code]||name)+'</button>').join('')+'</div><div class="shop-catalog-meta">'+items.length+' '+(items.length===1?'modelo':'modelos')+'</div><div class="shop-product-grid">'+items.map(item=>card(item.event,item,'invitation','shop-feature',filter||'')).join('')+'</div>'+shopCompare(items)+portfolio;}
 export function shopCatalogue(family,event,items){return shopHeading(family==='invitation'?'Convites digitais':'Coleção Libri',family==='invitation'?(labels[event]||'Escolha seu modelo'):(SHOP_FAMILIES.find(x=>x[0]===family)?.[1]||'Escolha seu pacote'))+(family==='invitation'?'<div class="shop-occasion-actions">'+btn('shop-events','','Trocar celebração','shop-event-change')+btn('shop-browse','','Ver todos os formatos','shop-event-change')+'</div>':'')+'<div class="shop-catalog-meta"><span>'+items.length+' '+(items.length===1?'produto':'produtos')+'</span></div><div class="shop-product-grid">'+items.map(item=>card(event,item,family)).join('')+'</div>'+(family==='invitation'?shopCompare(items):'<p class="shop-catalog-delivery">Prazo mínimo de 15 dias após pagamento e dados e materiais completos, conforme o serviço.</p>')+(items.length?'':'<p>Nenhum produto disponível para esta celebração no momento.</p>');}
 export function shopCinematicChoice(event,items){
- const copy={cinematic_video:['Cinematográfico em Vídeo','Um vídeo para enviar pelo WhatsApp, sem botões clicáveis.'],cinematic_interactive:['Cinematográfico Interativo (com botões)','Um site da festa com vídeo e botões de localização, presença e presentes.']};
+ const copy={cinematic_video:['Cinematográfico em Vídeo','Um vídeo para enviar pelo WhatsApp, sem botões clicáveis.'],cinematic_interactive:['Cinematográfico Interativo (com botões)','Nossa experiência principal: filme personalizado com recursos interativos contratados.']};
  return shopHeading(labels[event]||'Convites digitais','Cinematográfico','01. Escolha como deseja convidar')+'<p class="shop-cinema-intro">A mesma qualidade cinematográfica, duas formas de convidar.</p><div class="shop-cinema-formats">'+items.map(item=>{const [title,description]=copy[item.code];return '<article class="shop-cinema-format">'+cover(event,item.code,'invitation')+'<div><h2>'+e(title)+'</h2>'+cardPrice(item.price)+'<p>'+e(description)+'</p>'+btn('shop-cinematic-format',item.code,'Escolher este formato','shop-primary')+cinemaDemoLink(event,item.code)+'</div></article>';}).join('')+'</div><p class="shop-cinema-intro">Na próxima etapa, você verá todos os pacotes de cenas e seus valores.</p>';
 }
 export function shopCartCover(event,product,family){return cover(event,product,family);}

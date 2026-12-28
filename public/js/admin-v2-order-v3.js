@@ -1,7 +1,7 @@
 import {buildDeliveryMessage,copyDeliveryMessage} from './admin-v3-delivery-message.js?v=20261215-copy';
 import {customerMessageSuggestions} from './admin-v3-customer-messages.js?v=20261213-briefing-link';
 import {v3FieldHtml} from './client-v2-area-v3.js?v=151';
-import {buildV3ModuleSchema} from './briefing-schema-v3.v119.js?v=129';
+import {buildV3ModuleSchema} from './briefing-schema-v3.v119.js?v=20261228-r03';
 import {orderGalleryHtml,bindOrderGallery} from './admin-order-gallery.v124.js';
 import {openOrderDrawer} from './admin-order-drawer.v123.js';
 import {api,esc,money,modal,showToast,dateTimeBr} from './admin-v2-core.js';
@@ -200,10 +200,42 @@ export async function openV3AdminOrder(code,initial,onChanged,initialView={}){
  const c=brief.customer||{},m=brief.orderMeta||{},phone=String(c.whatsapp||'').replace(/\D/g,'');
  return '<div class="order-meta"><p><strong>Cliente:</strong> '+esc(c.name||'Não informado')+'</p><p>WhatsApp: '+esc(c.whatsapp||'Não informado')+'</p>'+'<p>Evento: '+esc(({birthday:'Aniversário',wedding:'Casamento','15_years':'15 anos',celebration:'Chá ou celebração',other:'Outra celebração'})[brief.event.type]||brief.event.type||'Não informado')+(m.eventSubtype?' · '+esc(m.eventSubtype):'')+'</p><p>Festa: '+dateBr(brief.event.date)+'</p><p>Entrega: '+dateBr(brief.deliveryWindow?.start)+(brief.deliveryWindow?.end&&brief.deliveryWindow.end!==brief.deliveryWindow.start?' a '+dateBr(brief.deliveryWindow.end):'')+'</p><p>Origem: '+esc(m.source==='manual_whatsapp'?'Pedido manual':m.source==='store'?'Loja':m.source||'Não informada')+'</p>'+(m.createdAt?'<p>Criado em: '+esc(dateTimeBr(m.createdAt))+'</p>':'')+(m.nextAction?'<p>Próximo: '+esc(m.nextAction)+'</p>':'')+(/^\d{10,15}$/.test(phone)?'<a class="btn btn-secondary" href="https://wa.me/'+phone+'" target="_blank" rel="noopener noreferrer">WhatsApp da cliente</a>':'')+'</div>';
  }
- function briefingText(full=false){
- const out=[code+' · '+brief.event.honoreeName,'Festa: '+dateBr(brief.event.date),'Entrega: '+dateBr(brief.deliveryWindow?.start)+' a '+dateBr(brief.deliveryWindow?.end),''];
+ function briefingText(full=false,forProduction=false){
+ const out=forProduction?[
+   'INÍCIO DE NOVO PROJETO | LIBRI CONVITES',
+   'Consultar e validar primeiro o Mapa de Fontes oficial ativo deste Projeto e os documentos vigentes por ele indicados, incluindo Correções Ativas, Instruções, Sistema, Master e módulo aplicável. Não fixar versões pelo texto copiado.',
+   'Respeitar a hierarquia das fontes e decisões atuais. Não importar informações de outros clientes. Criar a ficha viva somente com os dados deste pedido, sem inventar extras.',
+   'Não gerar nem editar imagens, vídeos ou áudio sem autorização explícita. OK e próximo aprovam etapas e autorizam apenas a continuidade textual.',
+   'Identificar produto contratado, recursos, informações de evento, preferências, materiais e pendências. Iniciar pela primeira etapa criativa aplicável conforme as fontes ativas.',
+   '',
+   'BRIEFING DO PEDIDO'
+ ]:[];
+ out.push(code+' · '+brief.event.honoreeName,'Festa: '+dateBr(brief.event.date),'Entrega: '+dateBr(brief.deliveryWindow?.start)+' a '+dateBr(brief.deliveryWindow?.end),'');
  for(const s of brief.services){out.push(s.productName+' · '+s.variantName);for(const a of s.addons||[])out.push('Adicional: '+a.name);for(const x of s.extras||[])out.push(x.quantity+' × '+x.name);}
- for(const m of brief.modules){out.push('',names[m.module]);for(const sec of m.schema.sections){for(const f of sec.fields){const v=m.data[f.key];if(v!=null&&String(v).trim()&&!['info','upload'].includes(f.type))out.push(f.label+': '+value(f,v));}}}
+ for(const m of brief.modules){
+   out.push('',names[m.module]);
+   const keys=new Set();
+   for(const sec of m.schema.sections)for(const f of sec.fields){
+     keys.add(f.key);
+     const v=m.data[f.key];
+     if(v!=null&&(Array.isArray(v)?v.length:String(v).trim())&&!['info','upload'].includes(f.type))out.push(f.label+': '+value(f,v));
+   }
+   // Respostas antigas continuam disponíveis quando um formulário histórico é consultado.
+   if(m.module==='convite'){
+     const legacy={visual_style:'Representação (histórico)',desired_colors:'Cores desejadas (histórico)',avoid_colors:'Cores a evitar (histórico)',must_have:'Elementos indispensáveis (histórico)',must_avoid:'Elementos a evitar (histórico)',creative_freedom:'Liberdade criativa (histórico)',creative_idea:'Ideia criativa (histórico)'};
+     for(const [key,label] of Object.entries(legacy)){
+       const v=m.data[key];
+       if(!keys.has(key)&&v!=null&&String(v).trim())out.push(label+': '+(Array.isArray(v)?v.join(', '):String(v)));
+     }
+   }
+   if((m.uploads||[]).length){
+     out.push('Imagens vinculadas a '+names[m.module]+':');
+     for(const u of m.uploads){
+       const uploadLabel=m.schema.uploadRules?.find(r=>r.fieldKey===u.fieldKey)?.label||u.fieldKey;
+       out.push('• '+uploadLabel+' · '+u.originalFilename+' (consultar o arquivo privado no painel do pedido)');
+     }
+   }
+ }
  if(full){out.push('','Cliente: '+(brief.customer?.name||''),'WhatsApp: '+(brief.customer?.whatsapp||''),'Total: '+money(brief.payment.totalCents),'Recebido: '+money(brief.payment.receivedCents),'Saldo: '+money(brief.payment.remainingCents));}
  return out.join('\n');
  }
@@ -211,12 +243,12 @@ export async function openV3AdminOrder(code,initial,onChanged,initialView={}){
  if(navigator.clipboard?.writeText){try{await navigator.clipboard.writeText(text);return;}catch{}}
  const el=document.createElement('textarea');el.value=text;el.style.position='fixed';el.style.opacity='0';host.append(el);el.select();const ok=document.execCommand('copy');el.remove();if(!ok)throw new Error('Não foi possível copiar.');
  }
- function galleryFiles(){return brief.modules.flatMap(m=>(m.uploads||[]).map(u=>({...u,fieldLabel:(names[m.module]||m.module)+' · '+(m.schema.sections.flatMap(s=>s.fields).find(f=>f.key===u.fieldKey)?.label||'Imagem enviada')})));}
+ function galleryFiles(){return brief.modules.flatMap(m=>(m.uploads||[]).map(u=>({...u,fieldLabel:(names[m.module]||m.module)+' · '+(m.schema.uploadRules?.find(r=>r.fieldKey===u.fieldKey)?.label||'Imagem enviada')})));}
  function customerLink(){return '<a class="btn btn-secondary" href="'+esc(base.replace('/briefing','/customer-area'))+'" target="_blank" rel="noopener noreferrer">Área da cliente</a>';}
  function lifecycleHtml(){const l=brief.lifecycle||{};return '<section class="card"><h3>Organização do pedido</h3>'+(l.canArchive?'<button data-v3-admin="archive" class="btn btn-secondary">Arquivar pedido</button>':l.canRestore?'<button data-v3-admin="restore" class="btn btn-secondary">Restaurar pedido</button>':'')+(l.canDelete?'<button data-v3-admin="delete" class="btn btn-danger">Excluir pedido</button>':'')+(!l.canArchive&&!l.canRestore&&!l.canDelete?'<p>Nenhuma ação de arquivamento ou exclusão disponível neste estado.</p>':'')+'</section>';}
  function contractsHtml(){const rows=brief.contracts||[];return '<section class="card"><h3>Contratos do pedido</h3>'+(!brief.locked&&!brief.lifecycle?.archived?'<button data-v3-admin="contract-generate" class="btn btn-primary">Gerar contrato</button>':'')+(rows.length?rows.map(c=>'<article class="row-card"><strong>Versão '+esc(c.version)+' · '+esc(c.status)+'</strong>'+(c.signedAt?'<p>'+esc(dateTimeBr(c.signedAt))+'</p>':'')+(!brief.locked&&!brief.lifecycle?.archived&&c.status==='waiting_libri'?'<button data-v3-admin="contract-sign" data-contract-id="'+esc(c.id)+'" class="btn btn-primary">Assinar e enviar</button>':'')+(!brief.locked&&!brief.lifecycle?.archived&&['waiting_libri','waiting_customer','draft'].includes(c.status)?'<button data-v3-admin="contract-cancel" data-contract-id="'+esc(c.id)+'" class="btn btn-secondary">Cancelar contrato</button>':'')+(c.hasPdf?'<a class="btn btn-secondary" href="'+esc(base.replace('/briefing','/contracts/')+c.id+'/pdf')+'">Baixar PDF</a>':'')+'</article>').join(''):'<p>Nenhum contrato.</p>')+'</section>';}
  function adminEditor(m){if(editingModule!==m.module)return m.adminEditable?'<button class="btn btn-secondary" data-v3-admin="brief-edit" data-family="'+esc(m.module)+'">Preencher / editar briefing</button>':'';const drafts=Object.fromEntries(brief.modules.map(x=>[x.module,x.module===m.module?editData:x.data]));const ctx=brief.schemaContext;const schema=ctx?buildV3ModuleSchema(ctx.order,ctx.services,m.module,drafts):m.schema;return '<div data-admin-brief-editor><p>Use somente respostas e autorizações fornecidas pela cliente.</p>'+schema.sections.map(s=>'<h4>'+esc(s.title)+'</h4>'+s.fields.filter(f=>!['info','upload'].includes(f.type)).map(f=>v3FieldHtml(f,editData[f.key])).join('')).join('')+'<button class="btn btn-primary" data-v3-admin="brief-save" data-family="'+esc(m.module)+'">Salvar respostas</button><button class="btn btn-secondary" data-v3-admin="brief-edit-cancel">Cancelar edição</button></div>';}
- function briefingActions(){return !brief.locked?folderButton()+' <button class="btn btn-secondary" data-v3-admin="copy-data">Copiar dados do pedido</button> <button class="btn btn-secondary" data-v3-admin="copy-full">Copiar ficha completa</button>':'';}
+ function briefingActions(){return !brief.locked?folderButton()+' <button class="btn btn-secondary" data-v3-admin="copy-data">Copiar para produção</button> <button class="btn btn-secondary" data-v3-admin="copy-full">Copiar ficha completa</button>':'';}
  function notesHtml(){return '<section class="card"><h3>Observações internas</h3><label>Somente a administração vê estas anotações<textarea maxlength="4000" data-v3-internal-note></textarea></label><button class="btn btn-secondary" data-v3-admin="save-note">Salvar observação</button>'+((brief.notes||[]).map(n=>'<p>'+esc(n.note)+' <small>'+esc(dateTimeBr(n.createdAt))+'</small></p>').join(''))+'</section>';}
  function folderButton(){return !brief.locked&&!brief.cancellation?'<a class="btn btn-primary" data-v3-download-folder href="/api/admin/v2/orders/'+encodeURIComponent(code)+'/download-folder" download>Baixar pasta ZIP</a>':'';}
  function quickStart(s){
@@ -390,7 +422,7 @@ export async function openV3AdminOrder(code,initial,onChanged,initialView={}){
   else{path+='contracts';if(action!=='contract-generate'){if(!confirm(action==='contract-sign'?'Assinar este contrato em nome da Libri?':'Cancelar este contrato?'))return;path+='/'+b.dataset.contractId+'/'+(action==='contract-sign'?'sign-libri':'cancel');}}
   busy=true;b.disabled=true;try{const res=await api(path,{method,body:JSON.stringify(payload)});if(res.result?.deleted){close();if(onChanged)await onChanged();showToast('Pedido excluído.');return;}if(action==='contract-sign'&&res.result?.customer?.whatsappUrl){const url=new URL(res.result.customer.whatsappUrl);if(url.protocol==='https:'&&url.hostname==='wa.me')window.open(url.href,'_blank','noopener');}brief=res.briefing||(await api(base)).briefing;editingModule=null;editData=null;showToast('Atualizado ✓');if(onChanged)await onChanged();}catch(err){showToast(err.message);}finally{busy=false;if(host.isConnected)render();}return;
  }
- if(action==='copy-data'||action==='copy-full'){try{await copyText(briefingText(action==='copy-full'));showToast('Dados copiados ✓');}catch(err){showToast(err.message);}return;}
+ if(action==='copy-data'||action==='copy-full'){try{await copyText(briefingText(action==='copy-full',action==='copy-data'));showToast('Dados copiados ✓');}catch(err){showToast(err.message);}return;}
  if(action==='save-note'){const input=host.querySelector('[data-v3-internal-note]'),note=input?.value.trim();if(!note){showToast('Escreva a observação.');return;}busy=true;b.disabled=true;try{const r=await api('/api/admin/v2/orders/'+encodeURIComponent(code)+'/notes',{method:'POST',body:JSON.stringify({note})});brief=(await api(base)).briefing;showToast('Observação salva ✓');render();}catch(err){showToast(err.message);}finally{busy=false;host.querySelectorAll('button').forEach(x=>x.disabled=false);}return;}
  let path=base,payload=null,method='POST';
  if(action==='quick-start'||action==='start'){

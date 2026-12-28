@@ -14,7 +14,7 @@ import {
 import { bindAdminWhatsAppBriefing } from './admin-v2-briefing.js?v=20261014-whatsapp-briefing-1';
 import { bindAdminOrderEditing } from './admin-v2-edit-order.js?v=20261222-manual-services-2';
 import { isAtelieOrderDetail, mountAtelieProduction } from './admin-v2-atelie-production.js';
-import { openV3AdminOrder } from './admin-v2-order-v3.js?v=20261222-finalized-edit';
+import { openV3AdminOrder } from './admin-v2-order-v3.js?v=20261228-briefing-v3';
 import { mountAtelieCreativeBriefing } from './admin-v2-atelie-briefing.js';
 
 function whatsappBr(value) {

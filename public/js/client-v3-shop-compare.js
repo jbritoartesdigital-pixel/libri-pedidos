@@ -3,7 +3,7 @@ export const formatFeatures=Object.freeze({
  cinematic_interactive:['História cinematográfica','Cenas à escolha','Botões interativos'],
  cinematic_video:['História cinematográfica','Cenas à escolha','Arquivo de vídeo'],
  interactive_animated:['Abertura animada','Arte principal','Botões interativos'],
- interactive_gif:['Movimento contínuo','Arte principal','Botões interativos'],
+ interactive_gif:['Complemento do evento','Abertura e loop','Recursos interativos'],
  interactive_essential:['Arte estática','Arte principal','Botões interativos'],
  infinite:['Rolagem contínua','Até 6 seções + abertura','Botões interativos'],
  book:['Páginas que viram','Capa + até 6 páginas','Botões interativos'],

@@ -100,7 +100,7 @@ function normalizeField(f,value){
     if(!Number.isSafeInteger(n)||(f.min!=null&&n<f.min)||(f.max!=null&&n>f.max))fail('Número inválido: '+f.label);
     return n;
   }
-  if(typeof value!=='string'||value.length>(f.type==='textarea'?12000:2000))fail('Resposta inválida: '+f.label);
+  if(typeof value!=='string'||value.length>Math.min(f.maxLength|| (f.type==='textarea'?12000:2000),f.type==='textarea'?12000:2000))fail('Resposta inválida: '+f.label);
   return value.trim();
 }
 export async function saveV3ModuleDraft(db,token,module,payload={}, {actor='customer'}={}){
@@ -143,6 +143,10 @@ export async function saveV3ModuleDraft(db,token,module,payload={}, {actor='cust
       const previous=ctx.drafts.convite||{};
       // Preserve historical optional answers; no longer expose or solicit these in invitations.
       for(const key of ['additional_illustrated_subjects','additional_illustrated_subjects_details'])if(Object.hasOwn(previous,key))data[key]=previous[key];
+      // Keep completed-order legacy values readable when an admin reopens an old draft.
+      // Removed choices are not accepted for new answers.
+      for(const key of ['visual_style','desired_colors','avoid_colors','must_have','must_avoid','creative_freedom','creative_idea'])
+        if(Object.hasOwn(previous,key)&&!Object.hasOwn(data,key))data[key]=previous[key];
       // Preserve server-recorded or historical permission, never accept it via draft payload.
       if(['sim','não'].includes(previous.private_photo_authorization))data.private_photo_authorization=previous.private_photo_authorization;
       if(['pix_key_type','pix_key','pix_holder'].some(k=>String(data[k]??'')!==String(previous[k]??'')))delete data.pix_confirmed;

@@ -7,7 +7,7 @@ import {previewV3CartDelivery} from '../src/lib/v3-cart-delivery.js';
 
 const invitation={productCode:'interactive_essential',variantCode:'interactive_essential_default',addonCodes:[]};
 const atelie={productCode:'atelie_essencia',variantCode:'atelie_essencia_default',addonCodes:[]};
-const body={eventType:'birthday',paymentMethod:'pix',items:[invitation,atelie]};
+const body={eventType:'birthday',eventSubtype:'Aniversário adulto',paymentMethod:'pix',items:[invitation,atelie]};
 test('combined delivery uses all production points and a minimum 15-day window without creating a hold or payment',async()=>{
   const db=database();
   await setAtelieSaleStatus(db,'essencia',true);

@@ -8,7 +8,7 @@ import {priceWithCardProcessingFee} from '../src/lib/v2-payment-pricing.js';
 import {updateAtelieDraft} from '../src/lib/v3-atelie-catalog.js';
 import {setAtelieSaleStatus} from '../src/lib/v3-atelie-release.js';
 
-const base={eventType:'birthday',paymentMethod:'pix'};
+const base={eventType:'birthday',eventSubtype:'Aniversário adulto',paymentMethod:'pix'};
 const invitation={productCode:'interactive_essential',variantCode:'interactive_essential_default',addonCodes:[]};
 async function enableAtelie(db) {
   await updateAtelieDraft(db,'essencia',{
@@ -67,6 +67,13 @@ test('API V3 é pública somente para cotação e não afeta rotas V2',async()=>
   const value=await response.json();
   assert.equal(value.quote.canCheckout,false);
   assert.equal(value.quote.totalCents,3500);
+  const blocked=await worker.fetch(new Request('https://test/api/v3/cart/quote',{
+    method:'POST',headers:{'content-type':'application/json'},
+    body:JSON.stringify({...base,eventSubtype:'Aniversário infantil',items:[invitation]})
+  }),env,ctx);
+  assert.equal(blocked.status,422);
+  assert.match((await blocked.json()).error,/coleção infantil/);
+
   const unknown=await worker.fetch(new Request('https://test/api/v3/cart/pay',{
     method:'POST',headers:{'content-type':'application/json'},body:'{}'
   }),env,ctx);

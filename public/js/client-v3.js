@@ -4,6 +4,7 @@ import {shopDemos,shopPublicDemos,shopVideoOnly} from './client-v3-shop-demos.js
 import {shopDeliveryHtml,bindShopDelivery} from './client-v3-shop-delivery.js?v=7';
 import {trackStoreStage,setJourneyName,trackStoreModel} from './store-funnel.js';
 import {mountStorePrivacy} from './store-privacy.js';
+import {recordRecoveryContact} from './store-recovery.js?v=1';
 import {pendingV3CheckoutKey,mountV3PaymentRecovery} from './client-v3-payment-recovery.js?v=79';
 import { mountV3Checkout } from './client-v3-checkout.js?v=117';
 import {commercialEntryCode, commercialEventAllowed, storeEventAllowed} from './client-v3-commercial-entry.js?v=4';
@@ -704,7 +705,7 @@ function renderShopEarlyContact(){
  root.setAttribute('aria-busy','false');shopBag();markShopHistory('contact');
  const form=root.querySelector('#shop-early-contact-form');
  form?.addEventListener('input',()=>{const get=name=>form.querySelector('[name="'+name+'"]')?.value||'';checkoutContactDraft={...checkoutContactDraft,name:get('name'),whatsapp:get('whatsapp'),instagram:get('instagram'),honoreeName:get('honoreeName'),eventDate:get('eventDate')};cartEventDate=get('eventDate');saveEarlyContact();save();});
- form?.addEventListener('submit',e=>{e.preventDefault();if(!form.reportValidity())return;if(!saveEarlyContactFromForm(form)){const p=root.querySelector('#shop-early-contact-error');p.hidden=false;p.textContent='Confira o WhatsApp, o Instagram e a data da festa.';return;}renderShopAddons({resetScroll:true});});
+ form?.addEventListener('submit',e=>{e.preventDefault();if(!form.reportValidity())return;if(!saveEarlyContactFromForm(form)){const p=root.querySelector('#shop-early-contact-error');p.hidden=false;p.textContent='Confira o WhatsApp, o Instagram e a data da festa.';return;}recordRecoveryContact(checkoutContactDraft.name,checkoutContactDraft.whatsapp);renderShopAddons({resetScroll:true});});
  window.scrollTo({top:0,behavior:'auto'});
 }
 function renderShopAddons({resetScroll=false}={}){

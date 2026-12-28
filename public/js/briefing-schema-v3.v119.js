@@ -88,11 +88,6 @@ export function buildV3ModuleSchema(order,services,module,drafts={}){
     const appearance=sections.find(s=>s.id==='appearance');
     // Keep the original product-specific fields, but only ask extra questions
     // where the selected product supports those capabilities.
-    const productSection=sections.find(s=>s.id==='product');
-    if(productSection&&['cinematic_video','cinematic_interactive'].includes(code)){
-      const i=productSection.fields.findIndex(f=>f.key==='speech_preference');
-      if(i>=0)productSection.fields[i]={...productSection.fields[i],required:false};
-    }
     const visual=sections.find(s=>s.id==='visual');
     if(appearance&&data.appearance_choice==='yes'&&data.outfit_choice==='send_photo')
       appearance.fields.push(opt('outfit_details','Conte como deseja a roupa','textarea',{maxLength:300,help:'Opcional. Também poderá enviar uma foto da roupa.'}));

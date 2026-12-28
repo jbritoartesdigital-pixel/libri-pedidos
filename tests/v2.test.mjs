@@ -4052,7 +4052,7 @@ test('restored agenda day/period and cascade suggestions run against actual sche
 
 test('normal delivery availability prevents urgency request', async () => {
   const DB = database();
-  await assert.rejects(requestV2UrgencyReview(request, env(DB), input({ event: { honoreeName: 'Teste', date: day(50) } })), error => error.code === 'regular_delivery_available');
+  await assert.rejects(requestV2UrgencyReview(request, env(DB), input({ event: { honoreeName: 'Teste', type: 'birthday', subtype: 'Aniversário adulto', date: day(50) } })), error => error.code === 'regular_delivery_available');
   assert.equal(DB.sqlite.prepare('SELECT COUNT(*) AS n FROM v2_orders').get().n, 0);
 });
 

@@ -37,8 +37,9 @@ export function mountV3Checkout(root,{items,eventType,eventSubtype='',eventDate=
       (display.cardFeeCents?'<div class="v3-line"><span>Taxa de cartão</span><b>'+money(display.cardFeeCents)+'</b></div>':'')+
       '</div><div class="v3-total"><strong>Total integral</strong><b>'+money(display.totalCents)+'</b></div>';
   }
+  const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   function field(name,label,type='text',required=true,max=180){
-    return (editorial?'<div class="shop-checkout-field">':'')+'<label for="v3c-'+name+'">'+label+'</label><input class="v3-at-input" id="v3c-'+name+'" name="'+name+'" type="'+type+'" value="'+esc(form[name])+'" maxlength="'+max+'" '+(name==='whatsapp'?'autocomplete="tel" inputmode="tel" ':name==='email'?'autocomplete="email" ':name==='name'?'autocomplete="name" ':'')+(name==='whatsapp'&&blackClaim?'readonly ':'')+(required?'required':'')+'>'+(editorial?'</div>':'');
+    return (editorial?'<div class="shop-checkout-field">':'')+'<label for="v3c-'+name+'">'+label+'</label><input class="v3-at-input" id="v3c-'+name+'" name="'+name+'" type="'+type+'" value="'+esc(form[name])+'" maxlength="'+max+'" '+(name==='whatsapp'?'autocomplete="tel" inputmode="tel" ':name==='email'?'autocomplete="email" ':name==='name'?'autocomplete="name" ':'')+(name==='eventDate'?'min="'+today()+'" ':'')+(name==='whatsapp'&&blackClaim?'readonly ':'')+(required?'required':'')+'>'+(editorial?'</div>':'');
   }
   function unavailableContact(){
     if(!agendaChecked||busy||options.length||!form.eventDate||urgentQuote)return '';
@@ -80,6 +81,7 @@ export function mountV3Checkout(root,{items,eventType,eventSubtype='',eventDate=
       if(agenda||hadUrgency){
         const previousWindow=form.deliveryWindow;agendaChecked=false;nextAvailability=null;options=[];form.deliveryWindow=null;urgentQuote=null;urgentAccepted=false;
         if(!form.eventDate)throw Error('Informe a data do evento.');
+        if(form.eventDate<today())throw Error('A data do evento já passou. Escolha uma data atual ou futura.');
         const result=await request('/api/v3/cart/delivery-options',{...selection,eventDate:form.eventDate,includeNextAvailability:true});
         agendaChecked=true;nextAvailability=result.delivery.nextAvailability||null;quote=result.quote;options=(result.delivery.options||[]).slice().sort((a,b)=>Number(!!b.recommended)-Number(!!a.recommended)).slice(0,3);urgentQuote=result.urgencyQuote||null;
         if(previousWindow&&options.some(o=>o.start===previousWindow.start&&o.end===previousWindow.end))form.deliveryWindow=previousWindow;
@@ -94,6 +96,9 @@ export function mountV3Checkout(root,{items,eventType,eventSubtype='',eventDate=
       const el=root.querySelector('#v3-unified-checkout');
       if(!el.reportValidity())return;
       readForm();
+      const phone=form.whatsapp.replace(/\D/g,'');
+      if(!/^(?:[1-9]\d{9,10}|55[1-9]\d{9,10})$/.test(phone)){error='Informe um WhatsApp válido com DDD.';render();root.querySelector('#v3c-whatsapp')?.focus();return;}
+      if(!form.eventDate||form.eventDate<today()){error='Escolha uma data de evento atual ou futura.';render();root.querySelector('#v3c-eventDate')?.focus();return;}
       if(!quote||!terms||(!form.deliveryWindow&&!(urgentQuote&&urgentAccepted))||!accepted.has('general')||terms.services.some(x=>!accepted.has(x.family))){error='Confira a agenda e aceite todas as condições.';render();return;}
       if(simulationMode){
         if(urgentQuote&&urgentAccepted){error='Para simular um pagamento confirmado, escolha uma data com entrega normal disponível. O encaixe ainda dependeria de aprovação.';render();return;}
@@ -169,7 +174,7 @@ export function mountV3Checkout(root,{items,eventType,eventSubtype='',eventDate=
   function handleChange(e){
     if(busy||attempt)return;
     if(e.target.name==='whatsapp'&&!blackClaim){blackChecked=false;blackConflict=false;}
-    if(e.target.name==='eventDate'){readForm();onDate(form.eventDate);agendaChecked=false;nextAvailability=null;options=[];form.deliveryWindow=null;urgentQuote=null;urgentAccepted=false;if(form.eventDate&&e.target.validity.valid)refresh({agenda:true});else render();return;}
+    if(e.target.name==='eventDate'){readForm();onDate(form.eventDate);agendaChecked=false;nextAvailability=null;options=[];form.deliveryWindow=null;urgentQuote=null;urgentAccepted=false;if(form.eventDate&&form.eventDate<today()){error='A data do evento já passou. Escolha uma data atual ou futura.';render();}else if(form.eventDate&&e.target.validity.valid)refresh({agenda:true});else render();return;}
     if(e.target.name==='urgencyAccepted'){readForm();render();return;}
     if(e.target.name==='deliveryWindow'){readForm();trackStoreStage('agenda');}
     if(e.target.hasAttribute('data-v3-term')){readForm();trackStoreStage('revisao');}

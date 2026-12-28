@@ -1,4 +1,4 @@
-import {recoveryContactAllowed} from './store-privacy.js';
+import {recoveryContactAllowed} from './store-privacy.js?v=2';
 const KEY='libriRecoveryContactIdV1',REMOVE='libriRecoveryContactRemovalV1';
 const valid=id=>typeof id==='string'&&/^[a-f0-9]{32}$/.test(id);
 const read=(k,fallback)=>{try{return JSON.parse(localStorage.getItem(k)||'null')??fallback;}catch{return fallback;}};

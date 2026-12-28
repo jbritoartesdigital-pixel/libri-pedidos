@@ -152,7 +152,9 @@ export function buildV3ModuleSchema(order,services,module,drafts={}){
       ...(data.content_choices?.includes('photos')?[personal({...refs,fieldKey:'gallery_photos',label:'Fotos para galeria ou livro',help:'Envie as fotos que deseja incluir.',min:0,max:20})]:[]),
       ...((service.snapshot.v3Extras||[]).some(x=>x.code==='invite_gift_list')?[{...refs,fieldKey:'gift_list_photos',label:'Fotos dos presentes',help:'Opcional: referências dos itens.',min:0,max:30}]:[]),
       ...(person&&data.appearance_choice==='yes'&&honoreeCount>1?Array.from({length:honoreeCount-1},(_,i)=>personal({...person,fieldKey:'extra_honoree_face_'+(i+1),label:'Rosto · '+(shared['extra_honoree_name_'+(i+1)]||'aniversariante adicional '+(i+1)),help:'Uma foto nítida do rosto.',min:1,max:3})):[]),
-      {...refs,fieldKey:'reference_files',label:'Inspirações e decoração',help:'Opcional. Até três imagens da decoração ou de outras referências.',min:0,max:3}
+      {...refs,fieldKey:'reference_files',label:'Inspirações e decoração',help:'Opcional. Até três imagens da decoração ou de outras referências.',min:0,max:3},
+      // Read-only historical category: old images remain retrievable but cannot be reuploaded.
+      {...refs,fieldKey:'decoration_photos',label:'Foto da decoração (histórico)',min:0,max:0,hidden:true}
     ];
     return {...inviteSchema,sections:sections.filter(s=>s.fields.length),uploadRules:uploadRules.map(r=>({...r,authorized:r.authorized!==false}))};
   }

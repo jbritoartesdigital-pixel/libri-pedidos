@@ -102,6 +102,35 @@ let catalog = null, quote = null, offer = null, cartQuote = null, cartError = ''
 let pendingShopEvent=null;
 let homeDeliverySelection={eventType:'',modelKey:''};
 let cartEventDate='',cartRevision=0,cartOpenDetails=new Set(),checkoutContactDraft={};
+const earlyContactKey='libriV3EarlyContact:'+(simulationMode?'test':'live');
+function loadEarlyContact(){
+ try{
+  const saved=JSON.parse(sessionStorage.getItem(earlyContactKey)||'null');
+  if(saved?.eventType===state.eventType&&saved?.eventSubtype===normalizedEventSubtype(state.eventType,state.eventSubtype)&&Date.now()-saved.time<1800000){
+   checkoutContactDraft={...saved.fields};
+   if(/^\d{4}-\d{2}-\d{2}$/.test(saved.fields?.eventDate||''))cartEventDate=saved.fields.eventDate;
+  }
+ }catch{}
+}
+function saveEarlyContact(){
+ try{sessionStorage.setItem(earlyContactKey,JSON.stringify({time:Date.now(),eventType:state.eventType,eventSubtype:normalizedEventSubtype(state.eventType,state.eventSubtype),fields:{...checkoutContactDraft,eventDate:cartEventDate}}));}catch{}
+}
+function resetEarlyContact(){checkoutContactDraft={};try{sessionStorage.removeItem(earlyContactKey);}catch{}}
+function shopEarlyContactHtml(){
+ const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ const v=k=>clean(checkoutContactDraft[k]||'');
+ return '<section class="shop-early-contact"><h2>Dados da sua comemoração</h2><p>Precisamos dessas informações uma única vez. A previsão de entrega será escolhida depois dos adicionais.</p><form id="shop-early-contact-form"><div class="shop-early-contact-fields"><label>Seu nome<input name="name" autocomplete="name" maxlength="160" required value="'+v('name')+'"></label><label>WhatsApp<input name="whatsapp" type="tel" autocomplete="tel" inputmode="tel" maxlength="30" required value="'+v('whatsapp')+'"></label><label>Instagram (opcional)<input name="instagram" maxlength="30" value="'+v('instagram')+'"></label><label>Nome da criança ou homenageado<input name="honoreeName" maxlength="160" required value="'+v('honoreeName')+'"></label><label>Data da festa<input name="eventDate" type="date" min="'+today+'" required value="'+clean(cartEventDate)+'"></label></div><p id="shop-early-contact-error" role="alert" hidden></p><div class="shop-early-contact-actions"><button type="button" class="v3-btn v3-btn-secondary" data-action="shop-early-back">Voltar à sacola</button><button type="submit" class="shop-primary">Continuar para os adicionais</button></div></form></section>';
+}
+function saveEarlyContactFromForm(form){
+ if(!form)return false;
+ const values=Object.fromEntries(new FormData(form).entries());
+ checkoutContactDraft={...checkoutContactDraft,...values};
+ cartEventDate=values.eventDate||'';
+ saveEarlyContact();save();
+ const phone=String(values.whatsapp||'').replace(/\D/g,'');
+ const valid=values.name?.trim()&&phone.match(/^(?:[1-9]\d{9,10}|55[1-9]\d{9,10})$/)&&values.honoreeName?.trim()&&/^\d{4}-\d{2}-\d{2}$/.test(values.eventDate||'');
+ return Boolean(valid);
+}
 let state;
 try {
   state = simulationMode?null:JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
@@ -115,6 +144,7 @@ state = {
   ...state
 };
 if(typeof state.cartEventDate==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(state.cartEventDate))cartEventDate=state.cartEventDate;
+loadEarlyContact();
 if (!Array.isArray(state.addonCodes)) state.addonCodes = [];
 if (!Array.isArray(state.dismissed)) state.dismissed = [];
 shopBrowseFilter=SHOP_EVENTS.some(x=>x[0]===state.shopBrowseFilter)?state.shopBrowseFilter:'';

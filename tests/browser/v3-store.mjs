@@ -42,7 +42,7 @@ const fixtureDb=database();await setAtelieSaleStatus(fixtureDb,'essencia',true);
 fixtureDb.sqlite.exec("UPDATE v3_retrospective_packages SET sale_enabled=1 WHERE code='RETRO_070'");
 const fixtureEnv={DB:fixtureDb,LIBRI_V3_CHECKOUT_ENABLED:'true',LIBRI_V3_ADMIN_PAYMENT_ENABLED:'true',MERCADO_PAGO_ACCESS_TOKEN:'TEST-token'};
 const items=[{productCode:'interactive_essential',variantCode:'interactive_essential_default',addonCodes:[]},{productCode:'atelie_essencia',variantCode:'atelie_essencia_default',addonCodes:[]},{productCode:'retrospectiva_070',variantCode:'retrospectiva_070_default',addonCodes:[]}];
-const selection={items,eventType:'birthday',eventDate:day(65),paymentMethod:'pix'};
+const selection={items,eventType:'birthday',eventSubtype:'Aniversário adulto',eventDate:day(65),paymentMethod:'pix'};
 const terms=await getV3CheckoutTerms(fixtureDb,selection),preview=await previewV3CartDelivery(fixtureDb,selection);
 const originalFetch=globalThis.fetch;let paidFixture,unpaidFixture,mockFetch;
 try{
@@ -57,7 +57,7 @@ const legacyDb=database(),legacyEnv={DB:legacyDb,MERCADO_PAGO_ACCESS_TOKEN:'TEST
 try{
  const mp=providerMock({mock:{method:(obj,key,fn)=>{obj[key]=fn;}}});
  const termsVersion=legacyDb.sqlite.prepare('SELECT version FROM v2_terms_versions WHERE active=1').get().version;
- legacyFixture=await startV2Checkout(new Request('https://test/api/v2/checkout/start'),legacyEnv,{clientRequestId:randomToken(),customer:{name:'Cliente legado',whatsapp:'5561777777777',email:'legacy@example.com'},event:{honoreeName:'Festa teste legada',type:'birthday',date:day(65)},selection:{productCode:'interactive_essential',paymentMethod:'pix'},deliveryWindow:{start:day(10),end:day(12)},termsAccepted:true,termsVersion,paymentMethod:'pix'});
+ legacyFixture=await startV2Checkout(new Request('https://test/api/v2/checkout/start'),legacyEnv,{clientRequestId:randomToken(),customer:{name:'Cliente legado',whatsapp:'5561777777777',email:'legacy@example.com'},event:{honoreeName:'Festa teste legada',type:'birthday',subtype:'Aniversário adulto',date:day(65)},selection:{productCode:'interactive_essential',paymentMethod:'pix'},deliveryWindow:{start:day(10),end:day(12)},termsAccepted:true,termsVersion,paymentMethod:'pix'});
  mp.approve(legacyFixture.payment.providerOrderId);await syncMercadoPagoOrder(legacyEnv,legacyFixture.payment.providerOrderId);
  // Avoid a code collision with the V3 fixture database.
  legacyDb.sqlite.prepare("UPDATE v2_orders SET order_code='LIBRI-987654' WHERE order_code=?").run(legacyFixture.order.code);
@@ -242,19 +242,19 @@ async function smoke(galleryOnly=false){
     assert.equal(await page.locator('.shop-nav-back').count(),1);
     await click(page,'shop-event','birthday');
     await page.locator('[data-shop-view="catalog"]').waitFor();
-    assert.equal(await page.locator('.shop-product').count(),4);
-    assert.equal(await page.locator('.shop-product .shop-card-differential').count(),4);
+    assert.equal(await page.locator('.shop-product').count(),2);
+    assert.equal(await page.locator('.shop-product .shop-card-differential').count(),2);
     assert.match(await page.locator('.shop-product [data-value="cinematic"]').innerText(),/Cinematográfico/);
     assert.equal(await page.locator('.shop-product [data-value="cinematic_video"], .shop-product [data-value="cinematic_interactive"]').count(),0);
-    for(const [code,filename] of Object.entries({cinematic:'cinematografico',interactive_essential:'essencial',interactive_gif:'em-movimento',interactive_animated:'envelope-animado'})){
+    for(const [code,filename] of Object.entries({cinematic:'cinematografico',interactive_gif:'em-movimento'})){
       const cover=page.locator('.shop-product [data-value="'+code+'"] [data-approved-cover]');
       assert.equal(await cover.getAttribute('data-approved-cover'),'/images/libri-capas-20261211/'+filename+'.webp');
       await cover.locator('img').waitFor();
       assert.equal(await cover.locator('img').evaluate(img=>img.complete&&img.naturalWidth===1024&&img.naturalHeight===1024),true);
     }
-    assert.match(await page.locator('.shop-product [data-value="interactive_gif"]').innerText(),/Personagem não fala/);
-    assert.match(await page.locator('.shop-product [data-value="interactive_animated"]').innerText(),/Abertura de envelope/);
-    assert.match(await page.locator('.shop-product [data-value="interactive_essential"]').innerText(),/Arte estática com botões/);
+    assert.match(await page.locator('.shop-product [data-value="interactive_gif"]').innerText(),/Lembrete Animado/i);
+    assert.equal(await page.locator('.shop-product [data-value="interactive_animated"]').count(),0);
+    assert.equal(await page.locator('.shop-product [data-value="interactive_essential"]').count(),0);
     assert.equal(await page.locator('.shop-product [data-value="premium"]').count(),0);
     assert.deepEqual((await page.locator('.shop-product [data-action="shop-detail"]').evaluateAll(els=>els.map(el=>el.dataset.value))).slice(0,1),['cinematic']);
     await click(page,'shop-detail','cinematic');
@@ -297,7 +297,7 @@ async function smoke(galleryOnly=false){
     assert.equal(await page.locator('#shop-bag-count').innerText(),'1');
     await page.locator('[data-action="remove-cart"]').click();
     await page.locator('[data-shop-view="home"]').waitFor();
-    await click(page,'shop-family','invitation');await click(page,'shop-event','birthday');await page.locator('[data-shop-view="catalog"]').waitFor();
+    await click(page,'shop-family','invitation');await click(page,'shop-event','other');await page.locator('[data-shop-view="subtype"]').waitFor();await click(page,'shop-subtype','birthday_adult');await page.locator('[data-shop-view="catalog"]').waitFor();
     await click(page,'shop-detail','interactive_essential');
     await page.locator('[data-shop-purchase]:enabled').waitFor();
     await click(page,'shop-add');
@@ -308,19 +308,19 @@ async function smoke(galleryOnly=false){
     assert.equal(await page.locator('[data-cart-addon-index]').count(),0);
     assert.equal(await page.locator('#shop-bag-count').innerText(),'1');
     // Restore a legacy saved birthday cart with stale wedding browsing and entry model.
-    const savedCart=await page.evaluate(()=>{const d=JSON.parse(localStorage.getItem('libriV3Draft'));delete d.cartCelebration;d.eventSubtype='';d.shopBrowseFilter='wedding';d.entryProductCode='premium';localStorage.setItem('libriV3Draft',JSON.stringify(d));return d.cartItems;});
+    const savedCart=await page.evaluate(()=>{const d=JSON.parse(localStorage.getItem('libriV3Draft'));delete d.cartCelebration;d.eventSubtype='Aniversário adulto';d.shopBrowseFilter='wedding';d.entryProductCode='premium';localStorage.setItem('libriV3Draft',JSON.stringify(d));return d.cartItems;});
     await page.goto(origin+'/loja',{waitUntil:'domcontentloaded'});await page.locator('[data-shop-view="home"]').waitFor();
     assert.equal(await page.locator('.shop-resume-bag, [data-action="shop-resume"]').count(),0);
     assert.equal(await page.locator('#shop-bag-count').innerText(),'1');
     assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('libriV3Draft')).cartItems),savedCart);
-    await click(page,'shop-family','invitation');await click(page,'shop-event','birthday');await page.locator('[data-shop-view="catalog"]').waitFor();
+    await click(page,'shop-family','invitation');await click(page,'shop-event','other');await page.locator('[data-shop-view="subtype"]').waitFor();await click(page,'shop-subtype','birthday_adult');await page.locator('[data-shop-view="catalog"]').waitFor();
     assert.equal(await page.locator('#shop-change-title').count(),0);
     assert.equal(await page.locator('.shop-product [data-value="premium"]').count(),0);
     await click(page,'shop-detail','interactive_essential');await page.locator('[data-shop-view="detail"]').waitFor();
-    assert.match(await page.locator('.shop-detail-title').innerText(),/Aniversário infantil/i);
+    assert.match(await page.locator('.shop-detail-title').innerText(),/Aniversário adulto/i);
     assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('libriV3Draft')).cartItems),savedCart);
     await page.reload();await page.locator('[data-shop-view="detail"]').waitFor();
-    assert.match(await page.locator('.shop-detail-title').innerText(),/Aniversário infantil/i);
+    assert.match(await page.locator('.shop-detail-title').innerText(),/Aniversário adulto/i);
     await click(page,'shop-bag');await page.locator('[data-shop-view="cart"]').waitFor();assert.equal(await page.locator('#shop-bag-count').innerText(),'1');
     await click(page,'cart-unified-checkout');
     await page.locator('[data-shop-view="addons"]').waitFor();assert.equal(await page.locator('.shop-addon-product').count(),5);assert.equal(await page.locator('[data-cart-addon-index]:checked').count(),0);await page.locator('.shop-addon-art').first().scrollIntoViewIfNeeded();await page.waitForFunction(()=>[...document.querySelectorAll('.shop-addon-art')].every(img=>img.complete&&img.naturalWidth>0));await page.screenshot({path:'artifacts/v3-browser/smoke-addons-390.png',fullPage:true});

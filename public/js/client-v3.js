@@ -3,7 +3,7 @@ import {loadMuseClips,museGalleryClips} from './client-v3-shop-muse.js?v=6';
 import {shopDemos,shopPublicDemos,shopVideoOnly} from './client-v3-shop-demos.js?v=13';
 import {shopDeliveryHtml,bindShopDelivery} from './client-v3-shop-delivery.js?v=7';
 import {trackStoreStage,setJourneyName,trackStoreModel} from './store-funnel.js';
-import {mountStorePrivacy} from './store-privacy.js';
+import {mountStorePrivacy} from './store-privacy.js?v=2';
 import {recordRecoveryContact} from './store-recovery.js?v=1';
 import {pendingV3CheckoutKey,mountV3PaymentRecovery} from './client-v3-payment-recovery.js?v=79';
 import { mountV3Checkout } from './client-v3-checkout.js?v=117';

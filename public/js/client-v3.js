@@ -707,6 +707,15 @@ function cartSelectedExtras(item,i){
 }
 function hasShopAddons(){return state.cartItems.some(item=>invitationAddonGroups(item).length||(cartExtrasCatalog[item.productCode]||[]).length);}
 function onShopAddons(){return !!root.querySelector('[data-shop-view="addons"]');}
+function renderShopEarlyContact(){
+ setShopMode(true);hideBasket();++shopRenderRevision;
+ root.innerHTML='<section class="shop-shell shop-early-contact-page" data-shop-view="contact">'+shopEarlyContactHtml()+'</section>';
+ root.setAttribute('aria-busy','false');shopBag();markShopHistory('contact');
+ const form=root.querySelector('#shop-early-contact-form');
+ form?.addEventListener('input',()=>{const el=form.elements;checkoutContactDraft={...checkoutContactDraft,name:el.name?.value||'',whatsapp:el.whatsapp?.value||'',instagram:el.instagram?.value||'',honoreeName:el.honoreeName?.value||''};cartEventDate=el.eventDate?.value||'';saveEarlyContact();save();});
+ form?.addEventListener('submit',e=>{e.preventDefault();if(!form.reportValidity())return;if(!saveEarlyContactFromForm(form)){const p=root.querySelector('#shop-early-contact-error');p.hidden=false;p.textContent='Confira o WhatsApp e a data da festa.';return;}renderShopAddons({resetScroll:true});});
+ window.scrollTo({top:0,behavior:'auto'});
+}
 function renderShopAddons({resetScroll=false}={}){
  if(!state.cartItems.length||!cartQuote){return renderCart();}
  trackStoreStage('adicionais');setShopMode(true);hideBasket();++shopRenderRevision;
@@ -967,7 +976,7 @@ function shopSnapshot(view){
 function readShopMarker(marker){
  if(marker?.session!==shopHistorySession||!Number.isSafeInteger(marker.id)||!marker.snapshot)return null;
  const s=marker.snapshot;
- if(!['home','events','subtype','browse','catalog','detail','cart','addons','checkout'].includes(s.view)||!s.selection||!['','invitation','identity','retrospective'].includes(s.family))return null;
+ if(!['home','events','subtype','browse','catalog','detail','cart','contact','addons','checkout'].includes(s.view)||!s.selection||!['','invitation','identity','retrospective'].includes(s.family))return null;
  const selection={};for(const k of shopSelectionKeys)if(Object.hasOwn(s.selection,k))selection[k]=s.selection[k];
  return {...s,selection,prior:Number.isSafeInteger(s.prior)?s.prior:null};
 }
@@ -979,7 +988,7 @@ function shopHistoryUrl(view){
   url.searchParams.set('modelo',shopCode);const occasion=activeShopEvent();if(shopEventDef(occasion))url.searchParams.set('ocasiao',occasion);
   const scenes=Number(currentVariant()?.sceneCount);if(Number.isInteger(scenes)&&scenes>0)url.searchParams.set('cenas',String(scenes));
  }
- if(['cart','addons','checkout'].includes(view))url.searchParams.set('sacola','1');else url.searchParams.delete('sacola');
+ if(['cart','contact','addons','checkout'].includes(view))url.searchParams.set('sacola','1');else url.searchParams.delete('sacola');
  return url;
 }
 function markShopHistory(view){
@@ -1006,8 +1015,8 @@ async function restoreShopHistory(id){
   const conflicting=hasCart&&!sameCelebration(oldEvent,oldSubtype,state.eventType,state.eventSubtype);
   if(hasCart){state.eventType=oldEvent;state.eventSubtype=normalizedEventSubtype(oldEvent,oldSubtype);restoreCartCelebration();}
   shopFamily=target.family;shopCode=target.code;shopEntry=target.entry;shopBrowseFilter=target.filter;shopReturnView=target.returnView;shopError='';quote=null;liveQuoteKey='';
-  if(['cart','addons','checkout'].includes(target.view)){
-   shopView='';await openCart();if(target.view==='addons'&&cartQuote&&state.cartItems.length)renderShopAddons({resetScroll:true});
+  if(['cart','contact','addons','checkout'].includes(target.view)){
+   shopView='';await openCart();if(target.view==='contact'&&cartQuote&&state.cartItems.length)renderShopEarlyContact();if(target.view==='addons'&&cartQuote&&state.cartItems.length)renderShopAddons({resetScroll:true});
    if(target.view==='checkout'){
     const saved={...shopSnapshot(state.cartItems.length?'cart':'home'),prior:target.prior};
     shopHistoryEntries.set(id,saved);const url=new URL(location.href);url.pathname='/loja';url.searchParams.set('lojaEtapa',saved.view);if(saved.view!=='cart')url.searchParams.delete('sacola');
@@ -1165,7 +1174,8 @@ async function handleShopAction(action,value){
  if(action==='shop-cinematic-format'){if((shopCode==='cinematic'||SCENE_PRODUCTS.has(shopCode))&&shopCinematicOptions().some(x=>x.code===value)&&shopCode!==value){const count=SCENE_PRODUCTS.has(shopCode)?Number(currentVariant()?.sceneCount||0):0;await openShopDetail(value,count);}return true;}
  if(action==='shop-detail'){shopReturnView='catalog';await openShopDetail(value);return true;}
  if(action==='shop-addon'){if(!currentVariant()||!availableGroups().some(g=>g[0]===value))return true;const options=catalog.addons.filter(a=>a.group===value);if(options.length===1)await advanceGuided(value,hasGroup(value)?null:options[0].code);else openAddonGroup(value,true);return true;}
- if(action==='shop-addons-back'){if(!cartAddonBusy){cartError='';if(shopHistoryEntries.get(shopHistoryCurrent)?.prior!=null)shopBack();else renderCart();}return true;}
+ if(action==='shop-early-back'){if(!cartAddonBusy)renderCart();return true;}
+  if(action==='shop-addons-back'){if(!cartAddonBusy){cartError='';if(checkoutContactDraft.eventDate&&state.cartItems.length){renderShopEarlyContact();}else if(shopHistoryEntries.get(shopHistoryCurrent)?.prior!=null)shopBack();else renderCart();}return true;}
  if(action==='shop-extra-qty'){const inAddons=onShopAddons();const [idx,code,delta]=String(value).split('|'),index=Number(idx),item=state.cartItems[index],extra=(cartExtrasCatalog[item?.productCode]||[]).find(x=>x.code===code);if(!extra||cartAddonBusy&&!inAddons)return true;const selection=new Map((item.extras||[]).map(x=>[x.code,x.quantity]));const quantity=Math.max(0,Math.min(extra.maxQuantity,(selection.get(code)||0)+Number(delta)));if(quantity)selection.set(code,quantity);else selection.delete(code);const original=state.cartItems,proposed=original.map((x,i)=>i===index?{...x,extras:[...selection].map(([code,quantity])=>({code,quantity}))}:x);if(inAddons){queueAddonQuote(proposed);return true;}cartAddonBusy=true;try{const result=await request('/api/v3/cart/quote',{eventType:state.eventType,eventSubtype:state.eventSubtype,paymentMethod:'pix',items:proposed});if(state.cartItems===original&&state.step==='cart'&&inAddons===onShopAddons()){const scroll=window.scrollY;rememberCartDetails();state.cartItems=proposed;cartQuote=result.quote;cartError='';save();if(inAddons)renderShopAddons();else renderCart();window.scrollTo({top:scroll,behavior:'instant'});}}catch(e){if(inAddons&&onShopAddons()){cartError=e.message;renderShopAddons();}else if(!inAddons)message(e.message);}finally{cartAddonBusy=false;}return true;}
  if(action==='shop-remove-cart-addon'){const [index,code]=String(value).split('|'),item=state.cartItems[Number(index)];if(item?.addonCodes?.includes(code))await changeCartAddon(Number(index),groupCode(code),'');return true;}
  if(action==='shop-add'){
@@ -1555,7 +1565,7 @@ async function handleStoreClick(event) {
     if(action==='cart-unified-checkout'||action==='shop-addons-continue'||action==='cart-single-checkout'||action==='shop-suggestions-apply'||action==='shop-suggestions-skip'){
       if(!cartQuote||!state.cartItems.length||cartAddonBusy||(cartError&&action!=='shop-addons-continue'))return;
       if(action==='shop-addons-continue')cartError='';
-      if(!legacyCommercial&&action==='cart-unified-checkout'&&hasShopAddons()){renderShopAddons({resetScroll:true});return;}
+      if(!legacyCommercial&&action==='cart-unified-checkout'&&hasShopAddons()){renderShopEarlyContact();return;}
       if(!legacyCommercial&&['cart-unified-checkout','shop-addons-continue'].includes(action)&&await showCartSuggestions())return;
       cartEventDate=root.querySelector('#v3CartEventDate')?.value||cartEventDate;
       state.step='cart';save();

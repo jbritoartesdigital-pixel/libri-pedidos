@@ -362,8 +362,62 @@ async function smoke(galleryOnly=false){
  assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS n FROM v2_orders').get().n,0);
  console.log('Chromium smoke: gallery, mobile/desktop, catalogue, upsell, checkout, paid/unpaid briefing; synthetic orders only.');
 }
+// Release gate: behavior and business rules, not editorial wording or CSS snapshots.
+// The detailed visual smoke remains available as LIBRI_BROWSER_MODE=smoke-detail.
+async function releaseSmoke(){
+ for(const width of [390,1280]){
+  const context=await browser.newContext({viewport:{width,height:844},reducedMotion:'reduce'});
+  context.setDefaultTimeout(12000);context.setDefaultNavigationTimeout(15000);
+  await context.addInitScript(()=>localStorage.setItem('libriPrivacyV1','deny'));
+  await context.route('**/*',r=>r.request().url().startsWith(origin+'/')?r.continue():r.abort());
+  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
+  try{
+   await page.goto(origin+'/loja',{waitUntil:'domcontentloaded'});
+   await page.locator('[data-shop-view="home"]').waitFor();
+   await click(page,'shop-family','invitation');
+   await page.locator('[data-shop-view="events"]').waitFor();
+   await click(page,'shop-event','birthday');
+   await page.locator('[data-shop-view="catalog"]').waitFor();
+   for(const code of ['cinematic','interactive_gif'])await page.locator('.shop-product [data-value="'+code+'"]').waitFor();
+   for(const code of ['interactive_essential','interactive_animated','premium','book'])assert.equal(await page.locator('.shop-product [data-value="'+code+'"]').count(),0);
+   await page.reload();await page.locator('[data-shop-view="catalog"]').waitFor();
+   await click(page,'shop-detail','cinematic');
+   await page.locator('.shop-cinema-formats').waitFor();
+   await click(page,'shop-cinematic-format','cinematic_video');
+   await page.locator('.shop-inline-scenes').waitFor();
+   assert.equal(await page.locator('[data-action="shop-add"]').isDisabled(),true);
+   await click(page,'shop-cinematic-format','cinematic_interactive');
+   await page.locator('.shop-format-switch [data-value="cinematic_interactive"][aria-pressed="true"]').waitFor();
+   const scene=page.locator('input[name="shop-inline-scene"]').first();
+   const variant=await scene.getAttribute('value');assert.ok(variant);
+   await scene.check();await page.locator('[data-action="shop-add"]:enabled').waitFor();
+   await click(page,'shop-add');await page.locator('[data-shop-view="cart"]').waitFor();
+   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('libriV3Draft')).cartItems[0].variantCode),variant);
+   await page.reload();await page.locator('[data-shop-view="cart"]').waitFor();
+   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('libriV3Draft')).cartItems[0].variantCode),variant);
+   await click(page,'cart-unified-checkout');
+   await page.locator('#v3-unified-checkout, [data-action="shop-addons-continue"], [data-action="shop-suggestions-skip"]').first().waitFor();
+   if(await page.locator('[data-action="shop-addons-continue"]').isVisible()){await click(page,'shop-addons-continue');await page.locator('#v3-unified-checkout, [data-action="shop-suggestions-skip"]').first().waitFor();}
+   if(await page.locator('[data-action="shop-suggestions-skip"]').isVisible())await click(page,'shop-suggestions-skip');
+   await page.locator('#v3-unified-checkout').waitFor();
+   await page.locator('#v3c-eventDate').fill(day(65));
+   await page.locator('[name="deliveryWindow"]').first().waitFor();
+   assert.equal(await page.locator('#v3-unified-checkout button[type="submit"]').isDisabled(),true);
+   await page.screenshot({path:'artifacts/v3-browser/release-checkout-'+width+'.png'});
+   await page.goto(origin+unpaidFixture.customerAreaPath,{waitUntil:'domcontentloaded'});
+   await page.locator('[data-v3-action="payment"]').waitFor();
+   assert.equal(await page.locator('[data-v3-tab="shared"]').count(),0);
+   await page.goto(origin+paidFixture.customerAreaPath,{waitUntil:'domcontentloaded'});
+   await page.locator('[data-v3-tab="shared"]').waitFor();
+  }finally{await context.close();}
+ }
+ assert.deepEqual(errors,[]);assert.equal(blocked,0);
+ assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS n FROM v2_orders').get().n,0);
+ console.log('Release smoke: mobile/desktop, public assortment, cinematic cart, checkout, paid/unpaid access; synthetic orders only.');
+}
 try{
- if(['smoke','gallery'].includes(process.env.LIBRI_BROWSER_MODE)){await smoke(process.env.LIBRI_BROWSER_MODE==='gallery');}
+ if(process.env.LIBRI_BROWSER_MODE==='smoke'){await releaseSmoke();}
+ else if(['smoke-detail','gallery'].includes(process.env.LIBRI_BROWSER_MODE)){await smoke(process.env.LIBRI_BROWSER_MODE==='gallery');}
  else{
  const commercial=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
  await commercial.addInitScript(()=>localStorage.setItem('libriPrivacyV1','deny'));

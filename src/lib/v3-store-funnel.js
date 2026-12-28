@@ -37,6 +37,20 @@ export async function handleStoreFunnel(request,env,url){
     const stamp=new Date().toISOString();await env.DB.prepare(`INSERT INTO v3_store_journey_names(journey_id,preferred_name,consent_version,consented_at) SELECT id,?,'named-v1',? FROM v3_store_journeys WHERE id=? AND had_order=0 ON CONFLICT(journey_id) DO UPDATE SET preferred_name=excluded.preferred_name,consent_version=excluded.consent_version,consented_at=excluded.consented_at`).bind(body.name.trim(),stamp,body.id).run();return new Response(null,{status:204,headers:{'cache-control':'no-store'}});
   }
   const reply=()=>new Response(null,{status:204,headers:{'cache-control':'no-store'}});
+  if(body.action==='forget_recovery'&&Object.keys(body).every(k=>['id','action'].includes(k))){
+    const stamp=new Date().toISOString();
+    await env.DB.prepare("INSERT INTO v3_store_recovery_contacts (recovery_id,customer_name,whatsapp,consent_version,consented_at,last_seen_at,active) VALUES(?,'','','whatsapp-recovery-v1',?,?,0) ON CONFLICT(recovery_id) DO UPDATE SET active=0,customer_name='',whatsapp='',last_seen_at=excluded.last_seen_at").bind(body.id,stamp,stamp).run();
+    return reply();
+  }
+  if(body.action==='recovery_contact'&&Object.keys(body).every(k=>['id','action','name','whatsapp','consent'].includes(k))&&body.consent==='whatsapp-recovery-v1'){
+    const name=typeof body.name==='string'?body.name.normalize('NFC').trim():'';
+    const phone=typeof body.whatsapp==='string'?body.whatsapp:'';
+    if(name.length<2||name.length>80||/[\\u0000-\\u001f\\u007f]/.test(name)||!(/^(?:[1-9]\\d{9,10}|55[1-9]\\d{9,10})$/.test(phone)))return new Response(null,{status:422});
+    const stamp=new Date().toISOString();
+    await env.DB.prepare("INSERT INTO v3_store_recovery_contacts (recovery_id,customer_name,whatsapp,consent_version,consented_at,last_seen_at,active) VALUES(?,?,?,'whatsapp-recovery-v1',?,?,1) ON CONFLICT(recovery_id) DO UPDATE SET customer_name=excluded.customer_name,whatsapp=excluded.whatsapp,last_seen_at=excluded.last_seen_at WHERE v3_store_recovery_contacts.active=1 AND v3_store_recovery_contacts.contacted_at IS NULL").bind(body.id,name,phone,stamp,stamp).run();
+    return reply();
+  }
+
   if(body.action==='forget_attribution'&&Object.keys(body).every(k=>['id','action'].includes(k))){
     await env.DB.batch([
       env.DB.prepare('DELETE FROM v3_store_journey_attribution WHERE journey_id=?').bind(body.id),

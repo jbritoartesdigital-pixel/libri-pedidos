@@ -724,6 +724,19 @@ async function changeCartAddon(index,group,code){
  finally{cartAddonBusy=false;root.querySelectorAll('[data-cart-addon-index]').forEach(el=>el.disabled=false);}
 }
 let shopSuggestionBatch=null;
+function sceneUpsellChoice(){
+ const index=state.cartItems.findIndex(item=>SCENE_PRODUCTS.has(item.productCode));
+ if(index<0)return null;
+ const item=state.cartItems[index],product=getProduct(item.productCode);
+ const current=product?.variants.find(v=>v.code===item.variantCode),scenes=Number(current?.sceneCount);
+ if(scenes!==2&&scenes!==5)return null;
+ const target=product.variants.find(v=>Number(v.sceneCount)===scenes+1);
+ if(!target)return null;
+ return {kind:'scene',key:'scene',index,productCode:item.productCode,variantCode:target.code,name:(scenes+1)+' cenas',sceneCount:scenes+1};
+}
+function sceneUpsellProposed(choice){
+ return state.cartItems.map((item,i)=>i===choice.index?{...item,variantCode:choice.variantCode,comboCode:shopUpsellCombo({...item,variantCode:choice.variantCode})}:item);
+}
 function reviewShopUpsell(){state.shopUpsellReviewed=true;save();}
 function shopUpsellCombo(item){
  const variant=getProduct(item.productCode)?.variants.find(v=>v.code===item.variantCode);
@@ -733,11 +746,11 @@ function shopUpsellCombo(item){
 }
 const upsellQuote=async items=>(await request('/api/v3/cart/quote',{eventType:state.eventType,eventSubtype:state.eventSubtype,paymentMethod:'pix',items})).quote;
 function renderShopUpsell(batch){
- const {choice,quote:after,before}=batch,price=shopUpsellPrice(before,after),copy=SHOP_UPSELL_COPY[choice.key];
+ const {choice,quote:after,before}=batch,price=shopUpsellPrice(before,after),copy=choice.kind==='scene'?['Uma história ainda mais especial!',choice.sceneCount===3?'Leve 3 cenas, a nossa versão curta mais vendida.':'Leve 6 cenas, a nossa versão longa mais vendida.','Quero '+choice.sceneCount+' cenas']:SHOP_UPSELL_COPY[choice.key];
  const src=choice.kind==='addon'?'/images/store-covers/adicionais/'+choice.key+'.webp':approvedCover(activeShopEvent(),choice.productCode,choice.family||'invitation');
  const family=choice.kind==='family',gain=price.discountGain,amount=price.delta<0?'Economize '+money(-price.delta):price.delta===0?'Sem acréscimo':'+ '+money(price.delta);
  const heading=gain>0?'UMA CONDIÇÃO ESPECIAL PARA VOCÊ':'UMA OPORTUNIDADE ESPECIAL PARA VOCÊ';
- const original=choice.key==='upgrade'?'Manter meu convite original':choice.kind==='family'?'Continuar sem este serviço':'Continuar sem este adicional';
+ const original=choice.kind==='scene'?'Manter minha quantidade de cenas':choice.key==='upgrade'?'Manter meu convite original':choice.kind==='family'?'Continuar sem este serviço':'Continuar sem este adicional';
  modalRoot.innerHTML='<div class="v3-modal-card shop-upsell shop-commercial-offer" role="dialog" aria-modal="true" aria-labelledby="shop-upsell-title" tabindex="-1" data-offer-kind="'+clean(choice.key)+'"><span class="shop-offer-kicker">'+heading+'</span><h2 id="shop-upsell-title">'+clean(copy[0])+'</h2>'+(src?'<img class="shop-offer-image" src="'+clean(src)+'" alt="'+clean(choice.name)+'" decoding="async">':'')+'<p>'+clean(copy[1])+'</p>'+(choice.replacesFilter?'<p class="shop-offer-note">Seu filtro já escolhido será substituído pelo álbum com filtro. Você paga apenas a diferença calculada na sacola.</p>':'')+'<div class="shop-offer-pricing"><small>'+(family?'Pacotes a partir de':'Complete sua experiência por')+'</small>'+(gain>0&&price.regularDelta>0?'<s>'+money(price.regularDelta)+'</s>':'')+'<strong>'+amount+'</strong>'+(gain>0?'<span>Economize '+money(gain)+' a mais nesta contratação.</span>':'')+'<small>Total '+(family?'a partir de ':'')+'no Pix: '+money(price.total)+'</small></div><div class="shop-offer-actions"><button class="v3-btn v3-btn-primary" type="button" data-action="shop-suggestions-apply">'+clean(copy[2])+'</button><button class="v3-btn v3-btn-secondary" type="button" data-action="shop-suggestions-skip">'+original+'</button></div></div>';
  modalRoot.hidden=false;const dialog=modalRoot.querySelector('[role="dialog"]');dialog.querySelector('img')?.addEventListener('error',e=>e.currentTarget.remove(),{once:true});dialog.focus({preventScroll:true});
 }
@@ -745,7 +758,15 @@ async function showCartSuggestions(){
  if(state.shopUpsellReviewed||cartAddonBusy||!cartQuote)return false;
  const original=state.cartItems,before=cartQuote,event=state.eventType,addons=catalog.addons||[];
  const choices=rankShopUpsells({items:original,products:catalog.products||[],addons,interactive:code=>INTERACTIVE.has(code),allowed:code=>shopEventAllowed(code,activeShopEvent()),retro:retrosPackages,identity:ateliePackages});
- const selected=await firstShopUpsell(choices,original,addons,shopUpsellCombo,upsellQuote);
+ let selected=null;
+ const scene=sceneUpsellChoice();
+ if(scene){
+  try{
+   const proposed=sceneUpsellProposed(scene),after=await upsellQuote(proposed);
+   if(after?.totalCents>before.totalCents)selected={choice:scene,proposed,quote:after};
+  }catch{/* A scene offer is optional and must never block a purchase. */}
+ }
+ if(!selected)selected=await firstShopUpsell(choices,original,addons,shopUpsellCombo,upsellQuote);
  if(state.cartItems!==original||state.eventType!==event||state.step!=='cart')return false;
  if(!selected){reviewShopUpsell();return false;}
  shopSuggestionBatch={...selected,original,before,event};trackStoreStage('adicionais');renderShopUpsell(shopSuggestionBatch);return true;

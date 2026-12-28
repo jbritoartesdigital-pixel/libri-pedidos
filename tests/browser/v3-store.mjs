@@ -262,7 +262,7 @@ async function smoke(galleryOnly=false){
     assert.equal(await page.locator('[data-action="shop-cinematic-format"]').count(),2);
     assert.equal(await page.locator('.shop-cinema-demo').count(),2);
     assert.match(await page.locator('.shop-cinema-format .shop-price').first().innerText(),/A partir de\s+R\$/);
-    assert.match(await page.locator('.shop-cinema-formats').innerText(),/site da festa/);
+    assert.match(await page.locator('.shop-cinema-formats').innerText(),/filme personalizado com recursos interativos contratados/i);
     assert.match(await page.locator('.shop-cinema-formats').innerText(),/Cinematográfico Interativo \(com botões\)/);
     for(const [code,filename] of Object.entries({cinematic_video:'cinematografico-video',cinematic_interactive:'cinematografico-interativo'})){
       const cover=page.locator('.shop-cinema-format [data-shop-format="'+code+'"]');

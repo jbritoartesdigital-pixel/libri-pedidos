@@ -1,5 +1,5 @@
 import {trackStoreStage,storeJourneyId,finishStoreJourney} from './store-funnel.js';
-// Unified V3 checkout. Draft customer data stays in memory, not localStorage.
+// Unified V3 checkout. Short-lived draft is scoped to this browser tab and cart.
 // Once a payment attempt is sent, only the exact same payload may be retried.
 const esc=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 const money=v=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(v/100);
@@ -11,6 +11,13 @@ export function mountV3Checkout(root,{items,eventType,eventSubtype='',eventDate=
   trackStoreStage('dados');
   const cart={items:JSON.parse(JSON.stringify(items)),eventType,eventSubtype};
   let form={name:String(preferredName||'').trim().slice(0,60),whatsapp:'',email:'',instagram:'',honoreeName:'',...contactDraft,eventDate,paymentMethod:'pix',couponCode:'',deliveryWindow:null};
+  const draftKey='libriV3CheckoutDraft:'+ (simulationMode?'test':'live');
+  const draftScope=JSON.stringify(cart);
+  const draftFields=['name','whatsapp','instagram','honoreeName','eventDate','paymentMethod','couponCode'];
+  try{const saved=JSON.parse(sessionStorage.getItem(draftKey)||'null');if(saved?.scope===draftScope&&Date.now()-saved.time<1800000){for(const k of draftFields)if(typeof saved.fields?.[k]==='string')form[k]=saved.fields[k];}}catch{}
+  function saveDraft(){try{sessionStorage.setItem(draftKey,JSON.stringify({scope:draftScope,time:Date.now(),fields:Object.fromEntries(draftFields.map(k=>[k,form[k]]))}));}catch{}}
+  function clearDraft(){try{sessionStorage.removeItem(draftKey);}catch{}}
+  function draftInput(e){if(busy||attempt||!draftFields.includes(e.target.name))return;form[e.target.name]=e.target.value;saveDraft();}
   let quote=null,terms=null,enabled=false,options=[],accepted=new Set(),busy=false,error='',attempt=null,attemptKey=null;
   let agendaChecked=false,nextAvailability=null;
   let blackChecked=false,blackClaim=null,checkingBlack=false,urgentQuote=null,urgentAccepted=false,couponOpen=false,blackConflict=false;
@@ -25,7 +32,7 @@ export function mountV3Checkout(root,{items,eventType,eventSubtype='',eventDate=
     const checked=root.querySelector('[name="deliveryWindow"]:checked');
     if(checked)form.deliveryWindow=options[Number(checked.value)]||null;
     accepted=new Set(Array.from(root.querySelectorAll('[data-v3-term]:checked'),x=>x.value));
-    urgentAccepted=!!root.querySelector('[name="urgencyAccepted"]:checked');
+    urgentAccepted=!!root.querySelector('[name="urgencyAccepted"]:checked');saveDraft();
   }
   function summary(){
     if(!quote)return '';
@@ -102,7 +109,7 @@ export function mountV3Checkout(root,{items,eventType,eventSubtype='',eventDate=
       if(!quote||!terms||(!form.deliveryWindow&&!(urgentQuote&&urgentAccepted))||!accepted.has('general')||terms.services.some(x=>!accepted.has(x.family))){error='Confira a agenda e aceite todas as condições.';render();return;}
       if(simulationMode){
         if(urgentQuote&&urgentAccepted){error='Para simular um pagamento confirmado, escolha uma data com entrega normal disponível. O encaixe ainda dependeria de aprovação.';render();return;}
-        try{const {beginCustomerSimulation}=await import('./client-v3-customer-simulation.js?v=3');beginCustomerSimulation({quote,eventType,eventSubtype,form,window:form.deliveryWindow});detach();}
+        try{const {beginCustomerSimulation}=await import('./client-v3-customer-simulation.js?v=3');beginCustomerSimulation({quote,eventType,eventSubtype,form,window:form.deliveryWindow});clearDraft();detach();}
         catch(e){error=e.message||'Não foi possível iniciar a simulação.';render();}
         return;
       }
@@ -151,25 +158,26 @@ export function mountV3Checkout(root,{items,eventType,eventSubtype='',eventDate=
         const code=String(result.orderCode||'');
         const safe=/^https:\/\/wa\.me\/[1-9]\d{9,14}$/.test(whatsappUrl)&&/^LIBRI-\d+$/.test(code);
         const message='Olá, Libri! Registrei a solicitação de encaixe '+code+' para '+day(form.eventDate)+'. Gostaria de consultar a possibilidade de atendimento.';
-        detach();finishStoreJourney();
+        clearDraft();detach();finishStoreJourney();
         root.innerHTML='<section class="v3-panel" role="status"><h1 class="v3-title">Encaixe solicitado!</h1><p>Pedido '+esc(code)+' em análise. Nenhuma cobrança foi criada. O pagamento será liberado somente se a Libri aprovar.</p>'+summary()+'<div class="v3-action-row">'+(safe?'<a class="v3-btn v3-btn-primary" href="'+esc(whatsappUrl+'?text='+encodeURIComponent(message))+'" target="_blank" rel="noopener noreferrer">Consultar pelo WhatsApp</a>':'')+'<a class="v3-btn v3-btn-secondary" href="'+esc(url.pathname+url.search)+'">Acompanhar meu pedido</a></div></section>';
         root.setAttribute('aria-busy','false');return;
       }
-      if(!result.alreadyPaid&&!result.urgencyRequested)trackStoreStage('redirecionamento');finishStoreJourney();location.assign(url.href);
+      if(!result.alreadyPaid&&!result.urgencyRequested)trackStoreStage('redirecionamento');clearDraft();finishStoreJourney();location.assign(url.href);
     }catch(e){error=e.message+' Retome a mesma tentativa para evitar duplicidade.';busy=false;render();}
   }
+  root.addEventListener('input',draftInput);
   root.addEventListener('click',handleClick);
   root.addEventListener('change',handleChange);
   root.addEventListener('submit',handleSubmit);root.addEventListener('focusin',observeStage);root.addEventListener('pointerdown',observeStage);
   function observeStage(e){const stage=e.target.closest?.('[data-checkout-stage]')?.dataset.checkoutStage;if(stage&&!busy&&!attempt)trackStoreStage(stage);}
-  function detach(){root.removeEventListener('click',handleClick);root.removeEventListener('change',handleChange);root.removeEventListener('submit',handleSubmit);root.removeEventListener('focusin',observeStage);root.removeEventListener('pointerdown',observeStage);}
+  function detach(){root.removeEventListener('input',draftInput);root.removeEventListener('click',handleClick);root.removeEventListener('change',handleChange);root.removeEventListener('submit',handleSubmit);root.removeEventListener('focusin',observeStage);root.removeEventListener('pointerdown',observeStage);}
   function handleClick(e){
     const action=e.target.closest('[data-v3-checkout]')?.dataset.v3Checkout;if(!action)return;
     if(action==='back'&&!busy&&!attempt){readForm();detach();onBack({name:form.name,whatsapp:form.whatsapp,instagram:form.instagram,honoreeName:form.honoreeName,eventDate:form.eventDate});}
 
     if(action==='coupon')refresh({agenda:!!form.eventDate});
     if(action==='black-recover')recoverBlack();
-    if(action==='retry'&&attemptKey){detach();mountV3PaymentRecovery(root,{request,credential:{clientRequestId:attemptKey},onMissing:()=>{root.addEventListener('click',handleClick);root.addEventListener('change',handleChange);root.addEventListener('submit',handleSubmit);root.addEventListener('focusin',observeStage);root.addEventListener('pointerdown',observeStage);pay();}});}
+    if(action==='retry'&&attemptKey){detach();mountV3PaymentRecovery(root,{request,credential:{clientRequestId:attemptKey},onMissing:()=>{root.addEventListener('input',draftInput);root.addEventListener('click',handleClick);root.addEventListener('change',handleChange);root.addEventListener('submit',handleSubmit);root.addEventListener('focusin',observeStage);root.addEventListener('pointerdown',observeStage);pay();}});}
   }
   function handleChange(e){
     if(busy||attempt)return;

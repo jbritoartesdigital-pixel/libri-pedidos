@@ -128,7 +128,7 @@ function saveEarlyContactFromForm(form){
  cartEventDate=values.eventDate||'';
  saveEarlyContact();save();
  const phone=String(values.whatsapp||'').replace(/\D/g,'');
- const valid=values.name?.trim()&&phone.match(/^(?:[1-9]\d{9,10}|55[1-9]\d{9,10})$/)&&values.honoreeName?.trim()&&/^\d{4}-\d{2}-\d{2}$/.test(values.eventDate||'');
+ const valid=values.name?.trim()&&phone.match(/^(?:[1-9]\d{9,10}|55[1-9]\d{9,10})$/)&&values.honoreeName?.trim()&&/^\d{4}-\d{2}-\d{2}$/.test(values.eventDate||'')&&Date.parse(values.eventDate+'T12:00:00-03:00')>=Date.now()-86400000;
  return Boolean(valid);
 }
 let state;
@@ -712,7 +712,7 @@ function renderShopEarlyContact(){
  root.innerHTML='<section class="shop-shell shop-early-contact-page" data-shop-view="contact">'+shopEarlyContactHtml()+'</section>';
  root.setAttribute('aria-busy','false');shopBag();markShopHistory('contact');
  const form=root.querySelector('#shop-early-contact-form');
- form?.addEventListener('input',()=>{const el=form.elements;checkoutContactDraft={...checkoutContactDraft,name:el.name?.value||'',whatsapp:el.whatsapp?.value||'',instagram:el.instagram?.value||'',honoreeName:el.honoreeName?.value||''};cartEventDate=el.eventDate?.value||'';saveEarlyContact();save();});
+ form?.addEventListener('input',()=>{const get=name=>form.querySelector('[name="'+name+'"]')?.value||'';checkoutContactDraft={...checkoutContactDraft,name:get('name'),whatsapp:get('whatsapp'),instagram:get('instagram'),honoreeName:get('honoreeName'),eventDate:get('eventDate')};cartEventDate=get('eventDate');saveEarlyContact();save();});
  form?.addEventListener('submit',e=>{e.preventDefault();if(!form.reportValidity())return;if(!saveEarlyContactFromForm(form)){const p=root.querySelector('#shop-early-contact-error');p.hidden=false;p.textContent='Confira o WhatsApp e a data da festa.';return;}renderShopAddons({resetScroll:true});});
  window.scrollTo({top:0,behavior:'auto'});
 }
@@ -1112,7 +1112,7 @@ async function shopChooseCategory(key){const def=shopEventDef(key);if(!def)retur
 async function shopEventChosen(value,subtype='',categoryKey=''){
  restoreCartCelebration();subtype=normalizedEventSubtype(value,subtype);
  if(state.cartItems.length&&state.eventType&&!sameCelebration(state.eventType,state.eventSubtype,value,subtype)){pendingShopEvent={value,subtype,categoryKey};modalRoot.innerHTML='<div class="v3-modal-card" role="dialog" aria-modal="true" aria-labelledby="shop-change-title" tabindex="-1"><h2 id="shop-change-title">Trocar de celebração?</h2><p>Sua sacola atual pertence a outra celebração. Você pode voltar a ela ou começar uma nova seleção.</p><div class="v3-modal-actions"><button type="button" class="v3-btn v3-btn-primary" data-action="shop-keep-cart">Manter celebração e ver sacola</button><button type="button" class="v3-btn v3-btn-secondary" data-action="shop-new-event" data-value="'+clean(categoryKey||value)+'">Começar nova celebração e limpar sacola</button><button type="button" class="v3-btn v3-btn-text" data-action="close-modal">Cancelar</button></div></div>';modalRoot.hidden=false;modalRoot.querySelector('[role="dialog"]')?.focus();return;}
- if(state.eventType!==value||state.eventSubtype!==subtype){cartExtrasCatalog=Object.create(null);state.eventType=value;state.eventSubtype=subtype;state.productCode='';state.variantCode='';state.addonCodes=[];state.ateliePackage='';quote=null;liveQuoteKey='';}
+ if(state.eventType!==value||state.eventSubtype!==subtype){resetEarlyContact();cartEventDate='';cartExtrasCatalog=Object.create(null);state.eventType=value;state.eventSubtype=subtype;state.productCode='';state.variantCode='';state.addonCodes=[];state.ateliePackage='';quote=null;liveQuoteKey='';}
  if(state.cartItems.length&&!state.cartCelebration)state.cartCelebration={eventType:value,eventSubtype:subtype};
  shopBrowseFilter=categoryKey||activeShopEvent();state.shopBrowseFilter=shopBrowseFilter;
  save();if(!simulationMode)trackStoreStage('servico');
@@ -1154,7 +1154,7 @@ async function handleShopAction(action,value){
 
  if(action==='shop-back'){shopBack();return true;}
  if(action==='shop-keep-cart'){modalClose();shopEntry='';shopView='';await openCart();return true;}
- if(action==='shop-new-event'){const pending=pendingShopEvent;if(!pending)return true;pendingShopEvent=null;modalClose();state.cartItems=[];state.shopUpsellReviewed=false;cartQuote=null;cartError='';cartEventDate='';homeDeliverySelection={eventType:'',modelKey:''};checkoutContactDraft={};save();await shopEventChosen(pending.value,pending.subtype,pending.categoryKey);return true;}
+ if(action==='shop-new-event'){const pending=pendingShopEvent;if(!pending)return true;pendingShopEvent=null;modalClose();state.cartItems=[];state.shopUpsellReviewed=false;cartQuote=null;cartError='';cartEventDate='';homeDeliverySelection={eventType:'',modelKey:''};resetEarlyContact();save();await shopEventChosen(pending.value,pending.subtype,pending.categoryKey);return true;}
  if(action==='shop-bag'){if(root.querySelector('[data-shop-view="cart"]'))return true;if(state.cartItems.length){shopView='';setShopMode(false);await openCart();}else{shopNavigate('home');root.querySelector('.shop-shell')?.insertAdjacentHTML('afterbegin','<p class="shop-empty-bag" role="status">Sua sacola está vazia. Explore nossas coleções.</p>');}return true;}
  if(action==='shop-home'){shopEntry='';shopFamily='';shopNavigate('home');return true;}
  if(action==='shop-browse'){shopFamily='invitation';shopEntry='';shopBrowseFilter='';shopNavigate('browse');return true;}

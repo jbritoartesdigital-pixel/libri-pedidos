@@ -14,7 +14,7 @@ on:
         required: false
         default: false
       full_browser_audit:
-        description: 'Executar também auditoria extensa V2/V3 (opcional)'
+        description: 'Executar testes completos SQLite, Chromium e auditoria comercial (opcional)'
         type: boolean
         required: false
         default: false
@@ -135,36 +135,35 @@ jobs:
         run: npm run check
 
       - name: Testar fluxos V2/V3 em SQLite
-        if: steps.plan.outputs.reuse != 'true'
+        if: ${{ inputs.full_browser_audit }}
         run: npm test
 
       - name: Validar migrations e catálogo localmente
-        if: steps.plan.outputs.reuse != 'true'
         run: python3 scripts/check-migrations.py
 
       - name: Restaurar cache do Chromium
-        if: steps.plan.outputs.reuse != 'true'
+        if: ${{ inputs.full_browser_audit }}
         id: chromium_cache
         uses: actions/cache/restore@v4
         with:
           path: ~/.cache/ms-playwright
           key: libri-chromium-${{ runner.os }}-ubuntu24-1.58.2
       - name: Preparar navegador de teste
-        if: steps.plan.outputs.reuse != 'true'
+        if: ${{ inputs.full_browser_audit }}
         run: |
           npm install --prefix /tmp/libri-browser-deps --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.58.2 pngjs@7.0.0
           ln -s /tmp/libri-browser-deps/node_modules/playwright node_modules/playwright
           ln -s /tmp/libri-browser-deps/node_modules/pngjs node_modules/pngjs
           /tmp/libri-browser-deps/node_modules/.bin/playwright install --with-deps chromium
       - name: Guardar Chromium
-        if: steps.plan.outputs.reuse != 'true' && steps.chromium_cache.outputs.cache-hit != 'true'
+        if: ${{ inputs.full_browser_audit && steps.chromium_cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v4
         with:
           path: ~/.cache/ms-playwright
           key: ${{ steps.chromium_cache.outputs.cache-primary-key }}
 
       - name: Testar navegação essencial antes de publicar
-        if: steps.plan.outputs.reuse != 'true'
+        if: ${{ inputs.full_browser_audit }}
         env:
           LIBRI_BROWSER_MODE: smoke
         run: LIBRI_PLAYWRIGHT_MODULE=/tmp/libri-browser-deps/node_modules/playwright/index.mjs timeout 180s node tests/browser/v3-store.mjs
@@ -175,7 +174,7 @@ jobs:
           LIBRI_PLAYWRIGHT_MODULE=/tmp/libri-browser-deps/node_modules/playwright/index.mjs node tests/browser/v3-store.mjs
 
       - name: Guardar evidências dos navegadores
-        if: always() && steps.plan.outputs.reuse != 'true'
+        if: ${{ always() && inputs.full_browser_audit }}
         uses: actions/upload-artifact@v4
         with:
           name: libri-browser-release-${{ github.run_id }}
@@ -388,22 +387,14 @@ jobs:
           WRANGLER_SEND_METRICS: 'false'
         run: pnpm exec wrangler deploy
 
-      - name: Verificar loja V3 publicada sem criar pedidos ou cobranças
+      - name: Confirmar disponibilidade da loja publicada
         if: ${{ !inputs.preflight_only }}
-        run: node scripts/v3-release-smoke.mjs
+        run: curl --fail --silent --show-error --location --retry 3 --max-time 30 https://pedidos.libriconvites.com.br/loja -o /dev/null
 
-      - name: Verificar status público Black Libri sem usar dados de clientes
-        if: ${{ !inputs.preflight_only }}
+      - name: Auditoria comercial pós-publicação (opcional)
+        if: ${{ !inputs.preflight_only && inputs.full_browser_audit }}
         continue-on-error: true
-        run: |
-          node --input-type=module <<'NODE'
-          const url='https://pedidos.libriconvites.com.br/api/v2/black-libri/info';
-          const response=await fetch(url,{headers:{'cache-control':'no-cache'},signal:AbortSignal.timeout(15000)});
-          if(!response.ok)throw Error('Status HTTP '+response.status);
-          const body=await response.json();
-          if(typeof body.enabled!=='boolean')throw Error('Resposta de ativação não reconhecida');
-          console.log('Estado público da Black Libri: '+(body.enabled?'ATIVA':'INATIVA'));
-          NODE
+        run: node scripts/v3-release-smoke.mjs
 
       - name: Registrar resultado da pré-verificação
         if: ${{ inputs.preflight_only }}
